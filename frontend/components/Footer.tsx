@@ -7,9 +7,12 @@ export function Footer() {
       <div className="mx-auto max-w-6xl px-4 py-10 sm:px-6 lg:px-8">
         <div className="flex flex-col justify-between gap-8 md:flex-row md:items-center">
           <div>
-            <p className="font-editorial text-2xl font-semibold text-[#302536]">
-              अपने Pal
-            </p>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src="/apne-pal-logo.webp"
+              alt="अपने Pal"
+              className="h-12 w-auto object-contain"
+            />
             <p className="mt-1 text-sm font-medium text-[#692D50]">
               From Memories to Movies in Minutes.
             </p>

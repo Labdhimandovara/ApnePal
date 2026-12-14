@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { Film, Globe, Menu, X } from "lucide-react";
+import { Globe, Menu, X } from "lucide-react";
 import { useLanguage } from "@/context/LanguageContext";
 import { useProjectSession } from "@/context/ProjectSessionContext";
 import { LOCALE_OPTIONS, type SupportedLocale } from "@/lib/i18n";
@@ -21,17 +21,17 @@ export function Navbar() {
   return (
     <header className="sticky top-0 z-40 border-b border-[#E6DDD0] bg-[#FAF6EF]/95 backdrop-blur-sm">
       <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-3 sm:px-6 lg:px-8">
-        {/* Minimal text-based wordmark */}
+        {/* Brand Logo */}
         <Link
           href="/"
-          className="flex min-h-[48px] items-center gap-2.5 rounded-xl px-1 text-[#302536] transition-opacity hover:opacity-85"
+          className="flex min-h-[48px] items-center rounded-xl px-1 transition-opacity hover:opacity-85"
         >
-          <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#692D50] text-white">
-            <Film className="h-5 w-5" aria-hidden="true" />
-          </span>
-          <span className="font-editorial text-xl font-semibold tracking-tight sm:text-2xl">
-            {t.brandWordmark}
-          </span>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src="/apne-pal-logo.webp"
+            alt={t.brandWordmark}
+            className="h-11 w-auto object-contain sm:h-12"
+          />
         </Link>
 
         {/* Minimal Desktop Navigation: Home, Explore, Current Creation */}
