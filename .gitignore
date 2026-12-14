@@ -1,0 +1,33 @@
+# Environment & Secrets
+.env
+.env.local
+.env.*.local
+backend/.env
+frontend/.env.local
+*.pem
+*.key
+
+# Dependencies & Virtual Environments
+node_modules/
+frontend/node_modules/
+backend/venv/
+backend/.venv/
+venv/
+.venv/
+
+# Build & Cache Outputs
+frontend/.next/
+frontend/.next-build/
+frontend/out/
+.vercel/
+backend/__pycache__/
+backend/**/__pycache__/
+backend/.pytest_cache/
+.pytest_cache/
+coverage/
+
+# Temporary exports & logs
+*.log
+npm-debug.log*
+.DS_Store
+Thumbs.db

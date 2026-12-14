@@ -1,0 +1,1333 @@
+import type {
+  ColorGradePreset,
+  CompositionKeyframe,
+  CompositionLayer,
+  EasingFunctionName,
+  PhotoAnimationType,
+  TextAnimationType,
+  TimelineScene,
+  VideoProjectTimeline,
+} from "@/types/timeline";
+import {
+  buildCanvasFilterString,
+  resolveFilterForTime,
+} from "@/features/video-engine/filters";
+import {
+  buildTornPaperPath,
+  drawCassettePlayerLayer,
+  drawFilmStripSprockets,
+  drawLuxuryEnvelopeLayer,
+  drawNewspaperMastheadLayer,
+  drawViewfinderLayer,
+} from "@/features/video-engine/proceduralOverlays";
+
+function clamp01(v: number): number {
+  return Math.max(0, Math.min(1, v));
+}
+
+function easeOutCubic(t: number): number {
+  const x = clamp01(t);
+  return 1 - Math.pow(1 - x, 3);
+}
+
+function easeInOutSine(t: number): number {
+  const x = clamp01(t);
+  return -(Math.cos(Math.PI * x) - 1) / 2;
+}
+
+export type MediaElement = HTMLImageElement | HTMLVideoElement;
+
+function isVideoElement(el: MediaElement): el is HTMLVideoElement {
+  return typeof HTMLVideoElement !== "undefined" && el instanceof HTMLVideoElement;
+}
+
+export async function preloadTimelineImages(
+  sources: Record<string, string>,
+  mediaTypes?: Record<string, "image" | "video">
+): Promise<Map<string, MediaElement>> {
+  const map = new Map<string, MediaElement>();
+  const entries = Object.entries(sources);
+
+  await Promise.all(
+    entries.map(
+      ([id, url]) =>
+        new Promise<void>((resolve) => {
+          const isVideo =
+            mediaTypes?.[id] === "video" ||
+            /\.(mp4|webm|mov)(\?|$)/i.test(url);
+
+          if (isVideo) {
+            const video = document.createElement("video");
+            video.crossOrigin = "anonymous";
+            video.muted = true;
+            video.playsInline = true;
+            video.preload = "auto";
+            video.onloadeddata = () => {
+              map.set(id, video);
+              resolve();
+            };
+            video.onerror = () => resolve();
+            video.src = url;
+            video.load();
+          } else {
+            const img = new Image();
+            img.crossOrigin = "anonymous";
+            img.onload = () => {
+              map.set(id, img);
+              resolve();
+            };
+            img.onerror = () => {
+              resolve();
+            };
+            img.src = url;
+          }
+        })
+    )
+  );
+
+  return map;
+}
+
+export async function seekVideosForTime(
+  timeline: VideoProjectTimeline,
+  timeSec: number,
+  mediaMap: Map<string, MediaElement>
+): Promise<void> {
+  const scenes = timeline.scenes;
+  if (scenes.length === 0) return;
+
+  const clampedTime = Math.max(0, Math.min(timeline.totalDurationSec, timeSec));
+  let activeIndex = scenes.findIndex(
+    (s) => clampedTime >= s.startTimeSec && clampedTime < s.endTimeSec
+  );
+  if (activeIndex === -1) activeIndex = scenes.length - 1;
+
+  const activeScene = scenes[activeIndex];
+  const localTime = clampedTime - activeScene.startTimeSec;
+
+  const seeks: Promise<void>[] = [];
+  for (const mediaId of activeScene.mediaIds) {
+    const el = mediaMap.get(mediaId);
+    if (!el || !isVideoElement(el)) continue;
+
+    const trimStart = activeScene.trimStartSec ?? 0;
+    const rate = activeScene.playbackRate ?? 1.0;
+    const rawClipDur =
+      el.duration && isFinite(el.duration) ? el.duration : activeScene.durationSec;
+    const trimEnd =
+      activeScene.trimEndSec && activeScene.trimEndSec > trimStart
+        ? Math.min(rawClipDur, activeScene.trimEndSec)
+        : rawClipDur;
+    const span = Math.max(0.2, trimEnd - trimStart);
+    const targetTime = trimStart + ((localTime * rate) % span);
+
+    if (Math.abs(el.currentTime - targetTime) < 0.015) continue;
+
+    seeks.push(
+      new Promise<void>((resolve) => {
+        const onSeeked = () => {
+          el.removeEventListener("seeked", onSeeked);
+          resolve();
+        };
+        el.addEventListener("seeked", onSeeked);
+        el.currentTime = targetTime;
+        // Safety fallback timeout so export never hangs on a stalled codec
+        setTimeout(() => {
+          el.removeEventListener("seeked", onSeeked);
+          resolve();
+        }, 250);
+      })
+    );
+  }
+
+  if (seeks.length > 0) {
+    await Promise.all(seeks);
+  }
+}
+
+function drawImageCover(
+  ctx: CanvasRenderingContext2D,
+  img: MediaElement,
+  dx: number,
+  dy: number,
+  dw: number,
+  dh: number,
+  focalX = 0.5,
+  focalY = 0.5,
+  extraScale = 1.0,
+  offsetX = 0,
+  offsetY = 0,
+  rotationRad = 0
+): void {
+  const iw = isVideoElement(img)
+    ? img.videoWidth || 1
+    : img.naturalWidth || img.width || 1;
+  const ih = isVideoElement(img)
+    ? img.videoHeight || 1
+    : img.naturalHeight || img.height || 1;
+  const coverScale = Math.max(dw / iw, dh / ih) * extraScale;
+  const sw = iw * coverScale;
+  const sh = ih * coverScale;
+
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(dx, dy, dw, dh);
+  ctx.clip();
+
+  const cx = dx + dw * 0.5 + offsetX;
+  const cy = dy + dh * 0.5 + offsetY;
+  ctx.translate(cx, cy);
+  if (rotationRad !== 0) {
+    ctx.rotate(rotationRad);
+  }
+
+  const drawX = -sw * focalX;
+  const drawY = -sh * focalY;
+  ctx.drawImage(img, drawX, drawY, sw, sh);
+  ctx.restore();
+}
+
+function easeSpringPop(t: number): number {
+  const x = clamp01(t);
+  const c1 = 1.70158;
+  const c3 = c1 + 1;
+  return 1 + c3 * Math.pow(x - 1, 3) + c1 * Math.pow(x - 1, 2);
+}
+
+function applyEasing(name: EasingFunctionName, t: number): number {
+  if (name === "linear") return clamp01(t);
+  if (name === "ease-out-cubic") return easeOutCubic(t);
+  if (name === "spring-pop") return easeSpringPop(t);
+  return easeInOutSine(t);
+}
+
+function interpolateKeyframes(
+  keyframes: CompositionKeyframe[],
+  localTime: number
+): CompositionKeyframe {
+  if (keyframes.length === 0) {
+    return {
+      timeOffsetSec: 0,
+      x: 0.5,
+      y: 0.5,
+      scale: 1,
+      rotationDeg: 0,
+      opacity: 1,
+      clipProgress: 1,
+      easing: "linear",
+    };
+  }
+  if (keyframes.length === 1 || localTime <= keyframes[0].timeOffsetSec) {
+    return keyframes[0];
+  }
+  const last = keyframes[keyframes.length - 1];
+  if (localTime >= last.timeOffsetSec) {
+    return last;
+  }
+
+  for (let i = 0; i < keyframes.length - 1; i++) {
+    const a = keyframes[i];
+    const b = keyframes[i + 1];
+    if (localTime >= a.timeOffsetSec && localTime <= b.timeOffsetSec) {
+      const span = Math.max(0.001, b.timeOffsetSec - a.timeOffsetSec);
+      const rawT = (localTime - a.timeOffsetSec) / span;
+      const t = applyEasing(b.easing, rawT);
+      return {
+        timeOffsetSec: localTime,
+        x: a.x + (b.x - a.x) * t,
+        y: a.y + (b.y - a.y) * t,
+        scale: a.scale + (b.scale - a.scale) * t,
+        rotationDeg: a.rotationDeg + (b.rotationDeg - a.rotationDeg) * t,
+        opacity: clamp01(a.opacity + (b.opacity - a.opacity) * t),
+        clipProgress: clamp01(a.clipProgress + (b.clipProgress - a.clipProgress) * t),
+        maskWidthNorm:
+          a.maskWidthNorm !== undefined && b.maskWidthNorm !== undefined
+            ? a.maskWidthNorm + (b.maskWidthNorm - a.maskWidthNorm) * t
+            : b.maskWidthNorm ?? a.maskWidthNorm,
+        maskHeightNorm:
+          a.maskHeightNorm !== undefined && b.maskHeightNorm !== undefined
+            ? a.maskHeightNorm + (b.maskHeightNorm - a.maskHeightNorm) * t
+            : b.maskHeightNorm ?? a.maskHeightNorm,
+        skewYDeg:
+          a.skewYDeg !== undefined && b.skewYDeg !== undefined
+            ? a.skewYDeg + (b.skewYDeg - a.skewYDeg) * t
+            : b.skewYDeg ?? a.skewYDeg,
+        easing: b.easing,
+      };
+    }
+  }
+  return last;
+}
+
+function renderCompositionLayers(
+  ctx: CanvasRenderingContext2D,
+  timeline: VideoProjectTimeline,
+  timeSec: number,
+  images: Map<string, MediaElement>
+): void {
+  const { width, height } = timeline.resolution;
+  const layers = timeline.compositionLayers ?? [];
+  const clampedTime = Math.max(0, Math.min(timeline.totalDurationSec, timeSec));
+
+  const activeLayers = layers
+    .filter((l) => {
+      if (clampedTime >= timeline.totalDurationSec - 0.001) {
+        return l.endTimeSec >= timeline.totalDurationSec - 0.05;
+      }
+      return clampedTime >= l.startTimeSec && clampedTime < l.endTimeSec;
+    })
+    .sort((a, b) => a.zIndex - b.zIndex);
+
+  for (const layer of activeLayers) {
+    const localTime = clampedTime - layer.startTimeSec;
+    const kf = interpolateKeyframes(layer.keyframes, localTime);
+
+    ctx.save();
+    ctx.globalAlpha = clamp01(kf.opacity);
+
+    if (layer.kind === "background") {
+      ctx.fillStyle = layer.backgroundColor || "#16111B";
+      ctx.fillRect(0, 0, width, height);
+      const glow = ctx.createRadialGradient(
+        width * 0.5,
+        height * 0.42,
+        width * 0.05,
+        width * 0.5,
+        height * 0.45,
+        Math.max(width, height) * 0.72
+      );
+      glow.addColorStop(0, "rgba(105, 45, 80, 0.24)");
+      glow.addColorStop(1, "rgba(22, 17, 27, 0)");
+      ctx.fillStyle = glow;
+      ctx.fillRect(0, 0, width, height);
+      ctx.restore();
+      continue;
+    }
+
+    if (layer.kind === "grain") {
+      ctx.globalAlpha *= 0.045;
+      const step = 16;
+      const shift = Math.floor(clampedTime * 18) % 7;
+      ctx.fillStyle = "#FAF6EF";
+      for (let y = shift; y < height; y += step) {
+        for (let x = (y * 3 + shift) % step; x < width; x += step) {
+          ctx.fillRect(x, y, 2, 2);
+        }
+      }
+      ctx.restore();
+      continue;
+    }
+
+    if (layer.kind === "flash") {
+      const flashDur = Math.max(0.05, layer.endTimeSec - layer.startTimeSec);
+      const fp = 1 - clamp01(localTime / flashDur);
+      ctx.fillStyle = `rgba(255, 248, 240, ${(fp * 0.62).toFixed(3)})`;
+      ctx.fillRect(0, 0, width, height);
+      ctx.restore();
+      continue;
+    }
+
+    if (layer.kind === "shape") {
+      const cx = kf.x * width;
+      const cy = kf.y * height;
+      const w = layer.widthNorm * width * kf.scale;
+      const h = layer.heightNorm * height * kf.scale;
+      ctx.translate(cx, cy);
+      ctx.rotate((kf.rotationDeg * Math.PI) / 180);
+      ctx.fillStyle = layer.backgroundColor || "#EBC6D4";
+      ctx.fillRect(-w * 0.5, -h * 0.5, w, h);
+      ctx.restore();
+      continue;
+    }
+
+    if (layer.kind === "cassette") {
+      drawCassettePlayerLayer(
+        ctx,
+        width,
+        height,
+        localTime,
+        layer.text || timeline.videoTitle
+      );
+      ctx.restore();
+      continue;
+    }
+
+    if (layer.kind === "envelope") {
+      drawLuxuryEnvelopeLayer(
+        ctx,
+        width,
+        height,
+        localTime,
+        layer.stationeryTheme ?? timeline.stationeryTheme ?? "ivory",
+        layer.text || timeline.videoTitle,
+        layer.secondaryText || timeline.recipientName || ""
+      );
+      ctx.restore();
+      continue;
+    }
+
+    if (layer.kind === "viewfinder") {
+      drawViewfinderLayer(
+        ctx,
+        width,
+        height,
+        clampedTime,
+        layer.text || timeline.dateLabel || "2026 · 12 · 14"
+      );
+      ctx.restore();
+      continue;
+    }
+
+    if (layer.kind === "newspaper") {
+      drawNewspaperMastheadLayer(
+        ctx,
+        width,
+        height,
+        layer.text || timeline.videoTitle,
+        layer.secondaryText || timeline.dateLabel || "SPECIAL EDITION · 2026"
+      );
+      ctx.restore();
+      continue;
+    }
+
+    if (layer.kind === "film-strip-frame") {
+      drawFilmStripSprockets(ctx, width, height, clampedTime);
+      ctx.restore();
+      continue;
+    }
+
+    if (layer.kind === "media" && layer.mediaId) {
+      const el = images.get(layer.mediaId);
+      if (!el) {
+        ctx.restore();
+        continue;
+      }
+
+      const cx = kf.x * width;
+      const cy = kf.y * height;
+      const boxW = layer.widthNorm * width;
+      const boxH = layer.heightNorm * height;
+
+      ctx.translate(cx, cy);
+      ctx.rotate((kf.rotationDeg * Math.PI) / 180);
+      if (kf.skewYDeg) {
+        ctx.transform(1, Math.tan((kf.skewYDeg * Math.PI) / 180), 0, 1, 0, 0);
+      }
+      ctx.scale(kf.scale, kf.scale);
+
+      // Frame behind photo
+      if (layer.frameStyle === "polaroid") {
+        const pad = Math.round(Math.min(boxW, boxH) * 0.055);
+        const bottomExtra = Math.round(boxH * 0.11);
+        ctx.save();
+        ctx.shadowColor = "rgba(0, 0, 0, 0.42)";
+        ctx.shadowBlur = 22;
+        ctx.shadowOffsetY = 8;
+        ctx.fillStyle = "#FAF6EF";
+        ctx.fillRect(
+          -boxW * 0.5 - pad,
+          -boxH * 0.5 - pad,
+          boxW + pad * 2,
+          boxH + pad + bottomExtra
+        );
+        ctx.restore();
+      } else if (layer.frameStyle === "editorial-border") {
+        const b = 5;
+        ctx.save();
+        ctx.shadowColor = "rgba(0, 0, 0, 0.38)";
+        ctx.shadowBlur = 18;
+        ctx.fillStyle = "#FAF6EF";
+        ctx.fillRect(-boxW * 0.5 - b, -boxH * 0.5 - b, boxW + b * 2, boxH + b * 2);
+        ctx.restore();
+      }
+
+      // Clipping mask & wipe reveal
+      ctx.beginPath();
+      const left = -boxW * 0.5;
+      const top = -boxH * 0.5;
+      const cp = clamp01(kf.clipProgress);
+
+      if (layer.mask === "circle") {
+        const r = Math.min(boxW, boxH) * 0.5 * cp;
+        ctx.arc(0, 0, Math.max(1, r), 0, Math.PI * 2);
+      } else if (layer.mask === "horizontal-window") {
+        const mw = (kf.maskWidthNorm ?? 1) * boxW;
+        const mh = (kf.maskHeightNorm ?? cp) * boxH;
+        ctx.rect(-mw * 0.5, -mh * 0.5, mw, mh);
+      } else if (layer.mask === "vertical-window") {
+        const mw = (kf.maskWidthNorm ?? cp) * boxW;
+        const mh = (kf.maskHeightNorm ?? 1) * boxH;
+        ctx.rect(-mw * 0.5, -mh * 0.5, mw, mh);
+      } else if (layer.mask === "heart") {
+        const s = Math.min(boxW, boxH) * 0.48 * Math.max(0.15, cp);
+        ctx.moveTo(0, s * 0.35);
+        ctx.bezierCurveTo(s * 0.1, -s * 0.35, s * 1.15, -s * 0.2, 0, s * 0.95);
+        ctx.bezierCurveTo(-s * 1.15, -s * 0.2, -s * 0.1, -s * 0.35, 0, s * 0.35);
+      } else if (layer.mask === "torn-paper") {
+        const seed = layer.id.charCodeAt(layer.id.length - 1) || 7;
+        buildTornPaperPath(ctx, left, top, boxW, boxH, seed, cp);
+      } else if (layer.mask === "wipe-up") {
+        const visH = boxH * cp;
+        ctx.rect(left, top + (boxH - visH), boxW, visH);
+      } else if (layer.mask === "wipe-left") {
+        ctx.rect(left, top, boxW * cp, boxH);
+      } else if (layer.mask === "rounded") {
+        const r = Math.min(24, Math.min(boxW, boxH) * 0.06);
+        ctx.roundRect(left, top, boxW, boxH, r);
+      } else {
+        ctx.rect(left, top, boxW, boxH);
+      }
+      ctx.clip();
+
+      // Automatic Filter Engine
+      const activeFilter = resolveFilterForTime(
+        layer.filterPreset ?? timeline.filterPreset ?? "natural",
+        layer.filterIntensity ?? timeline.filterIntensity ?? 1.0,
+        layer.filterTransitionTo,
+        clampedTime
+      );
+      if ("filter" in ctx) {
+        ctx.filter = buildCanvasFilterString(activeFilter);
+      }
+
+      drawImageCover(
+        ctx,
+        el,
+        left,
+        top,
+        boxW,
+        boxH,
+        layer.crop?.focalX ?? 0.5,
+        layer.crop?.focalY ?? 0.42,
+        layer.crop?.scale ?? 1.0
+      );
+
+      if ("filter" in ctx) {
+        ctx.filter = "none";
+      }
+
+      if (activeFilter.overlayAlpha > 0.005) {
+        ctx.fillStyle = activeFilter.overlayColor;
+        ctx.globalAlpha *= activeFilter.overlayAlpha;
+        ctx.fillRect(left, top, boxW, boxH);
+      }
+
+      ctx.restore();
+      continue;
+    }
+
+    if (layer.kind === "text" && layer.text) {
+      const style = layer.textStyle ?? {
+        fontFamily: "serif",
+        color: "#FAF6EF",
+        position: "center",
+        animation: "fade-in",
+        sizeScale: 1,
+      };
+      const baseFontPx = Math.round(
+        Math.min(width, height) * 0.06 * (style.sizeScale || 1)
+      );
+      const fontFamily =
+        style.fontFamily === "serif"
+          ? '"Playfair Display", Georgia, serif'
+          : '"DM Sans", system-ui, sans-serif';
+
+      const cx = kf.x * width;
+      const cy = kf.y * height;
+
+      let displayText = layer.text;
+      if (style.animation === "typewriter") {
+        const p = clamp01(localTime / 0.85);
+        displayText = layer.text.slice(0, Math.max(1, Math.floor(layer.text.length * p)));
+      }
+
+      ctx.translate(cx, cy);
+      ctx.rotate((kf.rotationDeg * Math.PI) / 180);
+      ctx.scale(kf.scale, kf.scale);
+
+      ctx.font = `600 ${baseFontPx}px ${fontFamily}`;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillStyle = style.color || "#FAF6EF";
+      ctx.shadowColor = "rgba(18, 12, 22, 0.72)";
+      ctx.shadowBlur = 16;
+
+      const maxW = layer.widthNorm * width;
+      const words = displayText.split(/\s+/);
+      const lines: string[] = [];
+      let current = "";
+      for (const w of words) {
+        const cand = current ? `${current} ${w}` : w;
+        if (ctx.measureText(cand).width > maxW && current) {
+          lines.push(current);
+          current = w;
+        } else {
+          current = cand;
+        }
+      }
+      if (current) lines.push(current);
+
+      const lh = baseFontPx * 1.24;
+      const startY = -((lines.length - 1) * lh) * 0.5;
+      lines.forEach((line, idx) => {
+        ctx.fillText(line, 0, startY + idx * lh);
+      });
+
+      ctx.restore();
+      continue;
+    }
+
+    ctx.restore();
+  }
+}
+
+export function getAnimationTransform(
+  anim: PhotoAnimationType,
+  rawProgress: number,
+  speed: number,
+  width: number,
+  height: number
+): { scale: number; ox: number; oy: number; rot: number; alpha: number } {
+  const p = clamp01(rawProgress * speed);
+  const eased = easeInOutSine(p);
+
+  switch (anim) {
+    case "slow-zoom-in":
+      return { scale: 1.0 + 0.14 * eased, ox: 0, oy: 0, rot: 0, alpha: 1 };
+    case "slow-zoom-out":
+      return { scale: 1.15 - 0.14 * eased, ox: 0, oy: 0, rot: 0, alpha: 1 };
+    case "pan-left":
+      return {
+        scale: 1.12,
+        ox: (0.5 - eased) * width * 0.08,
+        oy: 0,
+        rot: 0,
+        alpha: 1,
+      };
+    case "pan-right":
+      return {
+        scale: 1.12,
+        ox: (eased - 0.5) * width * 0.08,
+        oy: 0,
+        rot: 0,
+        alpha: 1,
+      };
+    case "pan-up":
+      return {
+        scale: 1.12,
+        ox: 0,
+        oy: (0.5 - eased) * height * 0.07,
+        rot: 0,
+        alpha: 1,
+      };
+    case "pan-down":
+      return {
+        scale: 1.12,
+        ox: 0,
+        oy: (eased - 0.5) * height * 0.07,
+        rot: 0,
+        alpha: 1,
+      };
+    case "gentle-rotate":
+      return {
+        scale: 1.1,
+        ox: 0,
+        oy: 0,
+        rot: (eased - 0.5) * 0.035,
+        alpha: 1,
+      };
+    case "pop-in": {
+      const pop = easeOutCubic(Math.min(1, p * 2.4));
+      return {
+        scale: 0.9 + 0.14 * pop,
+        ox: 0,
+        oy: 0,
+        rot: 0,
+        alpha: Math.min(1, p * 4.0),
+      };
+    }
+    case "slide-in": {
+      const slide = easeOutCubic(Math.min(1, p * 2.0));
+      return {
+        scale: 1.06,
+        ox: (1 - slide) * width * 0.12,
+        oy: 0,
+        rot: 0,
+        alpha: 1,
+      };
+    }
+    case "soft-focus-reveal": {
+      const reveal = easeOutCubic(Math.min(1, p * 2.0));
+      return {
+        scale: 1.08 - 0.06 * reveal,
+        ox: 0,
+        oy: (1 - reveal) * height * 0.02,
+        rot: 0,
+        alpha: reveal,
+      };
+    }
+    case "floating":
+      return {
+        scale: 1.04 + Math.sin(p * Math.PI) * 0.03,
+        ox: Math.sin(p * Math.PI * 2) * width * 0.015,
+        oy: Math.cos(p * Math.PI * 2) * height * 0.015,
+        rot: Math.sin(p * Math.PI * 2) * 0.015,
+        alpha: 1,
+      };
+    case "film-shutter": {
+      const snap = easeOutCubic(Math.min(1, p * 4.0));
+      return {
+        scale: 1.05 - 0.03 * snap,
+        ox: 0,
+        oy: (1 - snap) * height * 0.06,
+        rot: 0,
+        alpha: snap,
+      };
+    }
+    case "paper-unfold": {
+      const unfold = easeOutCubic(Math.min(1, p * 2.2));
+      return {
+        scale: 0.92 + 0.1 * unfold,
+        ox: 0,
+        oy: (1 - unfold) * height * 0.04,
+        rot: (1 - unfold) * -0.04,
+        alpha: unfold,
+      };
+    }
+    case "photo-stack": {
+      const drop = easeOutCubic(Math.min(1, p * 2.5));
+      return {
+        scale: 1.08 - 0.08 * drop,
+        ox: (1 - drop) * width * 0.04,
+        oy: (1 - drop) * -height * 0.05,
+        rot: (1 - drop) * 0.06,
+        alpha: Math.min(1, p * 3.5),
+      };
+    }
+    case "sliding-panel": {
+      const slide = easeInOutSine(Math.min(1, p * 1.8));
+      return {
+        scale: 1.05,
+        ox: (1 - slide) * -width * 0.14,
+        oy: 0,
+        rot: 0,
+        alpha: 1,
+      };
+    }
+    case "curtain-reveal":
+    case "mask-expand":
+    case "circular-reveal": {
+      const open = easeOutCubic(Math.min(1, p * 2.0));
+      return {
+        scale: 0.94 + 0.1 * open,
+        ox: 0,
+        oy: 0,
+        rot: 0,
+        alpha: Math.min(1, p * 3.0),
+      };
+    }
+    case "photo-scatter": {
+      const out = easeInOutSine(p);
+      return {
+        scale: 1.04 - 0.06 * out,
+        ox: out * width * 0.04,
+        oy: out * height * 0.03,
+        rot: out * 0.04,
+        alpha: 1,
+      };
+    }
+    case "photo-gather": {
+      const gather = easeOutCubic(Math.min(1, p * 2.0));
+      return {
+        scale: 1.1 - 0.08 * gather,
+        ox: (1 - gather) * width * 0.06,
+        oy: (1 - gather) * height * 0.05,
+        rot: (1 - gather) * -0.05,
+        alpha: Math.min(1, p * 3.0),
+      };
+    }
+    case "page-turn": {
+      const turn = easeInOutSine(Math.min(1, p * 2.0));
+      return {
+        scale: 1.02 + 0.04 * Math.sin(turn * Math.PI),
+        ox: (1 - turn) * width * 0.08,
+        oy: 0,
+        rot: (1 - turn) * 0.03,
+        alpha: Math.min(1, p * 3.0),
+      };
+    }
+    case "smooth-parallax":
+      return {
+        scale: 1.1,
+        ox: (eased - 0.5) * width * 0.06,
+        oy: (0.5 - eased) * height * 0.04,
+        rot: 0,
+        alpha: 1,
+      };
+    case "gentle-spring": {
+      const t = Math.min(1, p * 2.2);
+      const spring = 1 - Math.exp(-5 * t) * Math.cos(t * Math.PI * 2.5);
+      return {
+        scale: 0.94 + 0.08 * spring,
+        ox: 0,
+        oy: (1 - spring) * height * 0.025,
+        rot: 0,
+        alpha: Math.min(1, p * 3.5),
+      };
+    }
+    case "horizontal-strip-expand": {
+      const expand = easeOutCubic(Math.min(1, p * 2.0));
+      return {
+        scale: 0.9 + 0.14 * expand,
+        ox: (1 - expand) * -width * 0.06,
+        oy: 0,
+        rot: 0,
+        alpha: Math.min(1, p * 3.0),
+      };
+    }
+    case "vertical-strip-expand": {
+      const expand = easeOutCubic(Math.min(1, p * 2.0));
+      return {
+        scale: 0.92 + 0.12 * expand,
+        ox: 0,
+        oy: (1 - expand) * height * 0.05,
+        rot: 0,
+        alpha: Math.min(1, p * 3.0),
+      };
+    }
+    case "ken-burns":
+    default:
+      return {
+        scale: 1.02 + 0.12 * eased,
+        ox: (eased - 0.5) * width * 0.05,
+        oy: (0.5 - eased) * height * 0.03,
+        rot: 0,
+        alpha: 1,
+      };
+  }
+}
+
+function applyColorGrade(
+  ctx: CanvasRenderingContext2D,
+  grade: ColorGradePreset | undefined,
+  width: number,
+  height: number
+): void {
+  if (!grade || grade === "none") return;
+
+  ctx.save();
+  if (grade === "warm-golden") {
+    const grad = ctx.createRadialGradient(
+      width * 0.5,
+      height * 0.4,
+      width * 0.15,
+      width * 0.5,
+      height * 0.5,
+      Math.max(width, height) * 0.75
+    );
+    grad.addColorStop(0, "rgba(255, 214, 153, 0.10)");
+    grad.addColorStop(1, "rgba(62, 34, 48, 0.24)");
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, width, height);
+  } else if (grade === "direct-flash") {
+    const grad = ctx.createRadialGradient(
+      width * 0.5,
+      height * 0.45,
+      width * 0.22,
+      width * 0.5,
+      height * 0.5,
+      Math.max(width, height) * 0.7
+    );
+    grad.addColorStop(0, "rgba(255, 255, 255, 0.08)");
+    grad.addColorStop(1, "rgba(18, 12, 22, 0.36)");
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, width, height);
+  } else if (grade === "nostalgic-film") {
+    ctx.fillStyle = "rgba(218, 182, 130, 0.14)";
+    ctx.fillRect(0, 0, width, height);
+    const vig = ctx.createRadialGradient(
+      width * 0.5,
+      height * 0.5,
+      width * 0.25,
+      width * 0.5,
+      height * 0.5,
+      Math.max(width, height) * 0.75
+    );
+    vig.addColorStop(0, "rgba(0,0,0,0)");
+    vig.addColorStop(1, "rgba(48, 37, 54, 0.28)");
+    ctx.fillStyle = vig;
+    ctx.fillRect(0, 0, width, height);
+  } else if (grade === "soft-ivory") {
+    ctx.fillStyle = "rgba(250, 246, 239, 0.08)";
+    ctx.fillRect(0, 0, width, height);
+  }
+  ctx.restore();
+}
+
+function drawFilmGrainAndLeaks(
+  ctx: CanvasRenderingContext2D,
+  scene: TimelineScene,
+  localTime: number,
+  width: number,
+  height: number
+): void {
+  if (scene.lightLeak) {
+    ctx.save();
+    const pulse = 0.5 + 0.5 * Math.sin(localTime * 1.4);
+    const leak = ctx.createRadialGradient(
+      width * 0.1,
+      height * 0.15,
+      10,
+      width * 0.15,
+      height * 0.2,
+      Math.max(width, height) * 0.55
+    );
+    leak.addColorStop(0, `rgba(255, 198, 138, ${0.22 * pulse + 0.08})`);
+    leak.addColorStop(0.5, `rgba(235, 198, 212, ${0.1 * pulse})`);
+    leak.addColorStop(1, "rgba(255, 198, 138, 0)");
+    ctx.fillStyle = leak;
+    ctx.fillRect(0, 0, width, height);
+    ctx.restore();
+  }
+
+  if (scene.filmGrain) {
+    ctx.save();
+    ctx.globalAlpha = 0.045;
+    const step = 18;
+    const shift = Math.floor(localTime * 12) % 7;
+    ctx.fillStyle = "#302536";
+    for (let y = shift; y < height; y += step) {
+      for (let x = (y * 3 + shift) % step; x < width; x += step) {
+        ctx.fillRect(x, y, 2, 2);
+      }
+    }
+    ctx.restore();
+  }
+
+  if (scene.flashOnEntry && localTime < 0.22) {
+    const flashAlpha = (1 - localTime / 0.22) * 0.65;
+    ctx.save();
+    ctx.fillStyle = `rgba(255, 255, 255, ${flashAlpha})`;
+    ctx.fillRect(0, 0, width, height);
+    ctx.restore();
+  }
+
+  if (scene.letterbox) {
+    const barH = Math.round(height * 0.055);
+    ctx.save();
+    ctx.fillStyle = "#1B1420";
+    ctx.fillRect(0, 0, width, barH);
+    ctx.fillRect(0, height - barH, width, barH);
+    ctx.restore();
+  }
+}
+
+function drawSceneText(
+  ctx: CanvasRenderingContext2D,
+  scene: TimelineScene,
+  localTime: number,
+  width: number,
+  height: number
+): void {
+  const text = scene.textOverlay?.trim();
+  if (!text) return;
+
+  const anim: TextAnimationType = scene.textStyle.animation;
+  const speed = scene.animationSpeed || 1;
+  const revealWindow = Math.max(0.35, 1.0 / speed);
+  const tp = clamp01(localTime / revealWindow);
+  const eased = easeOutCubic(tp);
+
+  let displayText = text;
+  let alpha = 1;
+  let offsetY = 0;
+  let scale = 1;
+
+  switch (anim) {
+    case "typewriter": {
+      const count = Math.max(1, Math.floor(text.length * eased));
+      displayText = text.slice(0, count);
+      break;
+    }
+    case "letter-reveal":
+      alpha = eased;
+      scale = 0.96 + 0.04 * eased;
+      break;
+    case "slide-up":
+      alpha = eased;
+      offsetY = (1 - eased) * height * 0.04;
+      break;
+    case "gentle-scale":
+      alpha = eased;
+      scale = 0.86 + 0.14 * eased;
+      break;
+    case "cinematic-reveal":
+      alpha = eased;
+      scale = 1.07 - 0.07 * eased;
+      break;
+    case "fade-in":
+    default:
+      alpha = eased;
+      break;
+  }
+
+  const hasPhoto = scene.mediaIds.length > 0;
+  const isScrapbook = scene.layout === "scrapbook";
+  const baseFontPx = Math.round(
+    Math.min(width, height) * 0.054 * (scene.textStyle.sizeScale || 1)
+  );
+  const fontFamily =
+    scene.textStyle.fontFamily === "serif"
+      ? '"Playfair Display", Georgia, serif'
+      : '"DM Sans", system-ui, sans-serif';
+
+  ctx.save();
+  ctx.globalAlpha *= alpha;
+
+  let textY = height * 0.5;
+  if (scene.textStyle.position === "top") textY = height * 0.14;
+  else if (scene.textStyle.position === "bottom") textY = height * 0.84;
+
+  if (hasPhoto && !isScrapbook) {
+    const grad = ctx.createLinearGradient(
+      0,
+      textY - baseFontPx * 2.4,
+      0,
+      textY + baseFontPx * 2.4
+    );
+    grad.addColorStop(0, "rgba(27, 20, 32, 0)");
+    grad.addColorStop(0.5, "rgba(27, 20, 32, 0.62)");
+    grad.addColorStop(1, "rgba(27, 20, 32, 0)");
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, textY - baseFontPx * 2.4, width, baseFontPx * 4.8);
+  }
+
+  ctx.translate(width * 0.5, textY + offsetY);
+  ctx.scale(scale, scale);
+
+  ctx.font = `600 ${baseFontPx}px ${fontFamily}`;
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillStyle =
+    hasPhoto && !isScrapbook ? "#FFFFFF" : scene.textStyle.color || "#302536";
+
+  if (hasPhoto && !isScrapbook) {
+    ctx.shadowColor = "rgba(0, 0, 0, 0.5)";
+    ctx.shadowBlur = 14;
+  }
+
+  const maxWidth = width * 0.82;
+  const words = displayText.split(/\s+/);
+  const lines: string[] = [];
+  let current = "";
+  for (const word of words) {
+    const candidate = current ? `${current} ${word}` : word;
+    if (ctx.measureText(candidate).width > maxWidth && current) {
+      lines.push(current);
+      current = word;
+    } else {
+      current = candidate;
+    }
+  }
+  if (current) lines.push(current);
+
+  const lineHeight = baseFontPx * 1.28;
+  const startY = -((lines.length - 1) * lineHeight) * 0.5;
+  lines.forEach((line, idx) => {
+    ctx.fillText(line, 0, startY + idx * lineHeight);
+  });
+
+  // Subtle decorative divider line on intro/outro cards
+  if (scene.role === "intro" || scene.role === "outro") {
+    const ruleY = startY + lines.length * lineHeight + baseFontPx * 0.35;
+    ctx.strokeStyle = hasPhoto ? "rgba(255,255,255,0.65)" : "#692D50";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(-width * 0.08, ruleY);
+    ctx.lineTo(width * 0.08, ruleY);
+    ctx.stroke();
+  }
+
+  ctx.restore();
+}
+
+function drawSingleScene(
+  ctx: CanvasRenderingContext2D,
+  scene: TimelineScene,
+  localTime: number,
+  width: number,
+  height: number,
+  images: Map<string, MediaElement>
+): void {
+  const progress = clamp01(localTime / Math.max(0.1, scene.durationSec));
+  const { scale, ox, oy, rot, alpha } = getAnimationTransform(
+    scene.animation,
+    progress,
+    scene.animationSpeed,
+    width,
+    height
+  );
+
+  // Base warm ivory canvas
+  ctx.fillStyle = "#FAF6EF";
+  ctx.fillRect(0, 0, width, height);
+
+  if (scene.backgroundColor) {
+    ctx.save();
+    ctx.globalAlpha = 0.25;
+    ctx.fillStyle = scene.backgroundColor;
+    ctx.fillRect(0, 0, width, height);
+    ctx.restore();
+  }
+
+  ctx.save();
+  ctx.globalAlpha *= alpha;
+
+  if (scene.colorAdjustment && "filter" in ctx) {
+    const ca = scene.colorAdjustment;
+    const warmPct = Math.max(0, Math.round((ca.warmth || 0) * 40));
+    ctx.filter = `brightness(${ca.brightness}) contrast(${ca.contrast}) saturate(${ca.saturation})${warmPct > 0 ? ` sepia(${warmPct}%)` : ""}`;
+  }
+
+  const effFocalX = scene.focalX ?? scene.crop.focalX;
+  const effFocalY = scene.focalY ?? scene.crop.focalY;
+  const layout =
+    scene.containBlur && scene.layout !== "collage" && scene.layout !== "split-screen"
+      ? "framed-blur"
+      : (scene.layout ?? (scene.role === "collage" ? "collage" : "fullscreen"));
+
+  if ((layout === "collage" || layout === "split-screen") && scene.mediaIds.length >= 2) {
+    const imgA = images.get(scene.mediaIds[0]);
+    const imgB = images.get(scene.mediaIds[1]);
+    const pad = Math.round(Math.min(width, height) * 0.035);
+    const gap = Math.round(pad * 0.65);
+
+    if (height >= width) {
+      const slotW = width - pad * 2;
+      const slotH = (height - pad * 2 - gap) / 2;
+      if (imgA) {
+        drawImageCover(ctx, imgA, pad, pad, slotW, slotH, 0.5, 0.45, scale, ox * 0.4, oy * 0.4);
+      }
+      if (imgB) {
+        drawImageCover(ctx, imgB, pad, pad + slotH + gap, slotW, slotH, 0.5, 0.45, scale, -ox * 0.4, -oy * 0.4);
+      }
+    } else {
+      const slotW = (width - pad * 2 - gap) / 2;
+      const slotH = height - pad * 2;
+      if (imgA) {
+        drawImageCover(ctx, imgA, pad, pad, slotW, slotH, 0.5, 0.45, scale, ox * 0.4, oy * 0.4);
+      }
+      if (imgB) {
+        drawImageCover(ctx, imgB, pad + slotW + gap, pad, slotW, slotH, 0.5, 0.45, scale, -ox * 0.4, -oy * 0.4);
+      }
+    }
+  } else if (layout === "framed-blur" && scene.mediaIds.length > 0) {
+    const img = images.get(scene.mediaIds[0]);
+    if (img) {
+      // Softly blurred darkened background
+      ctx.save();
+      if ("filter" in ctx) {
+        ctx.filter = "blur(18px) brightness(0.65)";
+      }
+      drawImageCover(ctx, img, -20, -20, width + 40, height + 40, 0.5, 0.5, 1.15);
+      ctx.restore();
+
+      // Crisp inner framed portrait
+      const padX = Math.round(width * 0.08);
+      const padY = Math.round(height * 0.14);
+      const fw = width - padX * 2;
+      const fh = height - padY * 2;
+      ctx.save();
+      ctx.shadowColor = "rgba(0,0,0,0.35)";
+      ctx.shadowBlur = 24;
+      ctx.fillStyle = "#FAF6EF";
+      ctx.fillRect(padX - 8, padY - 8, fw + 16, fh + 16);
+      ctx.restore();
+
+      drawImageCover(
+        ctx,
+        img,
+        padX,
+        padY,
+        fw,
+        fh,
+        scene.crop.focalX,
+        scene.crop.focalY,
+        scale,
+        ox * 0.5,
+        oy * 0.5
+      );
+    }
+  } else if (layout === "scrapbook" && scene.mediaIds.length > 0) {
+    const img = images.get(scene.mediaIds[0]);
+    if (img) {
+      const cardW = Math.round(width * 0.8);
+      const cardH = Math.round(height * 0.62);
+      const cx = width * 0.5;
+      const cy = height * 0.46;
+      const tilt = ((scene.id.charCodeAt(scene.id.length - 1) % 3) - 1) * 0.025;
+
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(tilt + rot);
+      ctx.shadowColor = "rgba(48, 37, 54, 0.2)";
+      ctx.shadowBlur = 26;
+      ctx.shadowOffsetY = 10;
+      ctx.fillStyle = "#FFFFFF";
+      ctx.fillRect(-cardW * 0.5, -cardH * 0.5, cardW, cardH + Math.round(height * 0.06));
+      ctx.restore();
+
+      const innerPad = Math.round(cardW * 0.05);
+      drawImageCover(
+        ctx,
+        img,
+        cx - cardW * 0.5 + innerPad,
+        cy - cardH * 0.5 + innerPad,
+        cardW - innerPad * 2,
+        cardH - innerPad * 2,
+        scene.crop.focalX,
+        scene.crop.focalY,
+        scale * 0.98,
+        ox * 0.3,
+        oy * 0.3,
+        tilt + rot
+      );
+    }
+  } else if (scene.mediaIds.length > 0) {
+    const img = images.get(scene.mediaIds[0]);
+    if (img) {
+      drawImageCover(
+        ctx,
+        img,
+        0,
+        0,
+        width,
+        height,
+        effFocalX,
+        effFocalY,
+        scale * (scene.crop.scale || 1),
+        ox,
+        oy,
+        rot
+      );
+      if (scene.role === "intro" || scene.role === "outro") {
+        ctx.fillStyle = "rgba(27, 20, 32, 0.36)";
+        ctx.fillRect(0, 0, width, height);
+      }
+    }
+  } else {
+    const pad = Math.round(Math.min(width, height) * 0.06);
+    ctx.strokeStyle = "#692D50";
+    ctx.lineWidth = 3;
+    ctx.strokeRect(pad, pad, width - pad * 2, height - pad * 2);
+  }
+
+  ctx.restore();
+
+  applyColorGrade(ctx, scene.colorGrade, width, height);
+  drawFilmGrainAndLeaks(ctx, scene, localTime, width, height);
+  drawSceneText(ctx, scene, localTime, width, height);
+}
+
+export function renderTimelineFrame(
+  ctx: CanvasRenderingContext2D,
+  timeline: VideoProjectTimeline,
+  timeSec: number,
+  images: Map<string, MediaElement>
+): void {
+  if (timeline.compositionLayers && timeline.compositionLayers.length > 0) {
+    renderCompositionLayers(ctx, timeline, timeSec, images);
+    return;
+  }
+
+  const { width, height } = timeline.resolution;
+  const scenes = timeline.scenes;
+  if (scenes.length === 0) {
+    ctx.fillStyle = "#FAF6EF";
+    ctx.fillRect(0, 0, width, height);
+    return;
+  }
+
+  const clampedTime = Math.max(0, Math.min(timeline.totalDurationSec, timeSec));
+  let activeIndex = scenes.findIndex(
+    (s) => clampedTime >= s.startTimeSec && clampedTime < s.endTimeSec
+  );
+  if (activeIndex === -1) {
+    activeIndex = scenes.length - 1;
+  }
+
+  const activeScene = scenes[activeIndex];
+  const localTime = clampedTime - activeScene.startTimeSec;
+  const prevScene = activeIndex > 0 ? scenes[activeIndex - 1] : null;
+  const transDur = Math.min(
+    activeScene.transitionDurationSec || 0.4,
+    activeScene.durationSec * 0.45
+  );
+
+  if (
+    prevScene &&
+    localTime < transDur &&
+    activeScene.transition !== "hard-cut"
+  ) {
+    const tp = easeInOutSine(localTime / transDur);
+
+    if (activeScene.transition === "film-cut") {
+      drawSingleScene(
+        ctx,
+        tp < 0.35 ? prevScene : activeScene,
+        tp < 0.35 ? prevScene.durationSec : localTime,
+        width,
+        height,
+        images
+      );
+      ctx.save();
+      ctx.globalAlpha = Math.sin(tp * Math.PI) * 0.65;
+      ctx.fillStyle = "#FAF6EF";
+      ctx.fillRect(0, 0, width, height);
+      ctx.restore();
+      return;
+    }
+
+    if (activeScene.transition === "slide") {
+      drawSingleScene(ctx, prevScene, prevScene.durationSec, width, height, images);
+      ctx.save();
+      ctx.translate((1 - tp) * width, 0);
+      drawSingleScene(ctx, activeScene, localTime, width, height, images);
+      ctx.restore();
+      return;
+    }
+
+    if (activeScene.transition === "wipe") {
+      drawSingleScene(ctx, prevScene, prevScene.durationSec, width, height, images);
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(0, 0, width * tp, height);
+      ctx.clip();
+      drawSingleScene(ctx, activeScene, localTime, width, height, images);
+      ctx.restore();
+      return;
+    }
+
+    if (activeScene.transition === "zoom") {
+      drawSingleScene(ctx, prevScene, prevScene.durationSec, width, height, images);
+      ctx.save();
+      ctx.globalAlpha = tp;
+      ctx.translate(width * 0.5, height * 0.5);
+      const s = 0.88 + 0.12 * tp;
+      ctx.scale(s, s);
+      ctx.translate(-width * 0.5, -height * 0.5);
+      drawSingleScene(ctx, activeScene, localTime, width, height, images);
+      ctx.restore();
+      return;
+    }
+
+    drawSingleScene(ctx, prevScene, prevScene.durationSec, width, height, images);
+    ctx.save();
+    ctx.globalAlpha = tp;
+    drawSingleScene(ctx, activeScene, localTime, width, height, images);
+    ctx.restore();
+    return;
+  }
+
+  drawSingleScene(ctx, activeScene, localTime, width, height, images);
+}

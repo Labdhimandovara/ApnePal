@@ -1,0 +1,986 @@
+[
+  {
+    "id": "beyond-the-frame",
+    "name": "Beyond the Frame",
+    "occasion": "family-memories",
+    "mood": "Cinematic & Intimate",
+    "description": "A narrow horizontal photograph window expands into full-screen cinema while warm handwritten typography stays visible above.",
+    "preview_asset": "/templates/beyond-the-frame/cover.webp",
+    "preview_video_url": "/templates/beyond-the-frame/preview.mp4",
+    "accent_color": "#CBD8EE",
+    "min_photos": 1,
+    "recommended_photos": 6,
+    "max_photos": 48,
+    "suggested_duration_sec": 12,
+    "aspect_ratio": "9:16",
+    "is_trending": true,
+    "scenes": [
+      {
+        "id": "intro",
+        "title": "Opening Sequence",
+        "role": "intro",
+        "duration_sec": 1.5,
+        "transition": "fade",
+        "animation": "letter-reveal",
+        "text_overlay_hint": "Beyond the Frame"
+      },
+      {
+        "id": "story",
+        "title": "Main Story",
+        "role": "story",
+        "duration_sec": 9.0,
+        "transition": "cross-dissolve",
+        "animation": "pop-in",
+        "text_overlay_hint": ""
+      },
+      {
+        "id": "outro",
+        "title": "Closing Message",
+        "role": "outro",
+        "duration_sec": 1.5,
+        "transition": "fade",
+        "animation": "fade-in",
+        "text_overlay_hint": "Made with love"
+      }
+    ],
+    "animation_settings": {
+      "pacing": "lively",
+      "motion_style": "ken-burns",
+      "ken_burns_intensity": "medium"
+    },
+    "music_metadata": {
+      "mood": "Cinematic Instrumental",
+      "tempo_bpm": 84,
+      "suggested_genre": "Cinematic Instrumental",
+      "beat_sync_enabled": true
+    },
+    "guided_photo_instructions": [
+      {
+        "id": "beyond-the-frame-1",
+        "prompt": "An expressive opening portrait",
+        "pose_tip": "Clear face with natural light",
+        "lighting_tip": "Soft daylight or warm lamp",
+        "optional": false,
+        "reference_image": "/templates/beyond-the-frame/cover.webp"
+      },
+      {
+        "id": "beyond-the-frame-2",
+        "prompt": "A candid moment with loved ones",
+        "pose_tip": "Capture genuine laughter or motion",
+        "lighting_tip": "Even lighting",
+        "optional": false,
+        "reference_image": "/templates/beyond-the-frame/cover.webp"
+      }
+    ],
+    "adaptive_behaviour": {
+      "supports_fewer_photos": true,
+      "supports_more_photos": true,
+      "collage_fallback": true,
+      "face_aware_crop_default": true,
+      "min_scene_duration_sec": 0.5,
+      "max_scene_duration_sec": 4.0
+    }
+  },
+  {
+    "id": "press-play",
+    "name": "Press Play",
+    "occasion": "anniversary",
+    "mood": "Retro Cassette Nostalgia",
+    "description": "A personalized retro cassette slides into a metallic deck, depresses PLAY with an amber glow, and launches a nostalgic montage.",
+    "preview_asset": "/templates/press-play/cover.webp",
+    "preview_video_url": "/templates/press-play/preview.mp4",
+    "accent_color": "#D8C9ED",
+    "min_photos": 1,
+    "recommended_photos": 8,
+    "max_photos": 48,
+    "suggested_duration_sec": 15,
+    "aspect_ratio": "9:16",
+    "is_trending": true,
+    "scenes": [
+      {
+        "id": "intro",
+        "title": "Opening Sequence",
+        "role": "intro",
+        "duration_sec": 1.5,
+        "transition": "fade",
+        "animation": "letter-reveal",
+        "text_overlay_hint": "Press Play"
+      },
+      {
+        "id": "story",
+        "title": "Main Story",
+        "role": "story",
+        "duration_sec": 12.0,
+        "transition": "cross-dissolve",
+        "animation": "pop-in",
+        "text_overlay_hint": ""
+      },
+      {
+        "id": "outro",
+        "title": "Closing Message",
+        "role": "outro",
+        "duration_sec": 1.5,
+        "transition": "fade",
+        "animation": "fade-in",
+        "text_overlay_hint": "Made with love"
+      }
+    ],
+    "animation_settings": {
+      "pacing": "gentle",
+      "motion_style": "ken-burns",
+      "ken_burns_intensity": "medium"
+    },
+    "music_metadata": {
+      "mood": "Nostalgic Acoustic",
+      "tempo_bpm": 80,
+      "suggested_genre": "Nostalgic Acoustic",
+      "beat_sync_enabled": true
+    },
+    "guided_photo_instructions": [
+      {
+        "id": "press-play-1",
+        "prompt": "An expressive opening portrait",
+        "pose_tip": "Clear face with natural light",
+        "lighting_tip": "Soft daylight or warm lamp",
+        "optional": false,
+        "reference_image": "/templates/press-play/cover.webp"
+      },
+      {
+        "id": "press-play-2",
+        "prompt": "A candid moment with loved ones",
+        "pose_tip": "Capture genuine laughter or motion",
+        "lighting_tip": "Even lighting",
+        "optional": false,
+        "reference_image": "/templates/press-play/cover.webp"
+      }
+    ],
+    "adaptive_behaviour": {
+      "supports_fewer_photos": true,
+      "supports_more_photos": true,
+      "collage_fallback": true,
+      "face_aware_crop_default": true,
+      "min_scene_duration_sec": 0.5,
+      "max_scene_duration_sec": 4.0
+    }
+  },
+  {
+    "id": "counting-memories",
+    "name": "Counting Memories",
+    "occasion": "anniversary",
+    "mood": "Milestone Typography",
+    "description": "Oversized milestone typography surrounded by an expanding photo wall that shifts from monochrome to colour on music beats.",
+    "preview_asset": "/templates/counting-memories/cover.webp",
+    "preview_video_url": "/templates/counting-memories/preview.mp4",
+    "accent_color": "#EBC6D4",
+    "min_photos": 1,
+    "recommended_photos": 10,
+    "max_photos": 48,
+    "suggested_duration_sec": 20,
+    "aspect_ratio": "9:16",
+    "is_trending": false,
+    "scenes": [
+      {
+        "id": "intro",
+        "title": "Opening Sequence",
+        "role": "intro",
+        "duration_sec": 1.5,
+        "transition": "fade",
+        "animation": "letter-reveal",
+        "text_overlay_hint": "Counting Memories"
+      },
+      {
+        "id": "story",
+        "title": "Main Story",
+        "role": "story",
+        "duration_sec": 17.0,
+        "transition": "cross-dissolve",
+        "animation": "pop-in",
+        "text_overlay_hint": ""
+      },
+      {
+        "id": "outro",
+        "title": "Closing Message",
+        "role": "outro",
+        "duration_sec": 1.5,
+        "transition": "fade",
+        "animation": "fade-in",
+        "text_overlay_hint": "Made with love"
+      }
+    ],
+    "animation_settings": {
+      "pacing": "gentle",
+      "motion_style": "ken-burns",
+      "ken_burns_intensity": "medium"
+    },
+    "music_metadata": {
+      "mood": "Emotional Piano",
+      "tempo_bpm": 72,
+      "suggested_genre": "Emotional Piano",
+      "beat_sync_enabled": true
+    },
+    "guided_photo_instructions": [
+      {
+        "id": "counting-memories-1",
+        "prompt": "An expressive opening portrait",
+        "pose_tip": "Clear face with natural light",
+        "lighting_tip": "Soft daylight or warm lamp",
+        "optional": false,
+        "reference_image": "/templates/counting-memories/cover.webp"
+      },
+      {
+        "id": "counting-memories-2",
+        "prompt": "A candid moment with loved ones",
+        "pose_tip": "Capture genuine laughter or motion",
+        "lighting_tip": "Even lighting",
+        "optional": false,
+        "reference_image": "/templates/counting-memories/cover.webp"
+      }
+    ],
+    "adaptive_behaviour": {
+      "supports_fewer_photos": true,
+      "supports_more_photos": true,
+      "collage_fallback": true,
+      "face_aware_crop_default": true,
+      "min_scene_duration_sec": 0.5,
+      "max_scene_duration_sec": 4.0
+    }
+  },
+  {
+    "id": "a-letter-for-you",
+    "name": "A Letter for You",
+    "occasion": "pre-wedding",
+    "mood": "Luxury Stationery",
+    "description": "A textured stationery envelope breaks its wax seal, unfolds its flap, and slides out a personalized letter before revealing your photos.",
+    "preview_asset": "/templates/a-letter-for-you/cover.webp",
+    "preview_video_url": "/templates/a-letter-for-you/preview.mp4",
+    "accent_color": "#EBC6D4",
+    "min_photos": 1,
+    "recommended_photos": 6,
+    "max_photos": 48,
+    "suggested_duration_sec": 12,
+    "aspect_ratio": "9:16",
+    "is_trending": true,
+    "scenes": [
+      {
+        "id": "intro",
+        "title": "Opening Sequence",
+        "role": "intro",
+        "duration_sec": 1.5,
+        "transition": "fade",
+        "animation": "letter-reveal",
+        "text_overlay_hint": "A Letter for You"
+      },
+      {
+        "id": "story",
+        "title": "Main Story",
+        "role": "story",
+        "duration_sec": 9.0,
+        "transition": "cross-dissolve",
+        "animation": "pop-in",
+        "text_overlay_hint": ""
+      },
+      {
+        "id": "outro",
+        "title": "Closing Message",
+        "role": "outro",
+        "duration_sec": 1.5,
+        "transition": "fade",
+        "animation": "fade-in",
+        "text_overlay_hint": "Made with love"
+      }
+    ],
+    "animation_settings": {
+      "pacing": "lively",
+      "motion_style": "ken-burns",
+      "ken_burns_intensity": "medium"
+    },
+    "music_metadata": {
+      "mood": "Romantic Instrumental",
+      "tempo_bpm": 78,
+      "suggested_genre": "Romantic Instrumental",
+      "beat_sync_enabled": true
+    },
+    "guided_photo_instructions": [
+      {
+        "id": "a-letter-for-you-1",
+        "prompt": "An expressive opening portrait",
+        "pose_tip": "Clear face with natural light",
+        "lighting_tip": "Soft daylight or warm lamp",
+        "optional": false,
+        "reference_image": "/templates/a-letter-for-you/cover.webp"
+      },
+      {
+        "id": "a-letter-for-you-2",
+        "prompt": "A candid moment with loved ones",
+        "pose_tip": "Capture genuine laughter or motion",
+        "lighting_tip": "Even lighting",
+        "optional": false,
+        "reference_image": "/templates/a-letter-for-you/cover.webp"
+      }
+    ],
+    "adaptive_behaviour": {
+      "supports_fewer_photos": true,
+      "supports_more_photos": true,
+      "collage_fallback": true,
+      "face_aware_crop_default": true,
+      "min_scene_duration_sec": 0.5,
+      "max_scene_duration_sec": 4.0
+    }
+  },
+  {
+    "id": "heart-full-of-memories",
+    "name": "Heart Full of Memories",
+    "occasion": "pre-wedding",
+    "mood": "Photographic Mosaic",
+    "description": "Your favourite main photograph anchors smaller memories flying in from every direction to form a heart, circle, or star mosaic.",
+    "preview_asset": "/templates/heart-full-of-memories/cover.webp",
+    "preview_video_url": "/templates/heart-full-of-memories/preview.mp4",
+    "accent_color": "#EBC6D4",
+    "min_photos": 1,
+    "recommended_photos": 10,
+    "max_photos": 48,
+    "suggested_duration_sec": 12,
+    "aspect_ratio": "9:16",
+    "is_trending": false,
+    "scenes": [
+      {
+        "id": "intro",
+        "title": "Opening Sequence",
+        "role": "intro",
+        "duration_sec": 1.5,
+        "transition": "fade",
+        "animation": "letter-reveal",
+        "text_overlay_hint": "Heart Full of Memories"
+      },
+      {
+        "id": "story",
+        "title": "Main Story",
+        "role": "story",
+        "duration_sec": 9.0,
+        "transition": "cross-dissolve",
+        "animation": "pop-in",
+        "text_overlay_hint": ""
+      },
+      {
+        "id": "outro",
+        "title": "Closing Message",
+        "role": "outro",
+        "duration_sec": 1.5,
+        "transition": "fade",
+        "animation": "fade-in",
+        "text_overlay_hint": "Made with love"
+      }
+    ],
+    "animation_settings": {
+      "pacing": "lively",
+      "motion_style": "ken-burns",
+      "ken_burns_intensity": "medium"
+    },
+    "music_metadata": {
+      "mood": "Romantic Instrumental",
+      "tempo_bpm": 78,
+      "suggested_genre": "Romantic Instrumental",
+      "beat_sync_enabled": true
+    },
+    "guided_photo_instructions": [
+      {
+        "id": "heart-full-of-memories-1",
+        "prompt": "An expressive opening portrait",
+        "pose_tip": "Clear face with natural light",
+        "lighting_tip": "Soft daylight or warm lamp",
+        "optional": false,
+        "reference_image": "/templates/heart-full-of-memories/cover.webp"
+      },
+      {
+        "id": "heart-full-of-memories-2",
+        "prompt": "A candid moment with loved ones",
+        "pose_tip": "Capture genuine laughter or motion",
+        "lighting_tip": "Even lighting",
+        "optional": false,
+        "reference_image": "/templates/heart-full-of-memories/cover.webp"
+      }
+    ],
+    "adaptive_behaviour": {
+      "supports_fewer_photos": true,
+      "supports_more_photos": true,
+      "collage_fallback": true,
+      "face_aware_crop_default": true,
+      "min_scene_duration_sec": 0.5,
+      "max_scene_duration_sec": 4.0
+    }
+  },
+  {
+    "id": "fast-film-roll",
+    "name": "Fast Film Roll",
+    "occasion": "friendship",
+    "mood": "Fast Retro Cinema",
+    "description": "A rapid 35mm film strip with realistic perforations accelerates through candid frames before expanding into full-screen highlights.",
+    "preview_asset": "/templates/fast-film-roll/cover.webp",
+    "preview_video_url": "/templates/fast-film-roll/preview.mp4",
+    "accent_color": "#CBD8EE",
+    "min_photos": 1,
+    "recommended_photos": 8,
+    "max_photos": 48,
+    "suggested_duration_sec": 10,
+    "aspect_ratio": "9:16",
+    "is_trending": true,
+    "scenes": [
+      {
+        "id": "intro",
+        "title": "Opening Sequence",
+        "role": "intro",
+        "duration_sec": 1.5,
+        "transition": "fade",
+        "animation": "letter-reveal",
+        "text_overlay_hint": "Fast Film Roll"
+      },
+      {
+        "id": "story",
+        "title": "Main Story",
+        "role": "story",
+        "duration_sec": 7.0,
+        "transition": "cross-dissolve",
+        "animation": "pop-in",
+        "text_overlay_hint": ""
+      },
+      {
+        "id": "outro",
+        "title": "Closing Message",
+        "role": "outro",
+        "duration_sec": 1.5,
+        "transition": "fade",
+        "animation": "fade-in",
+        "text_overlay_hint": "Made with love"
+      }
+    ],
+    "animation_settings": {
+      "pacing": "lively",
+      "motion_style": "ken-burns",
+      "ken_burns_intensity": "medium"
+    },
+    "music_metadata": {
+      "mood": "Upbeat Celebration",
+      "tempo_bpm": 116,
+      "suggested_genre": "Upbeat Celebration",
+      "beat_sync_enabled": true
+    },
+    "guided_photo_instructions": [
+      {
+        "id": "fast-film-roll-1",
+        "prompt": "An expressive opening portrait",
+        "pose_tip": "Clear face with natural light",
+        "lighting_tip": "Soft daylight or warm lamp",
+        "optional": false,
+        "reference_image": "/templates/fast-film-roll/cover.webp"
+      },
+      {
+        "id": "fast-film-roll-2",
+        "prompt": "A candid moment with loved ones",
+        "pose_tip": "Capture genuine laughter or motion",
+        "lighting_tip": "Even lighting",
+        "optional": false,
+        "reference_image": "/templates/fast-film-roll/cover.webp"
+      }
+    ],
+    "adaptive_behaviour": {
+      "supports_fewer_photos": true,
+      "supports_more_photos": true,
+      "collage_fallback": true,
+      "face_aware_crop_default": true,
+      "min_scene_duration_sec": 0.5,
+      "max_scene_duration_sec": 4.0
+    }
+  },
+  {
+    "id": "digital-camera",
+    "name": "Digital Camera",
+    "occasion": "lifestyle",
+    "mood": "Viewfinder & Direct Flash",
+    "description": "An original camera viewfinder with animated focus brackets, exposure readout, date stamp, and rapid direct-flash captures.",
+    "preview_asset": "/templates/digital-camera/cover.webp",
+    "preview_video_url": "/templates/digital-camera/preview.mp4",
+    "accent_color": "#CBD8EE",
+    "min_photos": 1,
+    "recommended_photos": 8,
+    "max_photos": 48,
+    "suggested_duration_sec": 10,
+    "aspect_ratio": "9:16",
+    "is_trending": true,
+    "scenes": [
+      {
+        "id": "intro",
+        "title": "Opening Sequence",
+        "role": "intro",
+        "duration_sec": 1.5,
+        "transition": "fade",
+        "animation": "letter-reveal",
+        "text_overlay_hint": "Digital Camera"
+      },
+      {
+        "id": "story",
+        "title": "Main Story",
+        "role": "story",
+        "duration_sec": 7.0,
+        "transition": "cross-dissolve",
+        "animation": "pop-in",
+        "text_overlay_hint": ""
+      },
+      {
+        "id": "outro",
+        "title": "Closing Message",
+        "role": "outro",
+        "duration_sec": 1.5,
+        "transition": "fade",
+        "animation": "fade-in",
+        "text_overlay_hint": "Made with love"
+      }
+    ],
+    "animation_settings": {
+      "pacing": "lively",
+      "motion_style": "ken-burns",
+      "ken_burns_intensity": "medium"
+    },
+    "music_metadata": {
+      "mood": "Upbeat Celebration",
+      "tempo_bpm": 116,
+      "suggested_genre": "Upbeat Celebration",
+      "beat_sync_enabled": true
+    },
+    "guided_photo_instructions": [
+      {
+        "id": "digital-camera-1",
+        "prompt": "An expressive opening portrait",
+        "pose_tip": "Clear face with natural light",
+        "lighting_tip": "Soft daylight or warm lamp",
+        "optional": false,
+        "reference_image": "/templates/digital-camera/cover.webp"
+      },
+      {
+        "id": "digital-camera-2",
+        "prompt": "A candid moment with loved ones",
+        "pose_tip": "Capture genuine laughter or motion",
+        "lighting_tip": "Even lighting",
+        "optional": false,
+        "reference_image": "/templates/digital-camera/cover.webp"
+      }
+    ],
+    "adaptive_behaviour": {
+      "supports_fewer_photos": true,
+      "supports_more_photos": true,
+      "collage_fallback": true,
+      "face_aware_crop_default": true,
+      "min_scene_duration_sec": 0.5,
+      "max_scene_duration_sec": 4.0
+    }
+  },
+  {
+    "id": "torn-memories",
+    "name": "Torn Memories",
+    "occasion": "family-memories",
+    "mood": "Tactile Paper Collage",
+    "description": "Organic irregular torn-paper masks peel back textured layers to reveal overlapping family photographs and warm notes.",
+    "preview_asset": "/templates/torn-memories/cover.webp",
+    "preview_video_url": "/templates/torn-memories/preview.mp4",
+    "accent_color": "#F5DFC2",
+    "min_photos": 1,
+    "recommended_photos": 6,
+    "max_photos": 48,
+    "suggested_duration_sec": 12,
+    "aspect_ratio": "9:16",
+    "is_trending": false,
+    "scenes": [
+      {
+        "id": "intro",
+        "title": "Opening Sequence",
+        "role": "intro",
+        "duration_sec": 1.5,
+        "transition": "fade",
+        "animation": "letter-reveal",
+        "text_overlay_hint": "Torn Memories"
+      },
+      {
+        "id": "story",
+        "title": "Main Story",
+        "role": "story",
+        "duration_sec": 9.0,
+        "transition": "cross-dissolve",
+        "animation": "pop-in",
+        "text_overlay_hint": ""
+      },
+      {
+        "id": "outro",
+        "title": "Closing Message",
+        "role": "outro",
+        "duration_sec": 1.5,
+        "transition": "fade",
+        "animation": "fade-in",
+        "text_overlay_hint": "Made with love"
+      }
+    ],
+    "animation_settings": {
+      "pacing": "lively",
+      "motion_style": "ken-burns",
+      "ken_burns_intensity": "medium"
+    },
+    "music_metadata": {
+      "mood": "Emotional Piano",
+      "tempo_bpm": 72,
+      "suggested_genre": "Emotional Piano",
+      "beat_sync_enabled": true
+    },
+    "guided_photo_instructions": [
+      {
+        "id": "torn-memories-1",
+        "prompt": "An expressive opening portrait",
+        "pose_tip": "Clear face with natural light",
+        "lighting_tip": "Soft daylight or warm lamp",
+        "optional": false,
+        "reference_image": "/templates/torn-memories/cover.webp"
+      },
+      {
+        "id": "torn-memories-2",
+        "prompt": "A candid moment with loved ones",
+        "pose_tip": "Capture genuine laughter or motion",
+        "lighting_tip": "Even lighting",
+        "optional": false,
+        "reference_image": "/templates/torn-memories/cover.webp"
+      }
+    ],
+    "adaptive_behaviour": {
+      "supports_fewer_photos": true,
+      "supports_more_photos": true,
+      "collage_fallback": true,
+      "face_aware_crop_default": true,
+      "min_scene_duration_sec": 0.5,
+      "max_scene_duration_sec": 4.0
+    }
+  },
+  {
+    "id": "breaking-news",
+    "name": "Breaking News",
+    "occasion": "graduation-farewell",
+    "mood": "Editorial Newspaper",
+    "description": "The Apne Pal Chronicle unfolds with a personalized front-page headline, editorial columns, and monochrome-to-colour highlights.",
+    "preview_asset": "/templates/breaking-news/cover.webp",
+    "preview_video_url": "/templates/breaking-news/preview.mp4",
+    "accent_color": "#FAF6EF",
+    "min_photos": 1,
+    "recommended_photos": 6,
+    "max_photos": 48,
+    "suggested_duration_sec": 15,
+    "aspect_ratio": "9:16",
+    "is_trending": false,
+    "scenes": [
+      {
+        "id": "intro",
+        "title": "Opening Sequence",
+        "role": "intro",
+        "duration_sec": 1.5,
+        "transition": "fade",
+        "animation": "letter-reveal",
+        "text_overlay_hint": "Breaking News"
+      },
+      {
+        "id": "story",
+        "title": "Main Story",
+        "role": "story",
+        "duration_sec": 12.0,
+        "transition": "cross-dissolve",
+        "animation": "pop-in",
+        "text_overlay_hint": ""
+      },
+      {
+        "id": "outro",
+        "title": "Closing Message",
+        "role": "outro",
+        "duration_sec": 1.5,
+        "transition": "fade",
+        "animation": "fade-in",
+        "text_overlay_hint": "Made with love"
+      }
+    ],
+    "animation_settings": {
+      "pacing": "gentle",
+      "motion_style": "ken-burns",
+      "ken_burns_intensity": "medium"
+    },
+    "music_metadata": {
+      "mood": "Cinematic Instrumental",
+      "tempo_bpm": 84,
+      "suggested_genre": "Cinematic Instrumental",
+      "beat_sync_enabled": true
+    },
+    "guided_photo_instructions": [
+      {
+        "id": "breaking-news-1",
+        "prompt": "An expressive opening portrait",
+        "pose_tip": "Clear face with natural light",
+        "lighting_tip": "Soft daylight or warm lamp",
+        "optional": false,
+        "reference_image": "/templates/breaking-news/cover.webp"
+      },
+      {
+        "id": "breaking-news-2",
+        "prompt": "A candid moment with loved ones",
+        "pose_tip": "Capture genuine laughter or motion",
+        "lighting_tip": "Even lighting",
+        "optional": false,
+        "reference_image": "/templates/breaking-news/cover.webp"
+      }
+    ],
+    "adaptive_behaviour": {
+      "supports_fewer_photos": true,
+      "supports_more_photos": true,
+      "collage_fallback": true,
+      "face_aware_crop_default": true,
+      "min_scene_duration_sec": 0.5,
+      "max_scene_duration_sec": 4.0
+    }
+  },
+  {
+    "id": "memory-carousel",
+    "name": "Memory Carousel",
+    "occasion": "wedding",
+    "mood": "3D Perspective Motion",
+    "description": "Three-dimensional rotating photographic panels glide smoothly with perspective depth and soft shadows.",
+    "preview_asset": "/templates/memory-carousel/cover.webp",
+    "preview_video_url": "/templates/memory-carousel/preview.mp4",
+    "accent_color": "#D8C9ED",
+    "min_photos": 1,
+    "recommended_photos": 6,
+    "max_photos": 48,
+    "suggested_duration_sec": 12,
+    "aspect_ratio": "9:16",
+    "is_trending": true,
+    "scenes": [
+      {
+        "id": "intro",
+        "title": "Opening Sequence",
+        "role": "intro",
+        "duration_sec": 1.5,
+        "transition": "fade",
+        "animation": "letter-reveal",
+        "text_overlay_hint": "Memory Carousel"
+      },
+      {
+        "id": "story",
+        "title": "Main Story",
+        "role": "story",
+        "duration_sec": 9.0,
+        "transition": "cross-dissolve",
+        "animation": "pop-in",
+        "text_overlay_hint": ""
+      },
+      {
+        "id": "outro",
+        "title": "Closing Message",
+        "role": "outro",
+        "duration_sec": 1.5,
+        "transition": "fade",
+        "animation": "fade-in",
+        "text_overlay_hint": "Made with love"
+      }
+    ],
+    "animation_settings": {
+      "pacing": "lively",
+      "motion_style": "ken-burns",
+      "ken_burns_intensity": "medium"
+    },
+    "music_metadata": {
+      "mood": "Calm & Elegant",
+      "tempo_bpm": 74,
+      "suggested_genre": "Calm & Elegant",
+      "beat_sync_enabled": true
+    },
+    "guided_photo_instructions": [
+      {
+        "id": "memory-carousel-1",
+        "prompt": "An expressive opening portrait",
+        "pose_tip": "Clear face with natural light",
+        "lighting_tip": "Soft daylight or warm lamp",
+        "optional": false,
+        "reference_image": "/templates/memory-carousel/cover.webp"
+      },
+      {
+        "id": "memory-carousel-2",
+        "prompt": "A candid moment with loved ones",
+        "pose_tip": "Capture genuine laughter or motion",
+        "lighting_tip": "Even lighting",
+        "optional": false,
+        "reference_image": "/templates/memory-carousel/cover.webp"
+      }
+    ],
+    "adaptive_behaviour": {
+      "supports_fewer_photos": true,
+      "supports_more_photos": true,
+      "collage_fallback": true,
+      "face_aware_crop_default": true,
+      "min_scene_duration_sec": 0.5,
+      "max_scene_duration_sec": 4.0
+    }
+  },
+  {
+    "id": "polaroid-memories",
+    "name": "Polaroid Memories",
+    "occasion": "birthday",
+    "mood": "Candid Celebration",
+    "description": "Candid celebration Polaroids drop, rotate, and stack naturally with warm borders and handwritten closing wishes.",
+    "preview_asset": "/templates/polaroid-memories/cover.webp",
+    "preview_video_url": "/templates/polaroid-memories/preview.mp4",
+    "accent_color": "#EBC6D4",
+    "min_photos": 1,
+    "recommended_photos": 6,
+    "max_photos": 48,
+    "suggested_duration_sec": 10,
+    "aspect_ratio": "9:16",
+    "is_trending": true,
+    "scenes": [
+      {
+        "id": "intro",
+        "title": "Opening Sequence",
+        "role": "intro",
+        "duration_sec": 1.5,
+        "transition": "fade",
+        "animation": "letter-reveal",
+        "text_overlay_hint": "Polaroid Memories"
+      },
+      {
+        "id": "story",
+        "title": "Main Story",
+        "role": "story",
+        "duration_sec": 7.0,
+        "transition": "cross-dissolve",
+        "animation": "pop-in",
+        "text_overlay_hint": ""
+      },
+      {
+        "id": "outro",
+        "title": "Closing Message",
+        "role": "outro",
+        "duration_sec": 1.5,
+        "transition": "fade",
+        "animation": "fade-in",
+        "text_overlay_hint": "Made with love"
+      }
+    ],
+    "animation_settings": {
+      "pacing": "lively",
+      "motion_style": "ken-burns",
+      "ken_burns_intensity": "medium"
+    },
+    "music_metadata": {
+      "mood": "Upbeat Celebration",
+      "tempo_bpm": 116,
+      "suggested_genre": "Upbeat Celebration",
+      "beat_sync_enabled": true
+    },
+    "guided_photo_instructions": [
+      {
+        "id": "polaroid-memories-1",
+        "prompt": "An expressive opening portrait",
+        "pose_tip": "Clear face with natural light",
+        "lighting_tip": "Soft daylight or warm lamp",
+        "optional": false,
+        "reference_image": "/templates/polaroid-memories/cover.webp"
+      },
+      {
+        "id": "polaroid-memories-2",
+        "prompt": "A candid moment with loved ones",
+        "pose_tip": "Capture genuine laughter or motion",
+        "lighting_tip": "Even lighting",
+        "optional": false,
+        "reference_image": "/templates/polaroid-memories/cover.webp"
+      }
+    ],
+    "adaptive_behaviour": {
+      "supports_fewer_photos": true,
+      "supports_more_photos": true,
+      "collage_fallback": true,
+      "face_aware_crop_default": true,
+      "min_scene_duration_sec": 0.5,
+      "max_scene_duration_sec": 4.0
+    }
+  },
+  {
+    "id": "birthday-collage-reveal",
+    "name": "Editorial Collage",
+    "occasion": "birthday",
+    "mood": "Fashion Editorial Collage",
+    "description": "Oversized serif typography above progressive layered photographs with beat-synced rearrangements and monochrome-to-colour shifts.",
+    "preview_asset": "/templates/birthday-collage-reveal/cover.webp",
+    "preview_video_url": "/templates/birthday-collage-reveal/preview.mp4",
+    "accent_color": "#EBC6D4",
+    "min_photos": 1,
+    "recommended_photos": 8,
+    "max_photos": 48,
+    "suggested_duration_sec": 10,
+    "aspect_ratio": "9:16",
+    "is_trending": true,
+    "scenes": [
+      {
+        "id": "intro",
+        "title": "Opening Sequence",
+        "role": "intro",
+        "duration_sec": 1.5,
+        "transition": "fade",
+        "animation": "letter-reveal",
+        "text_overlay_hint": "Editorial Collage"
+      },
+      {
+        "id": "story",
+        "title": "Main Story",
+        "role": "story",
+        "duration_sec": 7.0,
+        "transition": "cross-dissolve",
+        "animation": "pop-in",
+        "text_overlay_hint": ""
+      },
+      {
+        "id": "outro",
+        "title": "Closing Message",
+        "role": "outro",
+        "duration_sec": 1.5,
+        "transition": "fade",
+        "animation": "fade-in",
+        "text_overlay_hint": "Made with love"
+      }
+    ],
+    "animation_settings": {
+      "pacing": "lively",
+      "motion_style": "ken-burns",
+      "ken_burns_intensity": "medium"
+    },
+    "music_metadata": {
+      "mood": "Upbeat Celebration",
+      "tempo_bpm": 116,
+      "suggested_genre": "Upbeat Celebration",
+      "beat_sync_enabled": true
+    },
+    "guided_photo_instructions": [
+      {
+        "id": "birthday-collage-reveal-1",
+        "prompt": "An expressive opening portrait",
+        "pose_tip": "Clear face with natural light",
+        "lighting_tip": "Soft daylight or warm lamp",
+        "optional": false,
+        "reference_image": "/templates/birthday-collage-reveal/cover.webp"
+      },
+      {
+        "id": "birthday-collage-reveal-2",
+        "prompt": "A candid moment with loved ones",
+        "pose_tip": "Capture genuine laughter or motion",
+        "lighting_tip": "Even lighting",
+        "optional": false,
+        "reference_image": "/templates/birthday-collage-reveal/cover.webp"
+      }
+    ],
+    "adaptive_behaviour": {
+      "supports_fewer_photos": true,
+      "supports_more_photos": true,
+      "collage_fallback": true,
+      "face_aware_crop_default": true,
+      "min_scene_duration_sec": 0.5,
+      "max_scene_duration_sec": 4.0
+    }
+  }
+]

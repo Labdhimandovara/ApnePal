@@ -1,0 +1,114 @@
+@import "tailwindcss";
+
+:root {
+  --font-playfair: "Playfair Display", "Noto Serif Devanagari", Georgia, serif;
+  --font-dm-sans: "DM Sans", "Noto Sans Devanagari", system-ui, -apple-system, sans-serif;
+  --bg-ivory: #FAF6EF;
+  --surface-white: #FFFFFF;
+  --accent-rose: #EBC6D4;
+  --accent-lavender: #D8C9ED;
+  --accent-blue: #CBD8EE;
+  --primary-plum: #692D50;
+  --primary-plum-hover: #53223F;
+  --text-ink: #302536;
+  --text-muted: #5B4B63;
+  --border-warm: #E6DDD0;
+}
+
+html {
+  scroll-behavior: smooth;
+  font-size: 16px;
+}
+
+body {
+  background-color: var(--bg-ivory);
+  color: var(--text-ink);
+  font-family: var(--font-dm-sans), system-ui, -apple-system, sans-serif;
+  line-height: 1.6;
+  -webkit-font-smoothing: antialiased;
+  overflow-x: hidden;
+}
+
+h1, h2, h3, .font-editorial {
+  font-family: var(--font-playfair), Georgia, serif;
+}
+
+/* Accessible focus ring across all interactive elements */
+:focus-visible {
+  outline: 3px solid var(--primary-plum);
+  outline-offset: 2px;
+}
+
+/* Meaningful, gentle interface animations */
+@keyframes apneMicBreathe {
+  0%, 100% {
+    box-shadow: 0 0 0 0 rgba(105, 45, 80, 0.25);
+    transform: scale(1);
+  }
+  50% {
+    box-shadow: 0 0 0 14px rgba(105, 45, 80, 0);
+    transform: scale(1.02);
+  }
+}
+
+@keyframes apneFadeSlide {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes apnePolaroidIn {
+  from {
+    opacity: 0;
+    transform: translateY(14px) rotate(-1.5deg) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) rotate(0deg) scale(1);
+  }
+}
+
+@keyframes apneFloatSlow {
+  0%, 100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-5px);
+  }
+}
+
+.apne-mic-breathe {
+  animation: apneMicBreathe 3.2s ease-in-out infinite;
+}
+
+.apne-fade-slide {
+  animation: apneFadeSlide 0.35s ease-out both;
+}
+
+.apne-polaroid-in {
+  animation: apnePolaroidIn 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.apne-float-slow {
+  animation: apneFloatSlow 5s ease-in-out infinite;
+}
+
+.apne-pressable:active {
+  transform: scale(0.97);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
