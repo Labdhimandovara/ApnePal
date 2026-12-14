@@ -10,6 +10,7 @@ import {
 import {
   fetchDirectorStatus,
   mapDirectorOpsToTimelineOps,
+  parsePhotoFramingVoiceCommand,
   requestDirectorInterpret,
 } from "@/features/ai-director/directorClient";
 import {
@@ -138,6 +139,18 @@ export function DirectorEditPanel({
         voice.speak(msg);
         return;
       }
+    }
+
+    const framing = parsePhotoFramingVoiceCommand(prompt);
+    if (framing) {
+      onDispatch(framing.op);
+      setHistory((prev) => [
+        ...prev,
+        userTurn,
+        { id: `d-${Date.now()}`, role: "director", text: framing.reply, source: "local" },
+      ]);
+      voice.speak(framing.reply);
+      return;
     }
 
     setLoading(true);

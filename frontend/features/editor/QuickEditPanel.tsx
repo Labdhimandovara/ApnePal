@@ -106,6 +106,7 @@ export function QuickEditPanel({
   const [showMusicPicker, setShowMusicPicker] = useState(false);
   const [showStylePicker, setShowStylePicker] = useState(false);
   const [showMoreOptions, setShowMoreOptions] = useState(false);
+  const [selectedPhotoId, setSelectedPhotoId] = useState<string | null>(null);
   const [hasManualTitle, setHasManualTitle] = useState(false);
   const [selectedSceneId, setSelectedSceneId] = useState<string>(
     timeline.scenes[0]?.id ?? ""
@@ -529,6 +530,152 @@ export function QuickEditPanel({
             />
           </div>
         </div>
+
+        {/* Optional Photo Framing (hidden until user selects a photo) */}
+        {mediaItems.length > 0 && (
+          <div className="mt-6 border-t border-[#E6DDD0] pt-5">
+            <p className="text-sm font-semibold text-[#302536]">
+              Tap a photo to adjust its framing (optional)
+            </p>
+            <div className="mt-2.5 flex gap-2 overflow-x-auto pb-1">
+              {mediaItems.map((item) => {
+                const isSel = selectedPhotoId === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() =>
+                      setSelectedPhotoId(isSel ? null : item.id)
+                    }
+                    aria-pressed={isSel}
+                    aria-label={`Adjust framing for ${item.name}`}
+                    className={`relative h-14 w-14 shrink-0 overflow-hidden rounded-xl border-2 transition-all ${
+                      isSel
+                        ? "border-[#692D50] ring-2 ring-[#692D50]/30"
+                        : "border-[#E6DDD0] opacity-85 hover:opacity-100"
+                    }`}
+                  >
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={mediaLookup[item.id] ?? item.previewUrl}
+                      alt={item.name}
+                      className="h-full w-full object-cover"
+                    />
+                  </button>
+                );
+              })}
+            </div>
+
+            {selectedPhotoId && (
+              <div className="mt-3 flex flex-wrap items-center gap-2 rounded-2xl border border-[#E6DDD0] bg-[#FAF6EF] p-3">
+                <button
+                  type="button"
+                  onClick={() =>
+                    onDispatch({
+                      type: "ADJUST_PHOTO_FIT",
+                      mediaId: selectedPhotoId,
+                      deltaY: 0.08,
+                    })
+                  }
+                  className="min-h-[40px] rounded-xl border border-[#E6DDD0] bg-white px-3 text-xs font-semibold text-[#302536] hover:border-[#692D50]"
+                >
+                  Move Up
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    onDispatch({
+                      type: "ADJUST_PHOTO_FIT",
+                      mediaId: selectedPhotoId,
+                      deltaY: -0.08,
+                    })
+                  }
+                  className="min-h-[40px] rounded-xl border border-[#E6DDD0] bg-white px-3 text-xs font-semibold text-[#302536] hover:border-[#692D50]"
+                >
+                  Move Down
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    onDispatch({
+                      type: "ADJUST_PHOTO_FIT",
+                      mediaId: selectedPhotoId,
+                      deltaX: 0.08,
+                    })
+                  }
+                  className="min-h-[40px] rounded-xl border border-[#E6DDD0] bg-white px-3 text-xs font-semibold text-[#302536] hover:border-[#692D50]"
+                >
+                  Left
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    onDispatch({
+                      type: "ADJUST_PHOTO_FIT",
+                      mediaId: selectedPhotoId,
+                      deltaX: -0.08,
+                    })
+                  }
+                  className="min-h-[40px] rounded-xl border border-[#E6DDD0] bg-white px-3 text-xs font-semibold text-[#302536] hover:border-[#692D50]"
+                >
+                  Right
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    onDispatch({
+                      type: "ADJUST_PHOTO_FIT",
+                      mediaId: selectedPhotoId,
+                      deltaScale: 0.1,
+                    })
+                  }
+                  className="min-h-[40px] rounded-xl border border-[#E6DDD0] bg-white px-3 text-xs font-semibold text-[#302536] hover:border-[#692D50]"
+                >
+                  Zoom +
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    onDispatch({
+                      type: "ADJUST_PHOTO_FIT",
+                      mediaId: selectedPhotoId,
+                      deltaScale: -0.1,
+                    })
+                  }
+                  className="min-h-[40px] rounded-xl border border-[#E6DDD0] bg-white px-3 text-xs font-semibold text-[#302536] hover:border-[#692D50]"
+                >
+                  Zoom -
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    onDispatch({
+                      type: "ADJUST_PHOTO_FIT",
+                      mediaId: selectedPhotoId,
+                      mode: "contain",
+                    })
+                  }
+                  className="min-h-[40px] rounded-xl bg-[#692D50] px-3 text-xs font-semibold text-white hover:bg-[#53223F]"
+                >
+                  Show Full Photo
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    onDispatch({
+                      type: "ADJUST_PHOTO_FIT",
+                      mediaId: selectedPhotoId,
+                      mode: "auto",
+                    })
+                  }
+                  className="min-h-[40px] rounded-xl border border-[#E6DDD0] bg-white px-3 text-xs font-semibold text-[#692D50] hover:border-[#692D50]"
+                >
+                  Reset to Auto
+                </button>
+              </div>
+            )}
+          </div>
+        )}
 
         {/* Mood & Video Size */}
         <div className="mt-6 grid gap-5 sm:grid-cols-2">

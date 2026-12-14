@@ -557,6 +557,7 @@ export function CreationWizard({
     const initialTimeline = buildAdaptiveTimeline({
       template: selectedTemplate,
       mediaItems: orderedMedia.length > 0 ? orderedMedia : photos,
+      mediaAnalyses,
       occasionId: selectedOccasionId || selectedTemplate.occasion,
       adaptationMode: "smart_adjust",
       videoTitle: storyNote.trim() || undefined,

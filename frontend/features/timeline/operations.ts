@@ -84,6 +84,14 @@ export type TimelineOperation =
     }
   | { type: "SET_SMART_CROP"; enabled: boolean }
   | {
+      type: "ADJUST_PHOTO_FIT";
+      mediaId?: string;
+      deltaX?: number;
+      deltaY?: number;
+      deltaScale?: number;
+      mode?: "cover" | "contain" | "auto";
+    }
+  | {
       type: "SET_COLOR_ENHANCEMENT";
       mode: "original" | "natural" | "warmer" | "preserve_monochrome";
     }
@@ -584,11 +592,89 @@ export function applyTimelineOperation(
               crop: {
                 ...scene.crop,
                 focalX: op.enabled ? scene.focalX ?? scene.crop.focalX : 0.5,
-                focalY: op.enabled ? scene.focalY ?? scene.crop.focalY : 0.45,
+                focalY: op.enabled ? scene.focalY ?? scene.crop.focalY : 0.38,
               },
             }
       );
-      return { ...timeline, scenes };
+      const compositionLayers = timeline.compositionLayers?.map((layer) =>
+        layer.kind !== "media"
+          ? layer
+          : {
+              ...layer,
+              crop: {
+                mode: op.enabled ? layer.crop?.mode ?? "cover" : "cover",
+                focalX: op.enabled ? layer.crop?.focalX ?? 0.5 : 0.5,
+                focalY: op.enabled ? layer.crop?.focalY ?? 0.38 : 0.38,
+                scale: layer.crop?.scale ?? 1,
+              },
+            }
+      );
+      return { ...timeline, scenes, compositionLayers };
+    }
+
+    case "ADJUST_PHOTO_FIT": {
+      const clamp01 = (v: number) => Math.max(0, Math.min(1, v));
+      const targetId = op.mediaId;
+      const scenes = timeline.scenes.map((scene) => {
+        if (scene.locked) return scene;
+        if (targetId && !scene.mediaIds.includes(targetId)) return scene;
+        if (op.mode === "auto") {
+          return {
+            ...scene,
+            containBlur: false,
+            focalX: 0.5,
+            focalY: 0.38,
+            crop: { mode: "cover" as const, focalX: 0.5, focalY: 0.38, scale: 1 },
+          };
+        }
+        const nextMode =
+          op.mode === "contain"
+            ? ("contain" as const)
+            : op.mode === "cover"
+              ? ("cover" as const)
+              : scene.crop.mode;
+        const nextFx = Number(clamp01((scene.crop.focalX ?? 0.5) + (op.deltaX ?? 0)).toFixed(3));
+        const nextFy = Number(clamp01((scene.crop.focalY ?? 0.38) + (op.deltaY ?? 0)).toFixed(3));
+        const nextScale = Number(
+          Math.max(0.8, Math.min(1.8, (scene.crop.scale ?? 1) + (op.deltaScale ?? 0))).toFixed(2)
+        );
+        return {
+          ...scene,
+          containBlur: nextMode === "contain",
+          focalX: nextFx,
+          focalY: nextFy,
+          crop: { mode: nextMode, focalX: nextFx, focalY: nextFy, scale: nextScale },
+        };
+      });
+
+      const compositionLayers = timeline.compositionLayers?.map((layer) => {
+        if (layer.kind !== "media" || !layer.mediaId) return layer;
+        if (targetId && layer.mediaId !== targetId) return layer;
+        if (op.mode === "auto") {
+          return {
+            ...layer,
+            crop: { mode: "cover" as const, focalX: 0.5, focalY: 0.38, scale: 1 },
+          };
+        }
+        const curr = layer.crop ?? { mode: "cover" as const, focalX: 0.5, focalY: 0.38, scale: 1 };
+        const nextMode =
+          op.mode === "contain"
+            ? ("contain" as const)
+            : op.mode === "cover"
+              ? ("cover" as const)
+              : curr.mode;
+        const nextFx = Number(clamp01(curr.focalX + (op.deltaX ?? 0)).toFixed(3));
+        const nextFy = Number(clamp01(curr.focalY + (op.deltaY ?? 0)).toFixed(3));
+        const nextScale = Number(
+          Math.max(0.8, Math.min(1.8, curr.scale + (op.deltaScale ?? 0))).toFixed(2)
+        );
+        return {
+          ...layer,
+          crop: { mode: nextMode, focalX: nextFx, focalY: nextFy, scale: nextScale },
+        };
+      });
+
+      return { ...timeline, scenes, compositionLayers };
     }
 
     case "SET_COLOR_ENHANCEMENT": {

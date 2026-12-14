@@ -228,8 +228,24 @@ export function applySmartPlanToTimeline(
     };
   });
 
+  const updatedCompositionLayers = timeline.compositionLayers?.map((layer) => {
+    if (layer.kind !== "media" || !layer.mediaId) return layer;
+    const crop = plan.cropRegionsByMediaId[layer.mediaId];
+    if (!crop) return layer;
+    return {
+      ...layer,
+      crop: {
+        mode: crop.mode === "contain-blur" ? ("contain" as const) : ("cover" as const),
+        focalX: crop.focalX,
+        focalY: crop.focalY,
+        scale: layer.crop?.scale ?? 1,
+      },
+    };
+  });
+
   return {
     ...timeline,
+    compositionLayers: updatedCompositionLayers,
     music: {
       ...timeline.music,
       beatMarkersSec: beatMarkers,

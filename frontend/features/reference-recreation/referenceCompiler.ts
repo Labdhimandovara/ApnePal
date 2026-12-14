@@ -1,3 +1,4 @@
+import { applyIntelligentFittingToLayers } from "@/features/media-analysis/photoFittingEngine";
 import { getResolutionForAspectRatio } from "@/features/timeline/adaptiveEngine";
 import { findMusicTrackByMood } from "@/features/music/tracks";
 import { getOccasionPreset } from "@/features/templates/occasions";
@@ -886,6 +887,12 @@ export function compileBlueprintToTimeline(params: {
   }
 
   const targetAspectRatio = prefs.aspectRatioOverride ?? blueprint.aspectRatio;
+  const targetRes = getResolutionForAspectRatio(targetAspectRatio);
+  const fittedCompositionLayers = applyIntelligentFittingToLayers(
+    compositionLayers,
+    mediaAnalyses,
+    targetRes.width / Math.max(1, targetRes.height)
+  );
 
   return {
     projectId: `ref-proj-${Date.now()}`,
@@ -894,7 +901,7 @@ export function compileBlueprintToTimeline(params: {
     videoTitle: titleText,
     mood,
     aspectRatio: targetAspectRatio,
-    resolution: getResolutionForAspectRatio(targetAspectRatio),
+    resolution: targetRes,
     fps: 30,
     totalDurationSec: totalDur,
     adaptationMode: "smart_adjust",
@@ -905,7 +912,7 @@ export function compileBlueprintToTimeline(params: {
     filterIntensity: 0.85,
     scenes,
     compositionLayers:
-      compositionLayers.length > 1 ? compositionLayers : undefined,
+      fittedCompositionLayers.length > 1 ? fittedCompositionLayers : undefined,
     music: {
       trackId: track.id,
       trackTitle: track.title,

@@ -263,3 +263,70 @@ export function mapDirectorOpsToTimelineOps(
 
   return out;
 }
+
+/**
+ * Local deterministic parser for face-safe & photo-framing voice instructions
+ * in English and Hinglish (e.g., "Don't crop my face", "Show the complete photo",
+ * "Move this photo slightly down", "Sabke faces dikhne chahiye").
+ */
+export function parsePhotoFramingVoiceCommand(
+  instruction: string
+): { op: TimelineOperation; reply: string } | null {
+  const low = instruction.trim().toLowerCase();
+  if (!low) return null;
+
+  if (
+    /don'?t crop|do not crop|sabke face|all faces|complete photo|full photo|poora photo|pura photo|face dikhne|faces dikhne|uncrop/.test(
+      low
+    )
+  ) {
+    return {
+      op: { type: "ADJUST_PHOTO_FIT", mode: "contain" },
+      reply: "Showing the complete photo so every face stays visible.",
+    };
+  }
+  if (/reset.*(photo|crop|fram)|auto.*(crop|fram|fit)/.test(low)) {
+    return {
+      op: { type: "ADJUST_PHOTO_FIT", mode: "auto" },
+      reply: "Reset photo framing to automatic face-safe mode.",
+    };
+  }
+  if (/move.*down|slightly down|niche|neeche/.test(low)) {
+    return {
+      op: { type: "ADJUST_PHOTO_FIT", deltaY: -0.1 },
+      reply: "Moved the photo slightly down.",
+    };
+  }
+  if (/move.*up|slightly up|upar/.test(low)) {
+    return {
+      op: { type: "ADJUST_PHOTO_FIT", deltaY: 0.1 },
+      reply: "Moved the photo slightly up.",
+    };
+  }
+  if (/move.*left|baayen|left/.test(low) && /photo|face|image/.test(low)) {
+    return {
+      op: { type: "ADJUST_PHOTO_FIT", deltaX: 0.1 },
+      reply: "Moved the photo slightly left.",
+    };
+  }
+  if (/move.*right|daayen|right/.test(low) && /photo|face|image/.test(low)) {
+    return {
+      op: { type: "ADJUST_PHOTO_FIT", deltaX: -0.1 },
+      reply: "Moved the photo slightly right.",
+    };
+  }
+  if (/zoom out|thoda door/.test(low)) {
+    return {
+      op: { type: "ADJUST_PHOTO_FIT", deltaScale: -0.12 },
+      reply: "Zoomed out slightly.",
+    };
+  }
+  if (/zoom in|thoda paas/.test(low)) {
+    return {
+      op: { type: "ADJUST_PHOTO_FIT", deltaScale: 0.12 },
+      reply: "Zoomed in slightly.",
+    };
+  }
+
+  return null;
+}

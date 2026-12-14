@@ -1,4 +1,6 @@
+import type { MediaAnalysisResult } from "@/types/mediaAnalysis";
 import type { LocalMediaItem, Template } from "@/types/template";
+import { applyIntelligentFittingToLayers } from "@/features/media-analysis/photoFittingEngine";
 import { buildFlagshipTemplate } from "@/features/templates/flagshipBuilders";
 import { buildProgrammableStyle } from "@/features/templates/styleBuilders";
 import { getOccasionPreset } from "@/features/templates/occasions";
@@ -231,6 +233,7 @@ export interface BuildTimelineOptions {
   stationeryTheme?: StationeryTheme;
   mosaicShape?: MosaicShape;
   music?: TimelineMusic;
+  mediaAnalyses?: Record<string, MediaAnalysisResult>;
 }
 
 export function buildAdaptiveTimeline(
@@ -254,6 +257,7 @@ export function buildAdaptiveTimeline(
     stationeryTheme,
     mosaicShape,
     music,
+    mediaAnalyses,
   } = options;
 
   const chosenRatio: AspectRatio =
@@ -261,6 +265,8 @@ export function buildAdaptiveTimeline(
     ((["9:16", "1:1", "16:9", "4:5"].includes(template.aspect_ratio)
       ? template.aspect_ratio
       : "9:16") as AspectRatio);
+  const res = getResolutionForAspectRatio(chosenRatio);
+  const canvasAspect = res.width / Math.max(1, res.height);
 
   const activeOccasionId = occasionId || template.occasion || "custom";
   const occasionPreset = getOccasionPreset(activeOccasionId);
@@ -274,6 +280,7 @@ export function buildAdaptiveTimeline(
     const comp = buildFlagshipTemplate({
       styleId: template.id,
       mediaItems,
+      mediaAnalyses,
       occasionLabel: occasionPreset.suggestedTitle,
       titleText: resolvedTitle,
       closingText: resolvedClosing,
@@ -287,6 +294,11 @@ export function buildAdaptiveTimeline(
       stationeryTheme,
       mosaicShape,
     });
+    const fittedLayers = applyIntelligentFittingToLayers(
+      comp.compositionLayers,
+      mediaAnalyses,
+      canvasAspect
+    );
     return {
       projectId: `apne-pal-${Date.now()}`,
       templateId: template.id,
@@ -294,7 +306,7 @@ export function buildAdaptiveTimeline(
       videoTitle: resolvedTitle,
       mood: inferMoodFromTemplate(template),
       aspectRatio: chosenRatio,
-      resolution: getResolutionForAspectRatio(chosenRatio),
+      resolution: res,
       fps: 30,
       totalDurationSec: comp.totalDurationSec,
       adaptationMode,
@@ -310,7 +322,7 @@ export function buildAdaptiveTimeline(
       mosaicShape,
       reducedFlash,
       scenes: comp.scenes,
-      compositionLayers: comp.compositionLayers,
+      compositionLayers: fittedLayers,
       flashTimesSec: comp.flashTimesSec,
       music: music ?? (() => {
         const autoTrack = selectIntelligentMusic({

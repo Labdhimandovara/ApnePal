@@ -1,3 +1,4 @@
+import { computeIntelligentPhotoFit } from "@/features/media-analysis/photoFittingEngine";
 import type { CropRegion, FaceBoundingBox } from "@/types/mediaAnalysis";
 
 interface BrowserFaceDetectorResult {
@@ -64,89 +65,170 @@ export async function detectFacesLocally(
 }
 
 /**
- * Lightweight deterministic skin-chroma & upper-frame saliency estimator.
- * Never infers identity, age, or biometrics—only locates likely portrait regions
- * so important faces are not clipped during aspect-ratio reframing.
+ * Lightweight deterministic multi-region face/subject estimator.
+ * Combines edge/contrast saliency with skin-chroma cues on a 24x24 grid and
+ * clusters connected components so multiple separated people (e.g. 2 people
+ * standing apart or a family group) are detected as distinct regions.
+ * Never infers identity or biometrics—runs 100% locally on-device.
  */
 export function estimateSubjectFromImageData(imageData: ImageData): {
   faces: FaceBoundingBox[];
   confidence: number;
 } {
   const { data, width, height } = imageData;
-  if (width === 0 || height === 0) {
+  if (width < 8 || height < 8) {
     return { faces: [], confidence: 0.2 };
   }
 
-  let sumX = 0;
-  let sumY = 0;
-  let count = 0;
-  let minX = width;
-  let maxX = 0;
-  let minY = height;
-  let maxY = 0;
+  const COLS = 24;
+  const ROWS = 24;
+  const cellW = width / COLS;
+  const cellH = height / ROWS;
+  const active: boolean[][] = Array.from({ length: ROWS }, () =>
+    Array(COLS).fill(false)
+  );
+  let activeCellCount = 0;
 
-  for (let y = 0; y < Math.floor(height * 0.78); y += 2) {
-    for (let x = 0; x < width; x += 2) {
-      const idx = (y * width + x) * 4;
-      const r = data[idx];
-      const g = data[idx + 1];
-      const b = data[idx + 2];
+  // Only scan upper 82% of frame for faces/heads
+  const maxRow = Math.floor(ROWS * 0.84);
+  const cellEdges: number[][] = Array.from({ length: ROWS }, () => Array(COLS).fill(0));
+  const cellWarm: number[][] = Array.from({ length: ROWS }, () => Array(COLS).fill(0));
 
-      // Broad, inclusive skin-tone chroma range in RGB + YCbCr
-      const cb = 128 - 0.168736 * r - 0.331264 * g + 0.5 * b;
-      const cr = 128 + 0.5 * r - 0.418688 * g - 0.081312 * b;
-      const isWarmSubject =
-        r > 45 &&
-        g > 30 &&
-        b > 20 &&
-        r >= g &&
-        cb >= 77 &&
-        cb <= 127 &&
-        cr >= 133 &&
-        cr <= 173;
+  for (let gy = 0; gy < maxRow; gy++) {
+    for (let gx = 0; gx < COLS; gx++) {
+      const x0 = Math.floor(gx * cellW);
+      const x1 = Math.min(width - 1, Math.ceil((gx + 1) * cellW));
+      const y0 = Math.floor(gy * cellH);
+      const y1 = Math.min(height - 1, Math.ceil((gy + 1) * cellH));
 
-      if (isWarmSubject) {
-        sumX += x;
-        sumY += y;
-        count += 1;
-        if (x < minX) minX = x;
-        if (x > maxX) maxX = x;
-        if (y < minY) minY = y;
-        if (y > maxY) maxY = y;
+      let warmHits = 0;
+      let edgeSum = 0;
+      let samples = 0;
+      for (let y = y0; y < y1; y += 2) {
+        for (let x = x0; x < x1; x += 2) {
+          const idx = (y * width + x) * 4;
+          const r = data[idx];
+          const g = data[idx + 1];
+          const b = data[idx + 2];
+          const lum = 0.299 * r + 0.587 * g + 0.114 * b;
+          const rightIdx = (y * width + Math.min(width - 1, x + 2)) * 4;
+          const rLum = 0.299 * data[rightIdx] + 0.587 * data[rightIdx + 1] + 0.114 * data[rightIdx + 2];
+          edgeSum += Math.abs(lum - rLum);
+
+          const cb = 128 - 0.168736 * r - 0.331264 * g + 0.5 * b;
+          const cr = 128 + 0.5 * r - 0.418688 * g - 0.081312 * b;
+          if (
+            r > 45 &&
+            g > 30 &&
+            b > 20 &&
+            r >= g &&
+            cb >= 77 &&
+            cb <= 127 &&
+            cr >= 133 &&
+            cr <= 173
+          ) {
+            warmHits++;
+          }
+          samples++;
+        }
+      }
+
+      const warmRatio = samples > 0 ? warmHits / samples : 0;
+      const meanEdge = samples > 0 ? edgeSum / samples : 0;
+      cellWarm[gy][gx] = warmRatio;
+      cellEdges[gy][gx] = meanEdge;
+      if (warmRatio >= 0.22 && meanEdge >= 3.5) {
+        active[gy][gx] = true;
+        activeCellCount++;
       }
     }
   }
 
-  const totalSampled = Math.floor((width / 2) * ((height * 0.78) / 2));
-  const ratio = totalSampled > 0 ? count / totalSampled : 0;
+  // If warm walls/clothing pushed activeCellCount > 65%, raise edge threshold to isolate faces
+  if (activeCellCount > COLS * maxRow * 0.65) {
+    activeCellCount = 0;
+    for (let gy = 0; gy < maxRow; gy++) {
+      for (let gx = 0; gx < COLS; gx++) {
+        const isSharpFace = cellWarm[gy][gx] >= 0.25 && cellEdges[gy][gx] >= 9.0;
+        active[gy][gx] = isSharpFace;
+        if (isSharpFace) activeCellCount++;
+      }
+    }
+  }
 
-  if (count < 12 || ratio < 0.015 || ratio > 0.75) {
+  if (activeCellCount < 2 || activeCellCount > COLS * maxRow * 0.65) {
     return { faces: [], confidence: 0.35 };
   }
 
-  const boxW = Math.max(0.14, Math.min(0.8, (maxX - minX) / width));
-  const boxH = Math.max(0.16, Math.min(0.75, (maxY - minY) / height));
-  const cx = sumX / count / width;
-  const cy = sumY / count / height;
+  // Cluster connected cells into distinct face/subject bounding boxes
+  const visited: boolean[][] = Array.from({ length: ROWS }, () =>
+    Array(COLS).fill(false)
+  );
+  const faces: FaceBoundingBox[] = [];
+
+  for (let sy = 0; sy < maxRow; sy++) {
+    for (let sx = 0; sx < COLS; sx++) {
+      if (!active[sy][sx] || visited[sy][sx]) continue;
+      const queue: Array<[number, number]> = [[sx, sy]];
+      visited[sy][sx] = true;
+      let minX = sx;
+      let maxX = sx;
+      let minY = sy;
+      let maxY = sy;
+      let compSize = 0;
+
+      while (queue.length > 0) {
+        const [cx, cy] = queue.shift()!;
+        compSize++;
+        if (cx < minX) minX = cx;
+        if (cx > maxX) maxX = cx;
+        if (cy < minY) minY = cy;
+        if (cy > maxY) maxY = cy;
+
+        for (let dy = -1; dy <= 1; dy++) {
+          for (let dx = -1; dx <= 1; dx++) {
+            const nx = cx + dx;
+            const ny = cy + dy;
+            if (
+              nx >= 0 &&
+              nx < COLS &&
+              ny >= 0 &&
+              ny < maxRow &&
+              !visited[ny][nx] &&
+              active[ny][nx]
+            ) {
+              visited[ny][nx] = true;
+              queue.push([nx, ny]);
+            }
+          }
+        }
+      }
+
+      if (compSize >= 2) {
+        const x = minX / COLS;
+        const y = minY / ROWS;
+        const w = Math.max(0.08, Math.min(0.85, (maxX - minX + 1) / COLS));
+        const h = Math.max(0.08, Math.min(0.8, (maxY - minY + 1) / ROWS));
+        faces.push({
+          x: Number(x.toFixed(3)),
+          y: Number(y.toFixed(3)),
+          width: Number(w.toFixed(3)),
+          height: Number(h.toFixed(3)),
+          confidence: 0.68,
+        });
+      }
+    }
+  }
 
   return {
-    faces: [
-      {
-        x: Math.max(0, Math.min(1 - boxW, cx - boxW / 2)),
-        y: Math.max(0, Math.min(1 - boxH, cy - boxH / 2)),
-        width: boxW,
-        height: boxH,
-        confidence: 0.65,
-      },
-    ],
-    confidence: 0.65,
+    faces: faces.slice(0, 12),
+    confidence: faces.length > 0 ? 0.68 : 0.35,
   };
 }
 
 /**
- * Computes a face-aware CropRegion for a target aspect ratio (e.g. 9:16 = 0.5625).
- * Wide group photos that cannot fit a narrow vertical frame without clipping faces
- * automatically switch to `contain-blur`.
+ * Computes a face-aware CropRegion for a target aspect ratio using the centralized
+ * Intelligent Photo-Fitting Engine.
  */
 export function computeSmartCrop(
   imageWidth: number,
@@ -154,82 +236,10 @@ export function computeSmartCrop(
   targetAspectRatio: number,
   faces: FaceBoundingBox[]
 ): CropRegion {
-  if (imageWidth <= 0 || imageHeight <= 0) {
-    return {
-      x: 0,
-      y: 0,
-      width: 1,
-      height: 1,
-      focalX: 0.5,
-      focalY: 0.4,
-      mode: "fill",
-    };
-  }
-
-  const srcAspect = imageWidth / imageHeight;
-
-  if (faces.length === 0) {
-    // Upper-third friendly default for portraits/memories without detected faces
-    return {
-      x: 0,
-      y: 0,
-      width: 1,
-      height: 1,
-      focalX: 0.5,
-      focalY: srcAspect < 1 ? 0.38 : 0.45,
-      mode: "fill",
-    };
-  }
-
-  let minX = 1;
-  let minY = 1;
-  let maxX = 0;
-  let maxY = 0;
-  for (const f of faces) {
-    minX = Math.min(minX, f.x);
-    minY = Math.min(minY, f.y);
-    maxX = Math.max(maxX, f.x + f.width);
-    maxY = Math.max(maxY, f.y + f.height);
-  }
-
-  const spanW = maxX - minX;
-  const spanH = maxY - minY;
-  const focalX = Math.max(0.15, Math.min(0.85, (minX + maxX) / 2));
-  const focalY = Math.max(0.15, Math.min(0.85, (minY + maxY) / 2));
-
-  // If a wide group photo (3+ faces or wide face span) is placed into a tall frame,
-  // use contain-blur so nobody on the edges gets cropped out.
-  const visibleWidthFraction =
-    srcAspect > targetAspectRatio ? targetAspectRatio / srcAspect : 1;
-
-  if (
-    (faces.length >= 3 || spanW > visibleWidthFraction * 0.92) &&
-    srcAspect > targetAspectRatio * 1.25
-  ) {
-    return {
-      x: 0,
-      y: 0,
-      width: 1,
-      height: 1,
-      focalX,
-      focalY,
-      mode: "contain-blur",
-    };
-  }
-
-  const cropW = Math.min(1, Math.max(spanW * 1.35, visibleWidthFraction));
-  const cropH = Math.min(
-    1,
-    Math.max(spanH * 1.45, srcAspect < targetAspectRatio ? srcAspect / targetAspectRatio : 1)
-  );
-
-  return {
-    x: Math.max(0, Math.min(1 - cropW, focalX - cropW / 2)),
-    y: Math.max(0, Math.min(1 - cropH, focalY - cropH / 2)),
-    width: cropW,
-    height: cropH,
-    focalX,
-    focalY,
-    mode: "fill",
-  };
+  return computeIntelligentPhotoFit({
+    imageWidth,
+    imageHeight,
+    canvasAspectRatio: targetAspectRatio,
+    faces,
+  }).cropRegion;
 }

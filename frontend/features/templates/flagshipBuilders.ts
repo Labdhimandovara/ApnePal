@@ -1,3 +1,4 @@
+import type { MediaAnalysisResult } from "@/types/mediaAnalysis";
 import type { LocalMediaItem } from "@/types/template";
 import type {
   CompositionLayer,
@@ -6,6 +7,7 @@ import type {
   StationeryTheme,
   TimelineScene,
 } from "@/types/timeline";
+import { selectPhotosForMosaicSlots } from "@/features/media-analysis/photoFittingEngine";
 import { buildBirthdayCollageRevealComposition } from "@/features/templates/collageRevealBuilder";
 import {
   computeHeartMosaicLayout,
@@ -15,6 +17,7 @@ import {
 export interface FlagshipBuildParams {
   styleId: string;
   mediaItems: LocalMediaItem[];
+  mediaAnalyses?: Record<string, MediaAnalysisResult>;
   occasionLabel: string;
   titleText: string;
   closingText: string;
@@ -155,6 +158,7 @@ export function buildFlagshipTemplate(params: FlagshipBuildParams): FlagshipBuil
   const {
     styleId,
     mediaItems,
+    mediaAnalyses,
     occasionLabel,
     titleText,
     closingText,
@@ -359,7 +363,8 @@ export function buildFlagshipTemplate(params: FlagshipBuildParams): FlagshipBuil
     }
 
     mosaic.slots.forEach((slot, i) => {
-      const mId = pick(i);
+      const mosaicPool = selectPhotosForMosaicSlots(mediaItems, mediaAnalyses, mosaic.mode === "mosaic");
+      const mId = mosaicPool.length > 0 ? mosaicPool[i % mosaicPool.length].id : pick(i);
       if (!mId) return;
       const enterAt = sc(0.6 + (i / Math.max(1, mosaic.slots.length)) * 5.8, 20);
       layers.push({
@@ -476,7 +481,8 @@ export function buildFlagshipTemplate(params: FlagshipBuildParams): FlagshipBuil
     const pulseAt = sc(8.4, 12);
 
     slots.forEach((pt, i) => {
-      const mId = pick(i);
+      const mosaicPool = selectPhotosForMosaicSlots(mediaItems, mediaAnalyses, true);
+      const mId = mosaicPool.length > 0 ? mosaicPool[i % mosaicPool.length].id : pick(i);
       if (!mId) return;
       const enterAt = sc(0.4 + (i / Math.max(1, slots.length)) * 5.8, 12);
       const pulseOffset = Math.max(0.5, pulseAt - enterAt);

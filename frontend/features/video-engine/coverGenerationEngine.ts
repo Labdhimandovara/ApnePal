@@ -1,5 +1,6 @@
 import { buildAdaptiveTimeline } from "@/features/timeline/adaptiveEngine";
 import { renderTimelineFrame, type MediaElement } from "@/features/video-engine/canvasRenderer";
+import type { MediaAnalysisResult } from "@/types/mediaAnalysis";
 import type { CreativeStyleBlueprint } from "@/types/referenceBlueprint";
 import type { LocalMediaItem, Template } from "@/types/template";
 import type {
@@ -327,6 +328,7 @@ export function selectRepresentativeTimestamp(
 export function buildCoverTimelineForStyle(params: {
   template: Template;
   mediaItems: LocalMediaItem[];
+  mediaAnalyses?: Record<string, MediaAnalysisResult>;
   occasionId?: string;
   titleText?: string;
   closingText?: string;
@@ -338,6 +340,7 @@ export function buildCoverTimelineForStyle(params: {
   return buildAdaptiveTimeline({
     template: params.template,
     mediaItems: params.mediaItems,
+    mediaAnalyses: params.mediaAnalyses,
     occasionId: params.occasionId ?? "custom",
     adaptationMode: "smart_adjust",
     videoTitle: neutralTitle,

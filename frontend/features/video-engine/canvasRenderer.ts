@@ -182,9 +182,52 @@ function drawImageCover(
     ctx.rotate(rotationRad);
   }
 
-  const drawX = -sw * focalX;
-  const drawY = -sh * focalY;
+  const drawX = Math.max(dw * 0.5 - sw, Math.min(-dw * 0.5, -sw * focalX));
+  const drawY = Math.max(dh * 0.5 - sh, Math.min(-dh * 0.5, -sh * focalY));
   ctx.drawImage(img, drawX, drawY, sw, sh);
+  ctx.restore();
+}
+
+function drawImageContainWithBlur(
+  ctx: CanvasRenderingContext2D,
+  img: MediaElement,
+  dx: number,
+  dy: number,
+  dw: number,
+  dh: number,
+  extraScale = 1.0,
+  filterStr = "none"
+): void {
+  const iw = isVideoElement(img)
+    ? img.videoWidth || 1
+    : img.naturalWidth || img.width || 1;
+  const ih = isVideoElement(img)
+    ? img.videoHeight || 1
+    : img.naturalHeight || img.height || 1;
+
+  // 1. Blurred cover backdrop so there are no harsh black bars
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(dx, dy, dw, dh);
+  ctx.clip();
+  const bgScale = Math.max(dw / iw, dh / ih) * 1.12;
+  const bgW = iw * bgScale;
+  const bgH = ih * bgScale;
+  if ("filter" in ctx) {
+    ctx.filter = `${filterStr !== "none" ? filterStr + " " : ""}blur(18px) brightness(0.68)`;
+  }
+  ctx.drawImage(img, dx + (dw - bgW) * 0.5, dy + (dh - bgH) * 0.5, bgW, bgH);
+
+  // 2. Sharp, uncropped foreground photo preserving all faces & composition
+  const fitScale = Math.min(dw / iw, dh / ih) * Math.max(0.75, Math.min(1.15, extraScale));
+  const fw = iw * fitScale;
+  const fh = ih * fitScale;
+  if ("filter" in ctx) {
+    ctx.filter = filterStr;
+  }
+  ctx.shadowColor = "rgba(0, 0, 0, 0.32)";
+  ctx.shadowBlur = 16;
+  ctx.drawImage(img, dx + (dw - fw) * 0.5, dy + (dh - fh) * 0.5, fw, fh);
   ctx.restore();
 }
 
@@ -501,21 +544,35 @@ function renderCompositionLayers(
         layer.filterTransitionTo,
         clampedTime
       );
+      const filterStr = buildCanvasFilterString(activeFilter);
       if ("filter" in ctx) {
-        ctx.filter = buildCanvasFilterString(activeFilter);
+        ctx.filter = filterStr;
       }
 
-      drawImageCover(
-        ctx,
-        el,
-        left,
-        top,
-        boxW,
-        boxH,
-        layer.crop?.focalX ?? 0.5,
-        layer.crop?.focalY ?? 0.42,
-        layer.crop?.scale ?? 1.0
-      );
+      if (layer.crop?.mode === "contain") {
+        drawImageContainWithBlur(
+          ctx,
+          el,
+          left,
+          top,
+          boxW,
+          boxH,
+          layer.crop.scale ?? 1.0,
+          filterStr
+        );
+      } else {
+        drawImageCover(
+          ctx,
+          el,
+          left,
+          top,
+          boxW,
+          boxH,
+          layer.crop?.focalX ?? 0.5,
+          layer.crop?.focalY ?? 0.38,
+          layer.crop?.scale ?? 1.0
+        );
+      }
 
       if ("filter" in ctx) {
         ctx.filter = "none";
