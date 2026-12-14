@@ -1,0 +1,122 @@
+[
+  {
+    "id": "birthday",
+    "name": "Birthday",
+    "tagline": "Warm wishes & milestone moments",
+    "description": "Celebrate another year of laughter, cake-cutting, and cherished family memories.",
+    "accent_color": "#EBC6D4",
+    "featured": true,
+    "icon": "cake",
+    "sample_occasions": ["1st Birthday", "50th Milestone", "Surprise Party"]
+  },
+  {
+    "id": "anniversary",
+    "name": "Anniversary",
+    "tagline": "Years of love, told gently",
+    "description": "Blend wedding-day nostalgia with favourite moments from every chapter together.",
+    "accent_color": "#D8C9ED",
+    "featured": true,
+    "icon": "heart",
+    "sample_occasions": ["25th Silver Jubilee", "1st Anniversary", "Parents' Anniversary"]
+  },
+  {
+    "id": "wedding",
+    "name": "Wedding",
+    "tagline": "Timeless cinema for your big day",
+    "description": "Elegant pacing, soft transitions, and space for vows, family blessings, and joy.",
+    "accent_color": "#CBD8EE",
+    "featured": true,
+    "icon": "sparkles",
+    "sample_occasions": ["Wedding Highlights", "Reception Story", "Family Blessings"]
+  },
+  {
+    "id": "pre-wedding",
+    "name": "Pre-wedding",
+    "tagline": "Romantic portraits & candid walks",
+    "description": "Designed for golden-hour couple portraits, gentle motion, and heartfelt captions.",
+    "accent_color": "#EBC6D4",
+    "featured": true,
+    "icon": "camera",
+    "sample_occasions": ["Save the Date", "Couple Story", "Engagement Reel"]
+  },
+  {
+    "id": "family-memories",
+    "name": "Family Memories",
+    "tagline": "Everyday moments worth keeping",
+    "description": "Turn holiday snapshots, Sunday dinners, and grandparents' smiles into a keepsake.",
+    "accent_color": "#CBD8EE",
+    "featured": true,
+    "icon": "users",
+    "sample_occasions": ["Family Reunion", "Grandparents Tribute", "Weekend Trip"]
+  },
+  {
+    "id": "trending-reels",
+    "name": "Trending Reels",
+    "tagline": "Crisp, modern vertical stories",
+    "description": "Upbeat, rhythm-ready 9:16 templates inspired by popular storytelling formats.",
+    "accent_color": "#D8C9ED",
+    "featured": true,
+    "icon": "film",
+    "sample_occasions": ["Quick Recap", "Travel Montage", "Then & Now"]
+  },
+  {
+    "id": "baby-milestones",
+    "name": "Baby Milestones",
+    "tagline": "Tiny steps & first smiles",
+    "description": "Gentle, storybook-style keepsakes for monthly milestones and first words.",
+    "accent_color": "#EBC6D4",
+    "featured": false,
+    "icon": "baby",
+    "sample_occasions": ["First Year", "Naming Ceremony", "First Steps"]
+  },
+  {
+    "id": "graduation-farewell",
+    "name": "Graduation & Farewell",
+    "tagline": "Proud achievements & new beginnings",
+    "description": "Honour hard work, friendships, and exciting next chapters.",
+    "accent_color": "#CBD8EE",
+    "featured": false,
+    "icon": "award",
+    "sample_occasions": ["Convocation", "Retirement Tribute", "College Farewell"]
+  },
+  {
+    "id": "festivals",
+    "name": "Festivals",
+    "tagline": "Lights, traditions & togetherness",
+    "description": "Vibrant, joyful templates for Diwali, Eid, Christmas, and family celebrations.",
+    "accent_color": "#D8C9ED",
+    "featured": false,
+    "icon": "sun",
+    "sample_occasions": ["Diwali Evening", "Christmas Morning", "Eid Gathering"]
+  },
+  {
+    "id": "friendship",
+    "name": "Friendship",
+    "tagline": "Inside jokes & road trips",
+    "description": "Lively montages for best friends, reunions, and years of shared adventures.",
+    "accent_color": "#EBC6D4",
+    "featured": false,
+    "icon": "smile",
+    "sample_occasions": ["Best Friend Birthday", "Road Trip", "College Squad"]
+  },
+  {
+    "id": "tributes",
+    "name": "Tributes",
+    "tagline": "Dignified, heartfelt remembrance",
+    "description": "Respectful, unhurried pacing with warm ivory frames and gentle acoustic tones.",
+    "accent_color": "#CBD8EE",
+    "featured": false,
+    "icon": "flame",
+    "sample_occasions": ["Life Celebration", "Teacher Appreciation", "Retirement"]
+  },
+  {
+    "id": "custom",
+    "name": "Custom Occasion",
+    "tagline": "Your story, your own way",
+    "description": "A flexible canvas for any personal milestone, hobby, or surprise gift.",
+    "accent_color": "#D8C9ED",
+    "featured": false,
+    "icon": "wand",
+    "sample_occasions": ["Housewarming", "Pet Story", "Thank You Note"]
+  }
+]
