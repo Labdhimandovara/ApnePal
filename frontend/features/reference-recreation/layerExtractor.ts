@@ -2,6 +2,7 @@ import type {
   ExtractedLayer,
   ExtractedMaskGeometry,
   ProceduralObjectType,
+  ReferenceLayoutPattern,
   ReferenceMediaSlot,
 } from "@/types/referenceBlueprint";
 import type { LayerFrameStyle } from "@/types/timeline";
@@ -162,8 +163,50 @@ export function extractMaskProgression(
   return { maskType: "none", progression };
 }
 
+function measureColumnUniformity(frame: ImageData, xNorm: number): number {
+  const { width, height, data } = frame;
+  if (width <= 10 || height <= 10) return 0;
+  const x = Math.max(0, Math.min(width - 1, Math.floor(width * xNorm)));
+  const refR = data[x * 4];
+  const refG = data[x * 4 + 1];
+  const refB = data[x * 4 + 2];
+  let uniform = 0;
+  let total = 0;
+  for (let y = 0; y < height; y += 2) {
+    const idx = (y * width + x) * 4;
+    const diff =
+      Math.abs(data[idx] - refR) +
+      Math.abs(data[idx + 1] - refG) +
+      Math.abs(data[idx + 2] - refB);
+    if (diff < 24) uniform += 1;
+    total += 1;
+  }
+  return uniform / Math.max(1, total);
+}
+
+function measureRowUniformity(frame: ImageData, yNorm: number): number {
+  const { width, height, data } = frame;
+  if (width <= 10 || height <= 10) return 0;
+  const y = Math.max(0, Math.min(height - 1, Math.floor(height * yNorm)));
+  const refR = data[y * width * 4];
+  const refG = data[y * width * 4 + 1];
+  const refB = data[y * width * 4 + 2];
+  let uniform = 0;
+  let total = 0;
+  for (let x = 0; x < width; x += 2) {
+    const idx = (y * width + x) * 4;
+    const diff =
+      Math.abs(data[idx] - refR) +
+      Math.abs(data[idx + 1] - refG) +
+      Math.abs(data[idx + 2] - refB);
+    if (diff < 24) uniform += 1;
+    total += 1;
+  }
+  return uniform / Math.max(1, total);
+}
+
 /**
- * Detects multi-photo panels (split-screen, 2x2 grid, Polaroid stack) and
+ * Detects multi-photo panels (split-screen, triptych, 2x2 grid, framed card) and
  * likely procedural objects from a higher-resolution keyframe.
  */
 export function extractSceneLayers(params: {
@@ -180,6 +223,7 @@ export function extractSceneLayers(params: {
   layers: ExtractedLayer[];
   slots: ReferenceMediaSlot[];
   objects: ProceduralObjectType[];
+  layoutPattern: ReferenceLayoutPattern;
 } {
   const {
     frame,
@@ -193,46 +237,19 @@ export function extractSceneLayers(params: {
     isClosing,
   } = params;
 
-  const { width, height, data } = frame;
+  const { width, height } = frame;
   const objects: ProceduralObjectType[] = [];
   if (frameStyle === "polaroid") objects.push("polaroid_frame");
   if (frameStyle === "film-strip") objects.push("film_strip");
 
-  // Detect strong horizontal or vertical background gutter splitting the frame into panels
-  let midColGapScore = 0;
-  let midRowGapScore = 0;
-  const midX = Math.floor(width / 2);
-  const midY = Math.floor(height / 2);
-
-  if (width > 10 && height > 10) {
-    // Check colour uniformity along midX column and midY row (gutter/seam lines have low variance)
-    const refColR = data[(0 * width + midX) * 4];
-    const refColG = data[(0 * width + midX) * 4 + 1];
-    const refColB = data[(0 * width + midX) * 4 + 2];
-    const refRowR = data[(midY * width + 0) * 4];
-    const refRowG = data[(midY * width + 0) * 4 + 1];
-    const refRowB = data[(midY * width + 0) * 4 + 2];
-
-    for (let y = 0; y < height; y += 2) {
-      const idx = (y * width + midX) * 4;
-      const diff =
-        Math.abs(data[idx] - refColR) +
-        Math.abs(data[idx + 1] - refColG) +
-        Math.abs(data[idx + 2] - refColB);
-      if (diff < 24) midColGapScore += 1;
-    }
-    for (let x = 0; x < width; x += 2) {
-      const idx = (midY * width + x) * 4;
-      const diff =
-        Math.abs(data[idx] - refRowR) +
-        Math.abs(data[idx + 1] - refRowG) +
-        Math.abs(data[idx + 2] - refRowB);
-      if (diff < 24) midRowGapScore += 1;
-    }
-  }
-
-  const hasVerticalGutter = midColGapScore / Math.max(1, height / 2) > 0.72;
-  const hasHorizontalGutter = midRowGapScore / Math.max(1, width / 2) > 0.72;
+  const hasVerticalGutter = measureColumnUniformity(frame, 0.5) > 0.72;
+  const hasHorizontalGutter = measureRowUniformity(frame, 0.5) > 0.72;
+  const hasThirdCols =
+    measureColumnUniformity(frame, 1 / 3) > 0.74 &&
+    measureColumnUniformity(frame, 2 / 3) > 0.74;
+  const hasThirdRows =
+    measureRowUniformity(frame, 1 / 3) > 0.74 &&
+    measureRowUniformity(frame, 2 / 3) > 0.74;
 
   const layers: ExtractedLayer[] = [];
   const slots: ReferenceMediaSlot[] = [];
@@ -279,7 +296,124 @@ export function extractSceneLayers(params: {
         label: `Grid tile ${i + 1}`,
       });
     });
-    return { layers, slots, objects };
+    return { layers, slots, objects, layoutPattern: "photo-grid" };
+  }
+
+  if (hasThirdCols) {
+    // 3-panel vertical triptych
+    [0.18, 0.5, 0.82].forEach((cx, i) => {
+      const slotIdx = slotOffset + i;
+      layers.push({
+        id: `${sceneId}-triptych-v-${i}`,
+        slotIndex: slotIdx,
+        layerType: "media",
+        x: cx,
+        y: 0.5,
+        widthNorm: 0.3,
+        heightNorm: 0.88,
+        rotationDeg: 0,
+        opacity: 1,
+        zIndex: 2 + i,
+        startTimeSec: Number((startTimeSec + i * 0.12).toFixed(2)),
+        endTimeSec,
+        frameStyle,
+        mask: {
+          maskType: "rounded",
+          progression: [
+            { timeSec: startTimeSec, widthNorm: 0.3, heightNorm: 0.88, clipProgress: 1 },
+          ],
+        },
+        keyframes: [],
+        confidence: 0.78,
+      });
+      slots.push({
+        slotIndex: slotIdx,
+        role: "panel",
+        startTimeSec,
+        endTimeSec,
+        preferredOrientation: "portrait",
+        label: `Triptych panel ${i + 1}`,
+      });
+    });
+    return { layers, slots, objects, layoutPattern: "multi-panel" };
+  }
+
+  if (hasThirdRows) {
+    // 3-panel horizontal triptych
+    [0.18, 0.5, 0.82].forEach((cy, i) => {
+      const slotIdx = slotOffset + i;
+      layers.push({
+        id: `${sceneId}-triptych-h-${i}`,
+        slotIndex: slotIdx,
+        layerType: "media",
+        x: 0.5,
+        y: cy,
+        widthNorm: 0.9,
+        heightNorm: 0.29,
+        rotationDeg: 0,
+        opacity: 1,
+        zIndex: 2 + i,
+        startTimeSec: Number((startTimeSec + i * 0.12).toFixed(2)),
+        endTimeSec,
+        frameStyle,
+        mask: {
+          maskType: "rounded",
+          progression: [
+            { timeSec: startTimeSec, widthNorm: 0.9, heightNorm: 0.29, clipProgress: 1 },
+          ],
+        },
+        keyframes: [],
+        confidence: 0.78,
+      });
+      slots.push({
+        slotIndex: slotIdx,
+        role: "panel",
+        startTimeSec,
+        endTimeSec,
+        preferredOrientation: "landscape",
+        label: `Strip panel ${i + 1}`,
+      });
+    });
+    return { layers, slots, objects, layoutPattern: "multi-panel" };
+  }
+
+  if (hasVerticalGutter) {
+    // Left / Right Vertical Split Screen
+    [0.27, 0.73].forEach((cx, i) => {
+      const slotIdx = slotOffset + i;
+      layers.push({
+        id: `${sceneId}-vsplit-${i}`,
+        slotIndex: slotIdx,
+        layerType: "media",
+        x: cx,
+        y: 0.5,
+        widthNorm: 0.44,
+        heightNorm: 0.88,
+        rotationDeg: 0,
+        opacity: 1,
+        zIndex: 2 + i,
+        startTimeSec: Number((startTimeSec + i * 0.15).toFixed(2)),
+        endTimeSec,
+        frameStyle,
+        mask: {
+          maskType: "rounded",
+          progression: [
+            { timeSec: startTimeSec, widthNorm: 0.44, heightNorm: 0.88, clipProgress: 1 },
+          ],
+        },
+        keyframes: [],
+        confidence: 0.8,
+      });
+      slots.push({
+        slotIndex: slotIdx,
+        role: "panel",
+        startTimeSec,
+        endTimeSec,
+        preferredOrientation: "portrait",
+        label: `Split panel ${i + 1}`,
+      });
+    });
+    return { layers, slots, objects, layoutPattern: "split-screen" };
   }
 
   if (hasHorizontalGutter) {
@@ -318,30 +452,54 @@ export function extractSceneLayers(params: {
         label: `Split panel ${i + 1}`,
       });
     });
-    return { layers, slots, objects };
+    return { layers, slots, objects, layoutPattern: "split-screen" };
   }
 
-  // Single primary layer (with exact mask progression preserved!)
+  // Single primary layer (with exact mask progression or centered floating card preserved!)
   const bounds = measureActiveForegroundBounds(frame);
+  const isCenteredCard =
+    maskGeometry.maskType === "none" &&
+    (bounds.widthNorm < 0.84 || bounds.heightNorm < 0.84) &&
+    bounds.coverageRatio > 0.12;
   const wNorm =
-    maskGeometry.maskType !== "none" ? 1 : Math.max(0.55, bounds.widthNorm);
+    maskGeometry.maskType !== "none"
+      ? 1
+      : isCenteredCard
+        ? Number(Math.max(0.38, bounds.widthNorm).toFixed(3))
+        : Math.max(0.55, bounds.widthNorm);
   const hNorm =
-    maskGeometry.maskType !== "none" ? 1 : Math.max(0.55, bounds.heightNorm);
+    maskGeometry.maskType !== "none"
+      ? 1
+      : isCenteredCard
+        ? Number(Math.max(0.38, bounds.heightNorm).toFixed(3))
+        : Math.max(0.55, bounds.heightNorm);
+  const cx = isCenteredCard
+    ? Number(((bounds.minX + bounds.maxX) / 2).toFixed(3))
+    : 0.5;
+  const cy = isCenteredCard
+    ? Number(((bounds.minY + bounds.maxY) / 2).toFixed(3))
+    : 0.5;
+  const effectiveFrameStyle: LayerFrameStyle =
+    frameStyle !== "none"
+      ? frameStyle
+      : isCenteredCard
+        ? "editorial-border"
+        : "none";
 
   layers.push({
     id: `${sceneId}-main`,
     slotIndex: slotOffset,
     layerType: "media",
-    x: 0.5,
-    y: 0.5,
+    x: cx,
+    y: cy,
     widthNorm: wNorm,
     heightNorm: hNorm,
-    rotationDeg: frameStyle === "polaroid" ? (slotOffset % 2 === 0 ? -3 : 3) : 0,
+    rotationDeg: effectiveFrameStyle === "polaroid" ? (slotOffset % 2 === 0 ? -3 : 3) : 0,
     opacity: 1,
     zIndex: 2,
     startTimeSec,
     endTimeSec,
-    frameStyle,
+    frameStyle: effectiveFrameStyle,
     mask: maskGeometry,
     keyframes: [],
     confidence: 0.82,
@@ -360,5 +518,12 @@ export function extractSceneLayers(params: {
         : `Memory ${slotOffset + 1}`,
   });
 
-  return { layers, slots, objects };
+  const inferredLayout: ReferenceLayoutPattern =
+    effectiveFrameStyle === "polaroid"
+      ? "polaroid"
+      : isCenteredCard
+        ? "framed"
+        : "fullscreen";
+
+  return { layers, slots, objects, layoutPattern: inferredLayout };
 }

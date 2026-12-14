@@ -132,10 +132,12 @@ export function analyzePersistentLayersAndCollage(
   const cellW = w / COLS;
   const cellH = h / ROWS;
 
-  // Choose baseline frame right after opening title stabilizes (e.g. ~2.0s–3.0s)
+  // Choose baseline frame right after opening title stabilizes (adapts to short or long intros)
+  const targetBaselineSec = Math.min(1.8, Math.max(0.6, durationSec * 0.12));
+  const foundBaselineIdx = timestamps.findIndex((t) => t >= targetBaselineSec);
   const baselineIdx = Math.min(
     closingCutIdx - 1,
-    Math.max(revealDoneIdx, timestamps.findIndex((t) => t >= 2.2))
+    Math.max(revealDoneIdx, foundBaselineIdx >= 0 ? foundBaselineIdx : 1)
   );
   const baseFrame = frames[Math.max(0, baselineIdx)];
 
@@ -172,77 +174,148 @@ export function analyzePersistentLayersAndCollage(
     Array(COLS).fill(false)
   );
 
-  // Exclude central title cells from triggering false panel detections if text flickers slightly
+  // Track previous frame grid to distinguish additive panel entrances from full-frame scene cuts
+  let prevGrid: number[][][] = baseGrid;
+
   const panels: ProgressiveCollagePanel[] = [];
   let lastEntranceTime = -1;
 
   for (let f = baselineIdx + 1; f < closingCutIdx; f++) {
     const t = timestamps[f];
-    if (t - lastEntranceTime < 0.45) continue; // debounce single entrance
+    if (t - lastEntranceTime < 0.4) continue; // debounce single entrance
 
+    const currGrid: number[][][] = [];
+    const activeMap: boolean[][] = Array.from({ length: ROWS }, () =>
+      Array(COLS).fill(false)
+    );
     const newlyActive: Array<[number, number]> = [];
+    let occupiedCount = 0;
+    let occupiedChangedCount = 0;
+
     for (let gy = 0; gy < ROWS; gy++) {
+      currGrid[gy] = [];
       for (let gx = 0; gx < COLS; gx++) {
-        if (occupied[gy][gx]) continue;
-        const [r, g, b] = cellMeanRGB(frames[f], gx, gy);
+        const rgb = cellMeanRGB(frames[f], gx, gy);
+        currGrid[gy][gx] = rgb;
+        const [r, g, b] = rgb;
+        if (occupied[gy][gx]) {
+          occupiedCount++;
+          const [pr, pg, pb] = prevGrid[gy][gx];
+          const prevDiff = (Math.abs(r - pr) + Math.abs(g - pg) + Math.abs(b - pb)) / 3;
+          if (prevDiff > 24) occupiedChangedCount++;
+          continue;
+        }
         const [br, bg, bb] = baseGrid[gy][gx];
         const diff = (Math.abs(r - br) + Math.abs(g - bg) + Math.abs(b - bb)) / 3;
         if (diff > 20) {
+          activeMap[gy][gx] = true;
           newlyActive.push([gx, gy]);
         }
       }
     }
 
-    // Require at least 4 grid cells (~4% of frame) for a real photo panel entrance
-    if (newlyActive.length >= 4) {
-      let minX = COLS;
-      let maxX = 0;
-      let minY = ROWS;
-      let maxY = 0;
-      for (const [gx, gy] of newlyActive) {
-        if (gx < minX) minX = gx;
-        if (gx > maxX) maxX = gx;
-        if (gy < minY) minY = gy;
-        if (gy > maxY) maxY = gy;
-        occupied[gy][gx] = true;
+    prevGrid = currGrid;
+
+    // Guard against full-frame scene cuts masquerading as additive panel entrances
+    const isFullFrameCut =
+      newlyActive.length >= Math.floor(COLS * ROWS * 0.68) &&
+      (occupiedCount === 0 || occupiedChangedCount / occupiedCount > 0.5);
+    if (isFullFrameCut) {
+      continue;
+    }
+
+    // Cluster newly active cells into connected components so simultaneous or oddly-shaped panels stay distinct
+    const visited: boolean[][] = Array.from({ length: ROWS }, () =>
+      Array(COLS).fill(false)
+    );
+    const components: Array<Array<[number, number]>> = [];
+
+    for (const [sx, sy] of newlyActive) {
+      if (visited[sy][sx]) continue;
+      const queue: Array<[number, number]> = [[sx, sy]];
+      const comp: Array<[number, number]> = [];
+      visited[sy][sx] = true;
+
+      while (queue.length > 0) {
+        const [cx, cy] = queue.shift()!;
+        comp.push([cx, cy]);
+        const neighbors: Array<[number, number]> = [
+          [cx + 1, cy],
+          [cx - 1, cy],
+          [cx, cy + 1],
+          [cx, cy - 1],
+        ];
+        for (const [nx, ny] of neighbors) {
+          if (
+            nx >= 0 &&
+            nx < COLS &&
+            ny >= 0 &&
+            ny < ROWS &&
+            !visited[ny][nx] &&
+            activeMap[ny][nx]
+          ) {
+            visited[ny][nx] = true;
+            queue.push([nx, ny]);
+          }
+        }
       }
+      if (comp.length >= 3) {
+        components.push(comp);
+      }
+    }
 
-      const rawW = (maxX - minX + 1) / COLS;
-      const rawH = (maxY - minY + 1) / ROWS;
-      // Normalize oversized bounding boxes (e.g. two opposite cells) to balanced panel proportions
-      const widthNorm = Number(Math.max(0.24, Math.min(0.46, rawW)).toFixed(3));
-      const heightNorm = Number(Math.max(0.28, Math.min(0.54, rawH)).toFixed(3));
-      const cx = Number(
-        Math.max(widthNorm / 2, Math.min(1 - widthNorm / 2, (minX + maxX + 1) / (2 * COLS))).toFixed(3)
-      );
-      const cy = Number(
-        Math.max(heightNorm / 2, Math.min(1 - heightNorm / 2, (minY + maxY + 1) / (2 * ROWS))).toFixed(3)
-      );
+    if (components.length > 0) {
+      for (const comp of components) {
+        let minX = COLS;
+        let maxX = 0;
+        let minY = ROWS;
+        let maxY = 0;
+        for (const [gx, gy] of comp) {
+          if (gx < minX) minX = gx;
+          if (gx > maxX) maxX = gx;
+          if (gy < minY) minY = gy;
+          if (gy > maxY) maxY = gy;
+          occupied[gy][gx] = true;
+        }
 
-      panels.push({
-        id: `panel-${panels.length + 1}`,
-        slotIndex: panels.length,
-        x: cx,
-        y: cy,
-        widthNorm,
-        heightNorm,
-        appearanceTimeSec: Number(t.toFixed(2)),
-        disappearanceTimeSec: Number(collageEndSec.toFixed(2)),
-        zIndex: 2 + panels.length,
-        revealAnimation: panels.length % 2 === 0 ? "pop-in" : "fade-in",
-        opacity: 1,
-      });
+        const rawW = (maxX - minX + 1) / COLS;
+        const rawH = (maxY - minY + 1) / ROWS;
+        const widthNorm = Number(Math.max(0.18, Math.min(0.92, rawW)).toFixed(3));
+        const heightNorm = Number(Math.max(0.2, Math.min(0.92, rawH)).toFixed(3));
+        const cx = Number(
+          Math.max(widthNorm / 2, Math.min(1 - widthNorm / 2, (minX + maxX + 1) / (2 * COLS))).toFixed(3)
+        );
+        const cy = Number(
+          Math.max(heightNorm / 2, Math.min(1 - heightNorm / 2, (minY + maxY + 1) / (2 * ROWS))).toFixed(3)
+        );
+
+        panels.push({
+          id: `panel-${panels.length + 1}`,
+          slotIndex: panels.length,
+          x: cx,
+          y: cy,
+          widthNorm,
+          heightNorm,
+          appearanceTimeSec: Number(t.toFixed(2)),
+          disappearanceTimeSec: Number(collageEndSec.toFixed(2)),
+          zIndex: 2 + panels.length,
+          revealAnimation: panels.length % 2 === 0 ? "pop-in" : "fade-in",
+          opacity: 1,
+        });
+      }
       lastEntranceTime = t;
     }
   }
 
-  const isProgressiveCollage = panels.length >= 3;
+  const isProgressiveCollage =
+    panels.length >= 3 &&
+    panels.some((p) => p.disappearanceTimeSec - p.appearanceTimeSec >= 0.5);
   const persistentTitle: PersistentTitleSpec | undefined =
     isDarkOpening || titlePixelCount > 8
       ? {
-          primaryText: "HAPPY",
-          secondaryLine: "BIRTHDAY",
-          subtitleText: "Celebrating you today & always",
+          primaryText: "OUR",
+          secondaryLine: "MEMORIES",
+          subtitleText: "Moments we treasure",
           color: isDarkOpening ? rgbToHex(titleR, titleG, titleB) : "#302536",
           fontCategory: "serif",
           startTimeSec: 0,

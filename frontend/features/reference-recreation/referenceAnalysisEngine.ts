@@ -632,6 +632,7 @@ export class ReferenceAnalysisEngine {
         hiFrame = hiCtx.getImageData(0, 0, hw, hh);
       }
 
+      let sceneLayoutPattern = layoutPattern;
       if (hiFrame) {
         const ex = extractSceneLayers({
           frame: hiFrame,
@@ -644,6 +645,8 @@ export class ReferenceAnalysisEngine {
           isOpening: sIdx === 0,
           isClosing: sIdx === boundaries.length - 1,
         });
+        sceneLayoutPattern =
+          ex.layoutPattern !== "fullscreen" ? ex.layoutPattern : layoutPattern;
         ex.layers.forEach((l) => {
           l.keyframes = buildLayerKeyframes(
             l,
@@ -671,6 +674,10 @@ export class ReferenceAnalysisEngine {
         motionType = "slow-zoom-in";
       } else if (traj.netScale < 0.94) {
         motionType = "slow-zoom-out";
+      } else if (Math.abs(traj.totalTx) > 0.06 && Math.abs(traj.totalTx) >= Math.abs(traj.totalTy)) {
+        motionType = traj.totalTx > 0 ? "pan-right" : "pan-left";
+      } else if (Math.abs(traj.totalTy) > 0.06 && Math.abs(traj.totalTy) > Math.abs(traj.totalTx)) {
+        motionType = traj.totalTy > 0 ? "pan-down" : "pan-up";
       }
 
       scenes.push({
@@ -682,7 +689,7 @@ export class ReferenceAnalysisEngine {
         transitionConfidence: b.confidence,
         motionType,
         motionIntensity: intensity,
-        layoutPattern,
+        layoutPattern: sceneLayoutPattern,
         dominantColors: stylePalette.dominantColors,
         isOpening: sIdx === 0,
         isClosing: sIdx === boundaries.length - 1,
@@ -753,7 +760,7 @@ export class ReferenceAnalysisEngine {
       scenes,
       layoutPatterns: collageAnalysis.isProgressiveCollage
         ? ["collage", "layered"]
-        : [layoutPattern],
+        : Array.from(new Set(scenes.map((s) => s.layoutPattern))),
       motionPrimitives: Array.from(new Set(scenes.map((s) => s.motionType))),
       transitionSequence: scenes.map((s) => mapTransitionToEngine(s.transitionIn)),
       beatMarkersSec,

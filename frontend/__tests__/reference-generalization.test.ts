@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { detectReferenceContentRegion } from "@/features/reference-recreation/referenceContentDetector";
 import { analyzePersistentLayersAndCollage } from "@/features/reference-recreation/persistentLayerTracker";
+import { extractSceneLayers } from "@/features/reference-recreation/layerExtractor";
+import { evaluateReconstructionFidelity } from "@/features/reference-recreation/fidelityEvaluator";
 import { compileBlueprintToTimeline } from "@/features/reference-recreation/referenceCompiler";
 import type { CreativeStyleBlueprint } from "@/types/referenceBlueprint";
 
@@ -226,5 +228,208 @@ describe("Reference Recreation Generalization", () => {
     const panel1 = timeline.compositionLayers?.find((l) => l.id === "ref-collage-p1");
     expect(panel1?.startTimeSec).toBe(4.5);
     expect(panel1?.endTimeSec).toBe(13.5);
+  });
+
+  it("does not misclassify a normal full-frame slideshow as a progressive collage", () => {
+    const W = 72;
+    const H = 48;
+    const timestamps = [0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0];
+    const palette: Array<[number, number, number]> = [
+      [25, 40, 80],
+      [200, 120, 90],
+      [60, 180, 110],
+      [210, 190, 70],
+    ];
+    const frames = timestamps.map((t) => {
+      const c = palette[Math.floor(t / 2) % palette.length];
+      return makeSolidFrame(W, H, (x, y) => [
+        (c[0] + x) % 255,
+        (c[1] + y) % 255,
+        c[2],
+      ]);
+    });
+
+    const collage = analyzePersistentLayersAndCollage(frames, timestamps, 8);
+    expect(collage.isProgressiveCollage).toBe(false);
+  });
+
+  it("uses neutral universal title fallback in progressive collages", () => {
+    const W = 96;
+    const H = 54;
+    const timestamps = [0, 0.5, 1.0, 1.8, 2.5, 3.5, 4.5, 5.5, 6.5];
+    const frames = timestamps.map((t) =>
+      makeSolidFrame(W, H, (x, y) => {
+        if (t >= 3.5 && x < 34 && y < 24) return [190, 140, 110];
+        if (t >= 4.5 && x >= 60 && y >= 28) return [150, 180, 140];
+        if (t >= 5.5 && x >= 60 && y < 24) return [140, 150, 200];
+        if (t >= 1.5 && x >= 36 && x <= 58 && y >= 20 && y <= 34) return [235, 210, 160];
+        return [10, 8, 9];
+      })
+    );
+
+    const collage = analyzePersistentLayersAndCollage(frames, timestamps, 7);
+    expect(collage.isProgressiveCollage).toBe(true);
+    expect(collage.persistentTitle?.primaryText).toBe("OUR");
+    expect(collage.persistentTitle?.secondaryLine).toBe("MEMORIES");
+  });
+
+  it("crops a pillarboxed vertical reel inside a 16:9 landscape recording", () => {
+    const W = 160;
+    const H = 90;
+    const frames: ImageData[] = [];
+    for (let f = 0; f < 6; f++) {
+      frames.push(
+        makeSolidFrame(W, H, (x, y) => {
+          // Active 9:16 band in the center: x in [55..105]
+          if (x >= 55 && x <= 105) {
+            const v = (f * 45 + y * 2) % 240;
+            return [v, 140, (v + 60) % 255];
+          }
+          return [8, 8, 8];
+        })
+      );
+    }
+
+    const region = detectReferenceContentRegion(frames, 1280, 720);
+    expect(region.isScreenRecording).toBe(true);
+    expect(region.contentAspectRatio).toBe("9:16");
+    expect(region.contentBox.widthNorm).toBeLessThan(0.45);
+  });
+
+  it("dynamically detects vertical split-screen, 3-panel triptych, and centered framed card", () => {
+    const W = 90;
+    const H = 90;
+    const maskNone = {
+      maskType: "none" as const,
+      progression: [{ timeSec: 0, widthNorm: 1, heightNorm: 1, clipProgress: 1 }],
+    };
+
+    // 1. Vertical split-screen (uniform gutter at x = 45)
+    const vSplitFrame = makeSolidFrame(W, H, (x, y) =>
+      Math.abs(x - 45) <= 1 ? [250, 246, 239] : [(x * 3 + y) % 255, 110, 160]
+    );
+    const vSplit = extractSceneLayers({
+      frame: vSplitFrame,
+      sceneId: "s-vs",
+      startTimeSec: 0,
+      endTimeSec: 2,
+      maskGeometry: maskNone,
+      slotOffset: 0,
+      frameStyle: "none",
+    });
+    expect(vSplit.layoutPattern).toBe("split-screen");
+    expect(vSplit.layers.length).toBe(2);
+
+    // 2. 3-panel vertical triptych (gutters at x = 30 and x = 60)
+    const triptychFrame = makeSolidFrame(W, H, (x, y) =>
+      Math.abs(x - 30) <= 1 || Math.abs(x - 60) <= 1
+        ? [250, 246, 239]
+        : [120, (x * 4 + y) % 255, 180]
+    );
+    const triptych = extractSceneLayers({
+      frame: triptychFrame,
+      sceneId: "s-trip",
+      startTimeSec: 0,
+      endTimeSec: 2,
+      maskGeometry: maskNone,
+      slotOffset: 0,
+      frameStyle: "none",
+    });
+    expect(triptych.layoutPattern).toBe("multi-panel");
+    expect(triptych.layers.length).toBe(3);
+
+    // 3. Centered floating framed card
+    const cardFrame = makeSolidFrame(W, H, (x, y) =>
+      x >= 20 && x <= 70 && y >= 18 && y <= 72 ? [190, 120, 150] : [18, 14, 22]
+    );
+    const card = extractSceneLayers({
+      frame: cardFrame,
+      sceneId: "s-card",
+      startTimeSec: 0,
+      endTimeSec: 2,
+      maskGeometry: maskNone,
+      slotOffset: 0,
+      frameStyle: "none",
+    });
+    expect(card.layoutPattern).toBe("framed");
+    expect(card.layers[0].widthNorm).toBeLessThan(0.7);
+    expect(card.layers[0].frameStyle).toBe("editorial-border");
+  });
+
+  it("evaluates progressive collage fidelity accurately", () => {
+    const bp: CreativeStyleBlueprint = {
+      blueprintId: "bp-fid",
+      sourceType: "local_video",
+      recreationMode: "match_reference",
+      referenceDurationSec: 10,
+      recommendedOutputDurationSec: 10,
+      aspectRatio: "9:16",
+      visualMood: "cinematic",
+      stylePalette: {
+        dominantColors: ["#0B090A", "#E8CFA0"],
+        backgroundColor: "#0B090A",
+        textColor: "#E8CFA0",
+        temperature: "warm",
+        brightness: 40,
+        contrast: 65,
+        saturation: 45,
+        isMonochrome: false,
+        isPastel: false,
+        isVintage: false,
+        isDarkCinematic: true,
+      },
+      scenes: [],
+      layoutPatterns: ["collage", "layered"],
+      motionPrimitives: ["pop-in"],
+      transitionSequence: ["fade"],
+      beatMarkersSec: [],
+      suggestedBpm: 96,
+      typography: {
+        hasOpeningTitle: true,
+        hasClosingMessage: false,
+        position: "center",
+        fontCategory: "serif",
+        textColor: "#E8CFA0",
+        entranceTimingSec: 0.4,
+      },
+      openingStructure: "Dark reveal",
+      closingStructure: "Closing clip",
+      recommendedMediaCount: 3,
+      compatibleMediaTypes: ["image"],
+      confidenceScores: {
+        sceneDetection: 0.9,
+        transitionClassification: 0.9,
+        motionAnalysis: 0.85,
+        layoutAnalysis: 0.9,
+        overall: 0.89,
+      },
+      unsupportedCharacteristics: [],
+      recommendedApproximations: [],
+      isProgressiveCollage: true,
+      progressivePanels: [
+        {
+          id: "p1",
+          slotIndex: 0,
+          x: 0.3,
+          y: 0.3,
+          widthNorm: 0.35,
+          heightNorm: 0.4,
+          appearanceTimeSec: 2,
+          disappearanceTimeSec: 9.5,
+          zIndex: 2,
+          revealAnimation: "pop-in",
+          opacity: 1,
+        },
+      ],
+      summaryText: "Collage",
+    };
+
+    const timeline = compileBlueprintToTimeline({
+      blueprint: bp,
+      mediaIds: ["u1", "u2"],
+    });
+    const report = evaluateReconstructionFidelity(bp, timeline);
+    expect(report.layerGeometryScore).toBeGreaterThanOrEqual(0.95);
+    expect(report.motionTrajectoryScore).toBe(1);
   });
 });

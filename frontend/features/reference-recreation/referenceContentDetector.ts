@@ -138,15 +138,75 @@ export function detectReferenceContentRegion(
     };
   }
 
+  // Also measure horizontal column activity within the active row band to detect pillarboxes (e.g. 9:16 inside 16:9)
+  const colDiff = new Float64Array(w);
+  const colMaxDiff = new Float64Array(w);
+  const activeRowsCount = Math.max(1, bestEnd - bestStart + 1);
+  for (let f = 1; f < frames.length; f++) {
+    const prev = frames[f - 1].data;
+    const curr = frames[f].data;
+    for (let x = 0; x < w; x++) {
+      let d = 0;
+      for (let y = bestStart; y <= bestEnd; y++) {
+        const idx = (y * w + x) * 4;
+        d +=
+          Math.abs(curr[idx] - prev[idx]) +
+          Math.abs(curr[idx + 1] - prev[idx + 1]) +
+          Math.abs(curr[idx + 2] - prev[idx + 2]);
+      }
+      const meanD = d / (activeRowsCount * 3);
+      colDiff[x] += meanD;
+      if (meanD > colMaxDiff[x]) colMaxDiff[x] = meanD;
+    }
+  }
+  let maxColMeanDiff = 0;
+  for (let x = 0; x < w; x++) {
+    colDiff[x] /= transitions;
+    if (colDiff[x] > maxColMeanDiff) maxColMeanDiff = colDiff[x];
+  }
+
+  let bestXStart = 0;
+  let bestXEnd = w - 1;
+  if (maxColMeanDiff >= 1.0) {
+    const colThresh = Math.max(1.15, maxColMeanDiff * 0.08);
+    let cStart = -1;
+    let cEnd = -1;
+    let curX = -1;
+    let xGap = 0;
+    for (let x = 0; x < w; x++) {
+      const active = colDiff[x] >= colThresh || colMaxDiff[x] >= colThresh * 3.5;
+      if (active) {
+        if (curX < 0) curX = x;
+        xGap = 0;
+        if (cStart < 0 || x - curX > cEnd - cStart) {
+          cStart = curX;
+          cEnd = x;
+        }
+      } else if (curX >= 0) {
+        xGap++;
+        if (xGap > 3) curX = -1;
+      }
+    }
+    if (cStart >= 0 && cEnd > cStart) {
+      bestXStart = cStart;
+      bestXEnd = cEnd;
+    }
+  }
+
   const activeHeightNorm = (bestEnd - bestStart + 1) / h;
+  const activeWidthNorm = (bestXEnd - bestXStart + 1) / w;
+  const xNorm = Number((bestXStart / w).toFixed(3));
   const yNorm = Number((bestStart / h).toFixed(3));
+  const widthNorm = Number(activeWidthNorm.toFixed(3));
   const heightNorm = Number(activeHeightNorm.toFixed(3));
 
-  // Detect stationary UI / letterbox outside active band
+  // Detect stationary UI / letterbox / pillarbox outside active band
   const hasTopLetterboxOrStatus = yNorm > 0.12;
   const hasBottomLetterboxOrUI = yNorm + heightNorm < 0.84;
-  const isLetterboxedOrScreenRec =
+  const hasPillarbox = activeWidthNorm < 0.78 && (xNorm > 0.08 || xNorm + widthNorm < 0.92);
+  const isPortraitScreenRec =
     isPortrait && (activeHeightNorm < 0.72 || (hasTopLetterboxOrStatus && hasBottomLetterboxOrUI));
+  const isLetterboxedOrScreenRec = isPortraitScreenRec || hasPillarbox;
 
   if (!isLetterboxedOrScreenRec) {
     return {
@@ -159,22 +219,28 @@ export function detectReferenceContentRegion(
     };
   }
 
-  // Check if right-side ~14% contains stationary bright social icons when background is dark
   const excludedRegions: string[] = [];
   if (yNorm > 0.06) excludedRegions.push("Phone status bar & top header");
   if (hasTopLetterboxOrStatus || hasBottomLetterboxOrUI) {
     excludedRegions.push("Black letterboxing");
   }
+  if (hasPillarbox) {
+    excludedRegions.push("Side pillarbox / UI margins");
+  }
   if (yNorm + heightNorm < 0.88) {
     excludedRegions.push("Caption & comment bar");
   }
-  excludedRegions.push("Social media overlay icons");
+  if (isPortraitScreenRec) {
+    excludedRegions.push("Social media overlay icons");
+  }
 
   const contentBox: ContentBox = {
-    xNorm: 0,
-    yNorm,
-    widthNorm: 0.86, // exclude right-edge Instagram action icon strip cleanly
-    heightNorm,
+    xNorm: isPortraitScreenRec ? 0 : xNorm,
+    yNorm: isPortraitScreenRec ? yNorm : hasTopLetterboxOrStatus || hasBottomLetterboxOrUI ? yNorm : 0,
+    widthNorm: isPortraitScreenRec
+      ? Math.min(0.86, widthNorm < 0.92 ? widthNorm : 0.86)
+      : widthNorm,
+    heightNorm: isPortraitScreenRec || hasTopLetterboxOrStatus || hasBottomLetterboxOrUI ? heightNorm : 1,
   };
 
   const pixelW = contentBox.widthNorm * sourceWidth;
@@ -184,7 +250,7 @@ export function detectReferenceContentRegion(
   return {
     isScreenRecording: true,
     detectedPlatformHint:
-      yNorm > 0.2 && yNorm + heightNorm < 0.72
+      isPortraitScreenRec && yNorm > 0.2 && yNorm + heightNorm < 0.72
         ? "instagram-reels"
         : "phone-screen",
     contentBox,
@@ -225,5 +291,7 @@ export function cropImageDataToRegion(
     );
   }
 
-  return new ImageData(outData, cw, ch);
+  return typeof ImageData !== "undefined"
+    ? new ImageData(outData, cw, ch)
+    : ({ width: cw, height: ch, data: outData } as unknown as ImageData);
 }

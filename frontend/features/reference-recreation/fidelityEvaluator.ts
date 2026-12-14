@@ -39,6 +39,7 @@ export function evaluateReconstructionFidelity(
   }
 
   const refLayers = blueprint.extractedLayers ?? [];
+  const refPanels = blueprint.progressivePanels ?? [];
   const compMediaLayers = (timeline.compositionLayers ?? []).filter(
     (l) => l.kind === "media"
   );
@@ -46,6 +47,17 @@ export function evaluateReconstructionFidelity(
   let layerGeometryScore = 1.0;
   if (blueprint.proceduralObjects?.includes("heart_mosaic") && compMediaLayers.length >= 10) {
     layerGeometryScore = 0.95;
+  } else if (blueprint.isProgressiveCollage && refPanels.length > 0 && compMediaLayers.length > 0) {
+    let geoErr = 0;
+    const count = Math.min(refPanels.length, compMediaLayers.length);
+    for (let i = 0; i < count; i++) {
+      const r = refPanels[i];
+      const c = compMediaLayers[i];
+      geoErr +=
+        Math.abs(r.widthNorm - c.widthNorm) +
+        Math.abs(r.heightNorm - c.heightNorm);
+    }
+    layerGeometryScore = Math.max(0, Math.min(1, 1 - geoErr / (count * 2)));
   } else if (refLayers.length > 0 && compMediaLayers.length > 0) {
     let geoErr = 0;
     const count = Math.min(refLayers.length, compMediaLayers.length);

@@ -235,13 +235,21 @@ export function detectSceneBoundaries(
     ];
   }
 
+  const sortedMaes = deltas
+    .slice(1)
+    .map((d) => d.mae)
+    .sort((a, b) => a - b);
+  const medianMae =
+    sortedMaes.length > 0 ? sortedMaes[Math.floor(sortedMaes.length / 2)] : 0.05;
+  const adaptiveMaeThresh = clamp(Math.max(0.12, medianMae * 2.4), 0.12, 0.24);
+
   const cutIndices: number[] = [0];
   let lastCutTime = 0;
 
   for (let i = 1; i < deltas.length; i++) {
     const d = deltas[i];
     const isCut =
-      d.mae >= 0.18 ||
+      d.mae >= adaptiveMaeThresh ||
       d.histDiff >= 0.22 ||
       d.flashScore >= 0.45;
     if (isCut && d.timestampSec - lastCutTime >= 0.45) {
