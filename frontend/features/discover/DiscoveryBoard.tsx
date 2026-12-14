@@ -11,6 +11,8 @@ import {
   Film,
   Play,
   Search,
+  Volume2,
+  VolumeX,
   X,
 } from "lucide-react";
 import type { Template } from "@/types/template";
@@ -68,9 +70,20 @@ export function DiscoveryBoard({ templates }: DiscoveryBoardProps) {
   const [savedIds, setSavedIds] = useState<string[]>([]);
   const [viewerTemplateId, setViewerTemplateId] = useState<string | null>(null);
   const [hoveredPreviewId, setHoveredPreviewId] = useState<string | null>(null);
+  const [previewMuted, setPreviewMuted] = useState(true);
+  const [prefersReducedMotion, setPrefersReducedMotion] = useState(false);
   const [personalizedCovers, setPersonalizedCovers] = useState<
     Record<string, string>
   >({});
+
+  useEffect(() => {
+    if (typeof window === "undefined" || !window.matchMedia) return;
+    const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
+    setPrefersReducedMotion(mq.matches);
+    const onChange = (e: MediaQueryListEvent) => setPrefersReducedMotion(e.matches);
+    mq.addEventListener?.("change", onChange);
+    return () => mq.removeEventListener?.("change", onChange);
+  }, []);
 
   const registry = useMemo(
     () => new DynamicStyleRegistry(templates),
@@ -401,28 +414,60 @@ export function DiscoveryBoard({ templates }: DiscoveryBoardProps) {
                 <div
                   className="relative aspect-[9/16] w-full overflow-hidden bg-[#1B1420]"
                   onMouseEnter={() => {
-                    if (tpl.preview_video_url) setHoveredPreviewId(tpl.id);
+                    if (!prefersReducedMotion && tpl.preview_video_url) {
+                      setHoveredPreviewId(tpl.id);
+                    }
                   }}
                   onMouseLeave={() => {
                     if (hoveredPreviewId === tpl.id) setHoveredPreviewId(null);
+                  }}
+                  onFocus={() => {
+                    if (!prefersReducedMotion && tpl.preview_video_url) {
+                      setHoveredPreviewId(tpl.id);
+                    }
+                  }}
+                  onBlur={(e) => {
+                    if (!e.currentTarget.contains(e.relatedTarget as Node | null)) {
+                      if (hoveredPreviewId === tpl.id) setHoveredPreviewId(null);
+                    }
                   }}
                 >
                   {isHoverPlaying && tpl.preview_video_url ? (
                     <video
                       src={tpl.preview_video_url}
                       autoPlay
-                      muted
+                      muted={previewMuted}
                       loop
                       playsInline
-                      className="h-full w-full object-cover"
+                      preload="metadata"
+                      className="h-full w-full object-cover transition-opacity duration-300"
                     />
                   ) : (
                     /* eslint-disable-next-line @next/next/no-img-element */
                     <img
                       src={coverSrc}
                       alt={`${tpl.name} cover`}
+                      loading="lazy"
                       className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.02]"
                     />
+                  )}
+
+                  {isHoverPlaying && (
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setPreviewMuted((m) => !m);
+                      }}
+                      aria-label={previewMuted ? "Unmute preview" : "Mute preview"}
+                      className="absolute right-3 bottom-3 z-20 inline-flex min-h-[40px] min-w-[40px] items-center justify-center rounded-full bg-[#302536]/85 text-white shadow-sm hover:bg-[#692D50]"
+                    >
+                      {previewMuted ? (
+                        <VolumeX className="h-4 w-4" aria-hidden="true" />
+                      ) : (
+                        <Volume2 className="h-4 w-4" aria-hidden="true" />
+                      )}
+                    </button>
                   )}
 
                   <div className="absolute top-3 right-3 left-3 flex items-center justify-between gap-2">

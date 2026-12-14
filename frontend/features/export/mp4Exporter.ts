@@ -71,9 +71,11 @@ async function prepareMixedAudioPcm(
 
     const gain = audioCtx.createGain();
     const safeVol = Math.max(0, Math.min(1, volume));
-    gain.gain.setValueAtTime(safeVol, 0);
+    const fadeInEnd = Math.min(0.5, durationSec * 0.15);
+    gain.gain.setValueAtTime(0.0001, 0);
+    gain.gain.linearRampToValueAtTime(safeVol, fadeInEnd);
 
-    const fadeStart = Math.max(0, durationSec - Math.max(0.5, fadeOutSec));
+    const fadeStart = Math.max(fadeInEnd, durationSec - Math.max(0.8, fadeOutSec));
     gain.gain.setValueAtTime(safeVol, fadeStart);
     gain.gain.linearRampToValueAtTime(0.0001, durationSec);
 

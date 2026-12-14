@@ -16,6 +16,7 @@ import {
   buildTornPaperPath,
   drawCassettePlayerLayer,
   drawFilmStripSprockets,
+  drawInstantCameraLayer,
   drawLuxuryEnvelopeLayer,
   drawNewspaperMastheadLayer,
   drawViewfinderLayer,
@@ -396,6 +397,12 @@ function renderCompositionLayers(
       continue;
     }
 
+    if (layer.kind === "instant-camera") {
+      drawInstantCameraLayer(ctx, width, height);
+      ctx.restore();
+      continue;
+    }
+
     if (layer.kind === "media" && layer.mediaId) {
       const el = images.get(layer.mediaId);
       if (!el) {
@@ -465,6 +472,14 @@ function renderCompositionLayers(
         ctx.bezierCurveTo(-s * 1.15, -s * 0.2, -s * 0.1, -s * 0.35, 0, s * 0.35);
       } else if (layer.mask === "torn-paper") {
         const seed = layer.id.charCodeAt(layer.id.length - 1) || 7;
+        buildTornPaperPath(ctx, left, top, boxW, boxH, seed, cp);
+        ctx.save();
+        ctx.shadowColor = "rgba(0, 0, 0, 0.35)";
+        ctx.shadowBlur = 14;
+        ctx.strokeStyle = "#F7F1E5";
+        ctx.lineWidth = Math.max(5, Math.min(12, boxW * 0.018));
+        ctx.stroke();
+        ctx.restore();
         buildTornPaperPath(ctx, left, top, boxW, boxH, seed, cp);
       } else if (layer.mask === "wipe-up") {
         const visH = boxH * cp;

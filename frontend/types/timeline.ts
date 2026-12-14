@@ -142,7 +142,8 @@ export interface CompositionLayer {
     | "envelope"
     | "viewfinder"
     | "newspaper"
-    | "film-strip-frame";
+    | "film-strip-frame"
+    | "instant-camera";
   zIndex: number;
   startTimeSec: number;
   endTimeSec: number;

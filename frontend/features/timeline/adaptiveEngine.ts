@@ -2,6 +2,7 @@ import type { LocalMediaItem, Template } from "@/types/template";
 import { buildFlagshipTemplate } from "@/features/templates/flagshipBuilders";
 import { buildProgrammableStyle } from "@/features/templates/styleBuilders";
 import { getOccasionPreset } from "@/features/templates/occasions";
+import { selectIntelligentMusic } from "@/features/music/musicDirector";
 import type {
   AdaptationMode,
   AspectRatio,
@@ -311,15 +312,22 @@ export function buildAdaptiveTimeline(
       scenes: comp.scenes,
       compositionLayers: comp.compositionLayers,
       flashTimesSec: comp.flashTimesSec,
-      music: music ?? {
-        trackId: null,
-        trackTitle: "No music selected",
-        sourceUrl: null,
-        isCustomUpload: false,
-        volume: 0.75,
-        fadeOutSec: 1.5,
-        beatMarkersSec: [],
-      },
+      music: music ?? (() => {
+        const autoTrack = selectIntelligentMusic({
+          styleId: template.id,
+          occasionId: activeOccasionId,
+          moodHint: template.music_metadata.mood,
+        });
+        return {
+          trackId: autoTrack.id,
+          trackTitle: autoTrack.title,
+          sourceUrl: autoTrack.fileUrl,
+          isCustomUpload: false,
+          volume: 0.72,
+          fadeOutSec: 1.8,
+          beatMarkersSec: autoTrack.beatMarkersSec,
+        };
+      })(),
     };
   }
 
@@ -358,15 +366,22 @@ export function buildAdaptiveTimeline(
       scenes: comp.scenes,
       compositionLayers: comp.compositionLayers,
       flashTimesSec: comp.flashTimesSec,
-      music: music ?? {
-        trackId: null,
-        trackTitle: "No music selected",
-        sourceUrl: null,
-        isCustomUpload: false,
-        volume: 0.75,
-        fadeOutSec: 1.5,
-        beatMarkersSec: [],
-      },
+      music: music ?? (() => {
+        const autoTrack = selectIntelligentMusic({
+          styleId: template.id,
+          occasionId: activeOccasionId,
+          moodHint: template.music_metadata.mood,
+        });
+        return {
+          trackId: autoTrack.id,
+          trackTitle: autoTrack.title,
+          sourceUrl: autoTrack.fileUrl,
+          isCustomUpload: false,
+          volume: 0.72,
+          fadeOutSec: 1.8,
+          beatMarkersSec: autoTrack.beatMarkersSec,
+        };
+      })(),
     };
   }
 
