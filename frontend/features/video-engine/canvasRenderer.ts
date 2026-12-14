@@ -545,33 +545,68 @@ function renderCompositionLayers(
       ctx.rotate((kf.rotationDeg * Math.PI) / 180);
       ctx.scale(kf.scale, kf.scale);
 
-      ctx.font = `600 ${baseFontPx}px ${fontFamily}`;
+      const cp = clamp01(kf.clipProgress);
+      if (cp < 0.999) {
+        const clipW = Math.max(4, layer.widthNorm * width * cp);
+        ctx.beginPath();
+        ctx.rect(-clipW * 0.5, -height * 0.4, clipW, height * 0.8);
+        ctx.clip();
+      }
+
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
       ctx.fillStyle = style.color || "#FAF6EF";
-      ctx.shadowColor = "rgba(18, 12, 22, 0.72)";
-      ctx.shadowBlur = 16;
+      ctx.shadowColor = "rgba(18, 12, 22, 0.78)";
+      ctx.shadowBlur = 18;
 
       const maxW = layer.widthNorm * width;
-      const words = displayText.split(/\s+/);
-      const lines: string[] = [];
-      let current = "";
-      for (const w of words) {
-        const cand = current ? `${current} ${w}` : w;
-        if (ctx.measureText(cand).width > maxW && current) {
-          lines.push(current);
-          current = w;
-        } else {
-          current = cand;
+      const explicitLines = displayText.split("\n").filter(Boolean);
+
+      if (explicitLines.length >= 2) {
+        const topSize = Math.round(baseFontPx * 0.52);
+        const mainSize = Math.round(baseFontPx * 1.18);
+        ctx.font = `600 ${topSize}px ${fontFamily}`;
+        ctx.fillText(explicitLines[0], 0, -mainSize * 0.56);
+        ctx.font = `700 ${mainSize}px ${fontFamily}`;
+        ctx.fillText(explicitLines.slice(1).join(" "), 0, mainSize * 0.1);
+
+        if (layer.secondaryText) {
+          const subSize = Math.max(14, Math.round(baseFontPx * 0.42));
+          ctx.font = `italic 500 ${subSize}px "Playfair Display", Georgia, serif`;
+          ctx.fillText(layer.secondaryText, 0, mainSize * 0.78);
+        }
+      } else {
+        ctx.font = `600 ${baseFontPx}px ${fontFamily}`;
+        const words = displayText.split(/\s+/);
+        const lines: string[] = [];
+        let current = "";
+        for (const w of words) {
+          const cand = current ? `${current} ${w}` : w;
+          if (ctx.measureText(cand).width > maxW && current) {
+            lines.push(current);
+            current = w;
+          } else {
+            current = cand;
+          }
+        }
+        if (current) lines.push(current);
+
+        const lh = baseFontPx * 1.24;
+        const startY = -((lines.length - 1) * lh) * 0.5;
+        lines.forEach((line, idx) => {
+          ctx.fillText(line, 0, startY + idx * lh);
+        });
+
+        if (layer.secondaryText) {
+          const subSize = Math.max(14, Math.round(baseFontPx * 0.42));
+          ctx.font = `italic 500 ${subSize}px "Playfair Display", Georgia, serif`;
+          ctx.fillText(
+            layer.secondaryText,
+            0,
+            startY + lines.length * lh + subSize * 0.35
+          );
         }
       }
-      if (current) lines.push(current);
-
-      const lh = baseFontPx * 1.24;
-      const startY = -((lines.length - 1) * lh) * 0.5;
-      lines.forEach((line, idx) => {
-        ctx.fillText(line, 0, startY + idx * lh);
-      });
 
       ctx.restore();
       continue;

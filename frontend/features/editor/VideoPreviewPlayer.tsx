@@ -29,6 +29,9 @@ interface VideoPreviewPlayerProps {
   imageSources: Record<string, string>;
   mediaTypes?: Record<string, "image" | "video">;
   compact?: boolean;
+  externalPlaying?: boolean;
+  onPlayingChange?: (playing: boolean) => void;
+  onTimeUpdate?: (timeSec: number) => void;
 }
 
 export function VideoPreviewPlayer({
@@ -36,6 +39,9 @@ export function VideoPreviewPlayer({
   imageSources,
   mediaTypes,
   compact = false,
+  externalPlaying,
+  onPlayingChange,
+  onTimeUpdate,
 }: VideoPreviewPlayerProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -149,13 +155,30 @@ export function VideoPreviewPlayer({
     };
   }, [isPlaying, ready, timeline]);
 
+  useEffect(() => {
+    if (externalPlaying === undefined) return;
+    if (externalPlaying && currentTimeRef.current >= timeline.totalDurationSec - 0.05) {
+      setCurrentTime(0);
+      currentTimeRef.current = 0;
+    }
+    setIsPlaying(externalPlaying);
+  }, [externalPlaying, timeline.totalDurationSec]);
+
+  useEffect(() => {
+    onTimeUpdate?.(currentTime);
+  }, [currentTime, onTimeUpdate]);
+
   const handleTogglePlay = () => {
     if (!ready) return;
     if (currentTime >= timeline.totalDurationSec - 0.05) {
       setCurrentTime(0);
       currentTimeRef.current = 0;
     }
-    setIsPlaying((prev) => !prev);
+    setIsPlaying((prev) => {
+      const next = !prev;
+      onPlayingChange?.(next);
+      return next;
+    });
   };
 
   const handleRestart = () => {

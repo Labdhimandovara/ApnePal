@@ -219,4 +219,131 @@ describe("Phase 6 Reference Reel Understanding & Compilation", () => {
       /cannot download videos directly from instagram/i
     );
   });
+
+  it("auto-analyzes an attached reference MP4 without text input and shows dual previews", async () => {
+    const { waitFor } = await import("@testing-library/react");
+    const { sharedReferenceAnalysisEngine } = await import(
+      "@/features/reference-recreation/referenceAnalysisEngine"
+    );
+
+    const origCreateObjectURL = URL.createObjectURL;
+    const origRevokeObjectURL = URL.revokeObjectURL;
+    URL.createObjectURL = vi.fn(() => "blob:mock-ref-video");
+    URL.revokeObjectURL = vi.fn();
+    const canPlaySpy = vi
+      .spyOn(HTMLMediaElement.prototype, "canPlayType")
+      .mockReturnValue("probably");
+
+    const spy = vi
+      .spyOn(sharedReferenceAnalysisEngine, "analyzeAttachment")
+      .mockResolvedValue({
+        blueprintId: "bp-auto-test",
+        sourceType: "local_video",
+        recreationMode: "match_reference",
+        referenceDurationSec: 10,
+        recommendedOutputDurationSec: 10,
+        aspectRatio: "9:16",
+        visualMood: "cinematic",
+        stylePalette: {
+          dominantColors: ["#FAF6EF", "#692D50", "#302536"],
+          backgroundColor: "#FAF6EF",
+          textColor: "#302536",
+          temperature: "warm",
+          brightness: 60,
+          contrast: 55,
+          saturation: 52,
+          isMonochrome: false,
+          isPastel: false,
+          isVintage: false,
+          isDarkCinematic: false,
+        },
+        scenes: [
+          {
+            id: "ref-s-1",
+            startTimeSec: 0,
+            endTimeSec: 5,
+            durationSec: 5,
+            transitionIn: "fade-in",
+            transitionConfidence: 0.9,
+            motionType: "ken-burns",
+            motionIntensity: 1.0,
+            layoutPattern: "fullscreen",
+            dominantColors: ["#FAF6EF", "#692D50"],
+            isOpening: true,
+          },
+          {
+            id: "ref-s-2",
+            startTimeSec: 5,
+            endTimeSec: 10,
+            durationSec: 5,
+            transitionIn: "cross-dissolve",
+            transitionConfidence: 0.9,
+            motionType: "slow-zoom-out",
+            motionIntensity: 1.0,
+            layoutPattern: "fullscreen",
+            dominantColors: ["#FAF6EF", "#692D50"],
+            isClosing: true,
+          },
+        ],
+        layoutPatterns: ["fullscreen"],
+        motionPrimitives: ["ken-burns", "slow-zoom-out"],
+        transitionSequence: ["fade", "cross-dissolve"],
+        beatMarkersSec: [1, 3, 5, 7, 9],
+        suggestedBpm: 100,
+        typography: {
+          hasOpeningTitle: true,
+          hasClosingMessage: true,
+          position: "bottom",
+          fontCategory: "serif",
+          textColor: "#302536",
+          entranceTimingSec: 0.4,
+        },
+        openingStructure: "Title reveal",
+        closingStructure: "Closing wish",
+        recommendedMediaCount: 4,
+        compatibleMediaTypes: ["image", "video"],
+        confidenceScores: {
+          sceneDetection: 0.9,
+          transitionClassification: 0.9,
+          motionAnalysis: 0.85,
+          layoutAnalysis: 0.9,
+          overall: 0.89,
+        },
+        unsupportedCharacteristics: [],
+        recommendedApproximations: [],
+        summaryText: "Matched 2 scenes with smooth transitions.",
+      });
+
+    try {
+      render(
+        <LanguageProvider>
+          <ProjectSessionProvider>
+            <HomeVoiceExperience templates={[]} />
+          </ProjectSessionProvider>
+        </LanguageProvider>
+      );
+
+      const fileInput = screen.getByLabelText(
+        /upload reference video or screenshots/i
+      );
+      const mp4File = new File(["mock-mp4"], "whatsapp-reel.mp4", {
+        type: "",
+      });
+      fireEvent.change(fileInput, { target: { files: [mp4File] } });
+
+      await waitFor(() => {
+        expect(spy).toHaveBeenCalledTimes(1);
+        expect(screen.getByText("Original Reference")).toBeDefined();
+        expect(screen.getByText("Recreated Version")).toBeDefined();
+        expect(
+          screen.getByRole("button", { name: /use this style/i })
+        ).toBeDefined();
+      });
+    } finally {
+      spy.mockRestore();
+      canPlaySpy.mockRestore();
+      URL.createObjectURL = origCreateObjectURL;
+      URL.revokeObjectURL = origRevokeObjectURL;
+    }
+  });
 });

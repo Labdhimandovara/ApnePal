@@ -163,6 +163,53 @@ export interface TypographySpec {
   entranceTimingSec: number;
 }
 
+export interface ContentBox {
+  xNorm: number; // 0..1
+  yNorm: number; // 0..1
+  widthNorm: number; // 0..1
+  heightNorm: number; // 0..1
+}
+
+export interface ContentRegionDetection {
+  isScreenRecording: boolean;
+  detectedPlatformHint:
+    | "instagram-reels"
+    | "youtube-shorts"
+    | "phone-screen"
+    | "none";
+  contentBox: ContentBox;
+  contentAspectRatio: AspectRatio;
+  excludedRegions: string[];
+  confidence: number;
+}
+
+export interface PersistentTitleSpec {
+  primaryText: string;
+  secondaryLine?: string;
+  subtitleText?: string;
+  color: string;
+  fontCategory: "serif" | "sans" | "handwritten";
+  startTimeSec: number;
+  endTimeSec: number;
+  revealDurationSec: number;
+  xNorm: number;
+  yNorm: number;
+}
+
+export interface ProgressiveCollagePanel {
+  id: string;
+  slotIndex: number;
+  x: number;
+  y: number;
+  widthNorm: number;
+  heightNorm: number;
+  appearanceTimeSec: number;
+  disappearanceTimeSec: number;
+  zIndex: number;
+  revealAnimation: "fade-in" | "pop-in" | "slide-up" | "zoom-in";
+  opacity: number;
+}
+
 export interface BlueprintConfidenceScores {
   sceneDetection: number;
   transitionClassification: number;
@@ -205,6 +252,12 @@ export interface CreativeStyleBlueprint {
   mediaSlots?: ReferenceMediaSlot[];
   fidelityReport?: ReferenceFidelityReport;
   enhancedMultimodalUsed?: boolean;
+  /** Screen recording & Progressive Collage Assembly extensions */
+  detectedContentRegion?: ContentRegionDetection;
+  isProgressiveCollage?: boolean;
+  persistentTitle?: PersistentTitleSpec;
+  progressivePanels?: ProgressiveCollagePanel[];
+  closingClipStartSec?: number;
 }
 
 export interface RecreationPreferences {
@@ -217,6 +270,8 @@ export interface RecreationPreferences {
   simplerMode: boolean;
   customDurationSec?: number;
   moodOverride?: MoodOption;
+  aspectRatioOverride?: AspectRatio;
+  customContentBox?: ContentBox;
 }
 
 /**

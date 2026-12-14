@@ -112,6 +112,7 @@ export function CreationWizard({
   const [step, setStep] = useState<StepId>(() => {
     if (initialTemplateId) return "photos";
     if (session?.history) return "studio";
+    if (session?.referenceBlueprint) return "photos";
     if (session?.selectedTemplateId) return "photos";
     if (initialOccasion) return "style";
     if (initialMethod === "trending") return "style";
@@ -471,8 +472,61 @@ export function CreationWizard({
   };
 
   const handleGenerateVideo = async () => {
-    if (!selectedTemplate || photos.length === 0) return;
-    setAnalysisStatusMsg("Matching your photos to the music...");
+    const activeBlueprint = session?.referenceBlueprint ?? null;
+    if ((!selectedTemplate && !activeBlueprint) || photos.length === 0) return;
+
+    const isMatchReference =
+      Boolean(activeBlueprint) &&
+      activeBlueprint?.recreationMode !== "inspired_by_reference";
+
+    setAnalysisStatusMsg(
+      isMatchReference
+        ? "Applying your photos to the reference structure..."
+        : "Matching your photos to the music..."
+    );
+
+    if (activeBlueprint) {
+      const compiledTimeline = compileBlueprintToTimeline({
+        blueprint: activeBlueprint,
+        mediaIds: photos.map((p) => p.id),
+        mediaItems: photos,
+        mediaAnalyses,
+        occasionId: selectedOccasionId || selectedTemplate?.occasion || "custom",
+        videoTitle: storyNote.trim() || undefined,
+        preferences: session?.recreationPrefs,
+      });
+
+      const finalTimeline =
+        isMatchReference || !selectedTemplate
+          ? compiledTimeline
+          : applySmartPlanToTimeline(
+              compiledTimeline,
+              buildSmartCompositionPlan({
+                items: photos,
+                analyses: mediaAnalyses,
+                template: selectedTemplate,
+                occasion: selectedOccasionId || selectedTemplate.occasion,
+                promptText: directorPrompt,
+                targetDurationSec: compiledTimeline.totalDurationSec,
+                preferences: {
+                  ...smartPrefs,
+                  removeDuplicates: duplicateDecision === "recommended",
+                },
+              })
+            );
+
+      setAnalysisStatusMsg(null);
+      setHistory({
+        past: [],
+        present: finalTimeline,
+        future: [],
+      });
+      setShowQuickEdit(false);
+      setStep("studio");
+      return;
+    }
+
+    if (!selectedTemplate) return;
     const track = findMusicTrackByMood(selectedTemplate.music_metadata.mood);
     const audioAnalysis = await analyzeLocalAudioUrl(
       track.fileUrl,
@@ -500,19 +554,7 @@ export function CreationWizard({
       .map((id) => photos.find((p) => p.id === id))
       .filter((p): p is LocalMediaItem => Boolean(p));
 
-    const initialTimeline = session?.referenceBlueprint
-      ? compileBlueprintToTimeline({
-          blueprint: session.referenceBlueprint,
-          mediaIds: (orderedMedia.length > 0 ? orderedMedia : photos).map(
-            (p) => p.id
-          ),
-          mediaItems: orderedMedia.length > 0 ? orderedMedia : photos,
-          mediaAnalyses,
-          occasionId: selectedOccasionId || selectedTemplate.occasion,
-          videoTitle: storyNote.trim() || undefined,
-          preferences: session.recreationPrefs,
-        })
-      : buildAdaptiveTimeline({
+    const initialTimeline = buildAdaptiveTimeline({
       template: selectedTemplate,
       mediaItems: orderedMedia.length > 0 ? orderedMedia : photos,
       occasionId: selectedOccasionId || selectedTemplate.occasion,
@@ -537,13 +579,7 @@ export function CreationWizard({
       },
     });
 
-    const isMatchReference =
-      session?.referenceBlueprint &&
-      session.referenceBlueprint.recreationMode !== "inspired_by_reference";
-
-    const smartTimeline = isMatchReference
-      ? initialTimeline
-      : applySmartPlanToTimeline(initialTimeline, smartPlan);
+    const smartTimeline = applySmartPlanToTimeline(initialTimeline, smartPlan);
     setAnalysisStatusMsg(null);
     setHistory({
       past: [],

@@ -10,6 +10,7 @@ import {
   Loader2,
   Mic,
   Paperclip,
+  Pause,
   Play,
   RotateCcw,
   Send,
@@ -87,6 +88,8 @@ export function HomeVoiceExperience({ templates }: HomeVoiceExperienceProps) {
   const [activePreviewId, setActivePreviewId] = useState<string | null>(null);
 
   const refInputRef = useRef<HTMLInputElement | null>(null);
+  const refAbortRef = useRef<AbortController | null>(null);
+  const origVideoRef = useRef<HTMLVideoElement | null>(null);
   const [refAttachment, setRefAttachment] =
     useState<ReferenceAttachment | null>(null);
   const [refBlueprint, setRefBlueprint] =
@@ -105,6 +108,10 @@ export function HomeVoiceExperience({ templates }: HomeVoiceExperienceProps) {
     }
   );
   const [refStatusMsg, setRefStatusMsg] = useState<string | null>(null);
+  const [refProgress, setRefProgress] = useState<number>(0);
+  const [refAnalyzing, setRefAnalyzing] = useState<boolean>(false);
+  const [refDecodeError, setRefDecodeError] = useState<string | null>(null);
+  const [syncPlaying, setSyncPlaying] = useState<boolean>(false);
   const [refOccasionId, setRefOccasionId] = useState<string>("custom");
   const [refTitle, setRefTitle] = useState<string>("");
 
@@ -165,17 +172,94 @@ export function HomeVoiceExperience({ templates }: HomeVoiceExperienceProps) {
     return rotated.slice(0, 3);
   }, [plan, templates, styleOffset, styleRegistry, combinedPrompt]);
 
+  const runReferenceAnalysis = async (
+    attachment: ReferenceAttachment,
+    optionalPrompt = ""
+  ) => {
+    refAbortRef.current?.abort();
+    const controller = new AbortController();
+    refAbortRef.current = controller;
+
+    setRefAnalyzing(true);
+    setPlanLoading(true);
+    setPlanError(null);
+    setRefDecodeError(null);
+    setRefProgress(0.08);
+    setRefStatusMsg("Reading your reference video...");
+    setSyncPlaying(false);
+
+    try {
+      const bp = await sharedReferenceAnalysisEngine.analyzeAttachment(
+        attachment,
+        {
+          signal: controller.signal,
+          onProgress: (p) => {
+            setRefStatusMsg(p.message);
+            setRefProgress(p.progress);
+          },
+        }
+      );
+      if (controller.signal.aborted) return;
+
+      let occ = "custom";
+      let title = "";
+      const trimmedPrompt = optionalPrompt.trim();
+      if (trimmedPrompt.length >= 2) {
+        try {
+          const p = await requestDirectorPlan(trimmedPrompt, 0, false);
+          occ = p.intent.occasion;
+          title = p.suggested_opening_message;
+        } catch {
+          // Keep default occasion if director service is unavailable
+        }
+      }
+
+      // Refresh attachment reference so thumbnailUrl & durationSec appear in UI
+      setRefAttachment((prev) =>
+        prev && prev.id === attachment.id ? { ...attachment } : prev
+      );
+      setRefOccasionId(occ);
+      setRefTitle(title);
+      setRefBlueprint(bp);
+      setPlan(null);
+      setRefProgress(1);
+      setRefStatusMsg(null);
+      voice.resetTranscript();
+      if (trimmedPrompt) setPromptText("");
+      voice.speak(bp.summaryText);
+    } catch (err) {
+      if (err instanceof DOMException && err.name === "AbortError") {
+        return;
+      }
+      const msg =
+        err instanceof Error && err.message
+          ? err.message
+          : "Could not decode this reference file. Please try another MP4 or WebM video.";
+      setRefDecodeError(msg);
+      setPlanError(msg);
+      setRefStatusMsg(null);
+      setRefProgress(0);
+    } finally {
+      if (refAbortRef.current === controller) {
+        setRefAnalyzing(false);
+        setPlanLoading(false);
+      }
+    }
+  };
+
   const handleReferenceFilesChange = (files: FileList | null) => {
     if (!files || files.length === 0) return;
     setPlanError(null);
+    setRefDecodeError(null);
     const check = validateReferenceFiles(files);
     if (!check.valid) {
       setPlanError(check.error ?? "Could not use that reference file.");
       return;
     }
+    refAbortRef.current?.abort();
     revokeReferenceAttachment(refAttachment);
     const urls = check.acceptedFiles.map((f) => URL.createObjectURL(f));
-    setRefAttachment({
+    const nextAttachment: ReferenceAttachment = {
       id: `ref-${Date.now()}`,
       sourceType: check.sourceType,
       files: check.acceptedFiles,
@@ -184,6 +268,28 @@ export function HomeVoiceExperience({ templates }: HomeVoiceExperienceProps) {
         check.sourceType === "screenshots"
           ? `${check.acceptedFiles.length} reference screenshot(s)`
           : check.acceptedFiles[0].name,
+    };
+    setRefAttachment(nextAttachment);
+    setRefBlueprint(null);
+    setSyncPlaying(false);
+    void runReferenceAnalysis(nextAttachment, inputValue);
+  };
+
+  const toggleSyncPlay = () => {
+    setSyncPlaying((prev) => {
+      const next = !prev;
+      const vid = origVideoRef.current;
+      if (vid) {
+        if (next) {
+          if (vid.currentTime >= (vid.duration || 0) - 0.1) {
+            vid.currentTime = 0;
+          }
+          void vid.play().catch(() => {});
+        } else {
+          vid.pause();
+        }
+      }
+      return next;
     });
   };
 
@@ -239,45 +345,8 @@ export function HomeVoiceExperience({ templates }: HomeVoiceExperienceProps) {
 
     // Reference-based recreation path when user attached a reference video/screenshots
     if (refAttachment) {
-      if (planLoading) return;
-      setPlanLoading(true);
-      setPlanError(null);
-      setRefStatusMsg("Understanding this video's style...");
-      try {
-        const bp = await sharedReferenceAnalysisEngine.analyzeAttachment(
-          refAttachment,
-          {
-            onProgress: (p) => setRefStatusMsg(p.message),
-          }
-        );
-
-        let occ = "custom";
-        let title = "";
-        if (incoming.length >= 2) {
-          try {
-            const p = await requestDirectorPlan(incoming, 0, false);
-            occ = p.intent.occasion;
-            title = p.suggested_opening_message;
-          } catch {
-            // Keep default occasion if director service is unavailable
-          }
-        }
-        setRefOccasionId(occ);
-        setRefTitle(title);
-        setRefBlueprint(bp);
-        setPlan(null);
-        setRefStatusMsg(null);
-        voice.resetTranscript();
-        setPromptText("");
-        voice.speak(bp.summaryText);
-      } catch {
-        setPlanError(
-          "Could not analyze that reference file. You can still describe your idea or browse styles below."
-        );
-        setRefStatusMsg(null);
-      } finally {
-        setPlanLoading(false);
-      }
+      if (refAnalyzing || planLoading) return;
+      await runReferenceAnalysis(refAttachment, incoming);
       return;
     }
 
@@ -619,44 +688,121 @@ export function HomeVoiceExperience({ templates }: HomeVoiceExperienceProps) {
           </button>
         </form>
 
-        {/* Reference Attachment Chip & Optional Enhanced Analysis Consent */}
+        {/* Compact Visual Reference Card */}
         {refAttachment && (
-          <div className="mx-auto mt-3 max-w-2xl space-y-2 rounded-2xl border border-[#D8C9ED] bg-white px-4 py-2.5 text-left text-sm text-[#302536]">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <span>
-                Reference attached: <strong>{refAttachment.label}</strong>
-              </span>
-              <button
-                type="button"
-                onClick={() => {
-                  revokeReferenceAttachment(refAttachment);
-                  setRefAttachment(null);
-                  if (refInputRef.current) refInputRef.current.value = "";
-                }}
-                aria-label="Remove attached reference"
-                className="inline-flex min-h-[36px] items-center gap-1 rounded-xl px-2.5 text-xs font-semibold text-[#692D50] hover:bg-[#FAF6EF]"
-              >
-                <X className="h-3.5 w-3.5" />
-                <span>Remove</span>
-              </button>
-            </div>
-            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#E6DDD0]/60 pt-2 text-xs text-[#5B4B63]">
-              <div className="flex items-center gap-2">
-                <span className="font-semibold text-[#302536]">Mode:</span>
+          <div className="mx-auto mt-4 max-w-2xl rounded-2xl border border-[#D8C9ED] bg-white p-3.5 text-left text-sm text-[#302536] shadow-sm">
+            <div className="flex items-center gap-3.5">
+              {/* Visual Thumbnail */}
+              <div className="relative h-20 w-16 shrink-0 overflow-hidden rounded-xl border border-[#E6DDD0] bg-[#FAF6EF]">
+                {refAttachment.thumbnailUrl ? (
+                  <img
+                    src={refAttachment.thumbnailUrl}
+                    alt={refAttachment.label}
+                    className="h-full w-full object-cover"
+                  />
+                ) : refAttachment.sourceType === "screenshots" &&
+                  refAttachment.previewUrls[0] ? (
+                  <img
+                    src={refAttachment.previewUrls[0]}
+                    alt={refAttachment.label}
+                    className="h-full w-full object-cover"
+                  />
+                ) : refAttachment.previewUrls[0] ? (
+                  <video
+                    src={refAttachment.previewUrls[0]}
+                    muted
+                    playsInline
+                    preload="metadata"
+                    className="h-full w-full object-cover"
+                  />
+                ) : null}
+              </div>
+
+              <div className="min-w-0 flex-1">
+                <p className="truncate font-semibold text-[#302536]">
+                  {refAttachment.label}
+                </p>
+                <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-[#5B4B63]">
+                  {typeof refAttachment.durationSec === "number" && (
+                    <span className="rounded-full bg-[#FAF6EF] px-2.5 py-0.5 font-medium text-[#302536]">
+                      {refAttachment.durationSec}s
+                    </span>
+                  )}
+                  <span className="rounded-full bg-[#EBC6D4]/30 px-2.5 py-0.5 font-semibold text-[#692D50]">
+                    {refBlueprint?.recreationMode === "inspired_by_reference"
+                      ? "Inspired by Reference"
+                      : "Match Reference"}
+                  </span>
+                  <span>Analyzed locally on your device</span>
+                </div>
+
+                {refAnalyzing && (
+                  <div className="mt-2 space-y-1">
+                    <div className="h-1.5 w-full overflow-hidden rounded-full bg-[#FAF6EF]">
+                      <div
+                        className="h-full rounded-full bg-[#692D50] transition-all duration-300"
+                        style={{
+                          width: `${Math.max(8, Math.round(refProgress * 100))}%`,
+                        }}
+                      />
+                    </div>
+                    <p className="text-xs font-medium text-[#692D50]">
+                      {refStatusMsg ?? "Analyzing reference..."} (
+                      {Math.round(refProgress * 100)}%)
+                    </p>
+                  </div>
+                )}
+
+                {refDecodeError && !refAnalyzing && (
+                  <div className="mt-2 flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        void runReferenceAnalysis(refAttachment, inputValue)
+                      }
+                      className="inline-flex min-h-[34px] items-center gap-1 rounded-xl bg-[#692D50] px-3 text-xs font-semibold text-white hover:bg-[#53223F]"
+                    >
+                      <RotateCcw className="h-3.5 w-3.5" />
+                      <span>Retry</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => refInputRef.current?.click()}
+                      className="inline-flex min-h-[34px] items-center gap-1 rounded-xl border border-[#E6DDD0] bg-[#FAF6EF] px-3 text-xs font-semibold text-[#302536]"
+                    >
+                      <span>Replace video</span>
+                    </button>
+                  </div>
+                )}
+              </div>
+
+              <div className="flex shrink-0 flex-col gap-1.5">
                 <button
                   type="button"
-                  onClick={() =>
-                    setRefBlueprint((prev) =>
-                      prev ? { ...prev, recreationMode: "match_reference" } : prev
-                    )
-                  }
-                  className="rounded-full bg-[#692D50] px-3 py-1 font-semibold text-white"
+                  onClick={() => refInputRef.current?.click()}
+                  className="inline-flex min-h-[36px] items-center justify-center rounded-xl border border-[#E6DDD0] px-3 text-xs font-semibold text-[#302536] hover:border-[#692D50]"
                 >
-                  Match Reference
+                  Replace
                 </button>
-                <span className="text-[11px] text-[#5B4B63]">
-                  (Analyzed locally on your device)
-                </span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    refAbortRef.current?.abort();
+                    revokeReferenceAttachment(refAttachment);
+                    setRefAttachment(null);
+                    setRefBlueprint(null);
+                    setRefDecodeError(null);
+                    setRefStatusMsg(null);
+                    setRefAnalyzing(false);
+                    setSyncPlaying(false);
+                    if (refInputRef.current) refInputRef.current.value = "";
+                  }}
+                  aria-label="Remove attached reference"
+                  className="inline-flex min-h-[36px] items-center justify-center gap-1 rounded-xl px-2.5 text-xs font-semibold text-[#692D50] hover:bg-[#FAF6EF]"
+                >
+                  <X className="h-3.5 w-3.5" />
+                  <span>Remove</span>
+                </button>
               </div>
             </div>
           </div>
@@ -755,17 +901,100 @@ export function HomeVoiceExperience({ templates }: HomeVoiceExperienceProps) {
               </button>
             </div>
 
+            {refBlueprint.detectedContentRegion?.isScreenRecording && (
+              <p className="mt-3 rounded-2xl bg-[#FAF6EF] px-4 py-2.5 text-xs text-[#5B4B63]">
+                Screen recording detected ({refBlueprint.aspectRatio} creative area isolated; excluded{" "}
+                {refBlueprint.detectedContentRegion.excludedRegions.slice(0, 2).join(" & ").toLowerCase()}).
+              </p>
+            )}
+
             {refBlueprint.unsupportedCharacteristics.length > 0 && (
               <p className="mt-3 rounded-2xl bg-[#FAF6EF] px-4 py-2.5 text-xs text-[#5B4B63]">
                 {refBlueprint.unsupportedCharacteristics[0]}
               </p>
             )}
 
-            <div className="mt-5">
-              <VideoPreviewPlayer
-                timeline={compiledReferencePreview}
-                imageSources={samplePreviewBundle.imageSources}
-              />
+            <div className="mt-5 space-y-4">
+              {refAttachment && refAttachment.sourceType !== "screenshots" && (
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-semibold uppercase tracking-wide text-[#5B4B63]">
+                    Side-by-side preview
+                  </span>
+                  <button
+                    type="button"
+                    onClick={toggleSyncPlay}
+                    className="inline-flex min-h-[40px] items-center gap-2 rounded-xl border border-[#692D50]/30 bg-[#FAF6EF] px-4 text-sm font-semibold text-[#692D50] hover:bg-[#EBC6D4]/30"
+                  >
+                    {syncPlaying ? (
+                      <>
+                        <Pause className="h-4 w-4" />
+                        <span>Pause Both</span>
+                      </>
+                    ) : (
+                      <>
+                        <Play className="h-4 w-4" />
+                        <span>Play Both Together</span>
+                      </>
+                    )}
+                  </button>
+                </div>
+              )}
+
+              <div
+                className={
+                  refAttachment
+                    ? "grid gap-4 md:grid-cols-2"
+                    : "mx-auto max-w-md"
+                }
+              >
+                {refAttachment && (
+                  <div className="rounded-3xl border border-[#E6DDD0] bg-[#FAF6EF] p-4 shadow-sm">
+                    <p className="mb-2.5 text-sm font-semibold text-[#302536]">
+                      Original Reference
+                    </p>
+                    {refAttachment.sourceType === "screenshots" ? (
+                      <img
+                        src={refAttachment.previewUrls[0]}
+                        alt="Original reference"
+                        className="mx-auto max-h-[360px] w-auto rounded-2xl object-contain"
+                      />
+                    ) : (
+                      <video
+                        ref={origVideoRef}
+                        src={refAttachment.previewUrls[0]}
+                        controls
+                        muted
+                        playsInline
+                        onEnded={() => setSyncPlaying(false)}
+                        className="mx-auto max-h-[360px] w-full rounded-2xl bg-black object-contain"
+                      />
+                    )}
+                  </div>
+                )}
+
+                <div>
+                  <p className="mb-2.5 text-sm font-semibold text-[#692D50]">
+                    Recreated Version
+                  </p>
+                  <VideoPreviewPlayer
+                    timeline={compiledReferencePreview}
+                    imageSources={samplePreviewBundle.imageSources}
+                    compact
+                    externalPlaying={syncPlaying}
+                    onPlayingChange={(playing) => {
+                      setSyncPlaying(playing);
+                      const vid = origVideoRef.current;
+                      if (vid) {
+                        if (playing) {
+                          void vid.play().catch(() => {});
+                        } else {
+                          vid.pause();
+                        }
+                      }
+                    }}
+                  />
+                </div>
+              </div>
             </div>
 
             <div className="mt-5 flex flex-wrap items-center gap-2.5 border-t border-[#E6DDD0] pt-4">
@@ -822,6 +1051,23 @@ export function HomeVoiceExperience({ templates }: HomeVoiceExperienceProps) {
                 className="min-h-[44px] rounded-xl border border-[#E6DDD0] bg-[#FAF6EF] px-4 text-sm font-semibold text-[#302536] hover:border-[#692D50]"
               >
                 Change the pacing
+              </button>
+              <button
+                type="button"
+                onClick={() =>
+                  setRefPrefs((p) => {
+                    const current =
+                      p.aspectRatioOverride ?? refBlueprint.aspectRatio;
+                    return {
+                      ...p,
+                      aspectRatioOverride:
+                        current === "16:9" ? "9:16" : "16:9",
+                    };
+                  })
+                }
+                className="min-h-[44px] rounded-xl border border-[#E6DDD0] bg-[#FAF6EF] px-4 text-sm font-semibold text-[#302536] hover:border-[#692D50]"
+              >
+                Format: {refPrefs.aspectRatioOverride ?? refBlueprint.aspectRatio}
               </button>
               <button
                 type="button"

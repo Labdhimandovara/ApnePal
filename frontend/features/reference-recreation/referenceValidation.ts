@@ -15,7 +15,26 @@ export interface ReferenceAttachment {
   files: File[];
   previewUrls: string[];
   durationSec?: number;
+  thumbnailUrl?: string;
   label: string;
+}
+
+const VIDEO_EXT_TO_MIME: Record<string, string> = {
+  mp4: "video/mp4",
+  m4v: "video/mp4",
+  webm: "video/webm",
+  mov: "video/quicktime",
+};
+
+const IMAGE_EXTS = new Set(["jpg", "jpeg", "png", "webp", "gif"]);
+
+function inferMimeType(file: File): string {
+  const baseMime = (file.type || "").split(";")[0].trim().toLowerCase();
+  if (baseMime) return baseMime;
+  const ext = file.name.split(".").pop()?.toLowerCase() ?? "";
+  if (VIDEO_EXT_TO_MIME[ext]) return VIDEO_EXT_TO_MIME[ext];
+  if (IMAGE_EXTS.has(ext)) return ext === "jpg" ? "image/jpeg" : `image/${ext}`;
+  return "";
 }
 
 export function detectUnsupportedSocialUrl(text: string): string | null {
@@ -42,8 +61,9 @@ export function validateReferenceFiles(files: FileList | File[]): {
   }
 
   const first = list[0];
-  if (ALLOWED_VIDEO_TYPES.has(first.type)) {
-    if (!isVideoCodecSupported(first.type)) {
+  const firstMime = inferMimeType(first);
+  if (ALLOWED_VIDEO_TYPES.has(firstMime)) {
+    if (!isVideoCodecSupported(firstMime)) {
       return {
         valid: false,
         sourceType: "local_video",
@@ -67,7 +87,7 @@ export function validateReferenceFiles(files: FileList | File[]): {
     };
   }
 
-  const images = list.filter((f) => ALLOWED_IMAGE_TYPES.has(f.type));
+  const images = list.filter((f) => ALLOWED_IMAGE_TYPES.has(inferMimeType(f)));
   if (images.length > 0) {
     return {
       valid: true,

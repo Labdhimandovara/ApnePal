@@ -10,6 +10,11 @@ import {
   extractMaskProgression,
   extractSceneLayers,
 } from "@/features/reference-recreation/layerExtractor";
+import { analyzePersistentLayersAndCollage } from "@/features/reference-recreation/persistentLayerTracker";
+import {
+  cropImageDataToRegion,
+  detectReferenceContentRegion,
+} from "@/features/reference-recreation/referenceContentDetector";
 import {
   summarizeSegmentTrajectory,
   trackBlockMotion,
@@ -103,6 +108,12 @@ function buildHumanSummary(bp: CreativeStyleBlueprint): string {
           ? "warm"
           : "clean";
 
+  if (bp.isProgressiveCollage && bp.progressivePanels) {
+    const screenNote = bp.detectedContentRegion?.isScreenRecording
+      ? ` (cropped cleanly to ${bp.aspectRatio} content)`
+      : "";
+    return `Matched progressive collage with persistent title and ${bp.progressivePanels.length} sequential photo panels${screenNote}. Let's add your memories.`;
+  }
   if (hasMask) {
     return `Matched ${bp.scenes.length} scenes (${layerCount} layers) with expanding strip reveals and a ${toneWord} look. Let's add your memories.`;
   }
@@ -201,7 +212,9 @@ export class ReferenceAnalysisEngine {
         ? await this.analyzeScreenshots(attachment, options)
         : await this.analyzeVideoMultiRes(attachment, options);
 
-    blueprintCache.set(attachment.id, bp);
+    if (!options?.signal?.aborted) {
+      blueprintCache.set(attachment.id, bp);
+    }
     return bp;
   }
 
@@ -376,99 +389,187 @@ export class ReferenceAnalysisEngine {
     video.muted = true;
     video.playsInline = true;
     video.preload = "auto";
+    video.crossOrigin = "anonymous";
 
     try {
       await new Promise<void>((resolve, reject) => {
-        const timer = setTimeout(() => reject(new Error("Metadata timeout")), 4000);
-        video.onloadedmetadata = () => {
-          clearTimeout(timer);
-          resolve();
+        if (options?.signal?.aborted) {
+          reject(new DOMException("Analysis cancelled", "AbortError"));
+          return;
+        }
+        const timer = setTimeout(() => {
+          cleanup();
+          reject(
+            new Error(
+              "Video loading timed out. Please try a shorter MP4 or WebM video."
+            )
+          );
+        }, 12000);
+
+        const onReady = () => {
+          if (video.readyState >= 2 && video.videoWidth > 0) {
+            cleanup();
+            resolve();
+          }
         };
-        video.onerror = () => {
-          clearTimeout(timer);
-          reject(new Error("Video decode error"));
+        const onError = () => {
+          cleanup();
+          reject(
+            new Error(
+              "Could not decode this video in your browser. Please try another MP4 or WebM file."
+            )
+          );
         };
+        const onAbort = () => {
+          cleanup();
+          reject(new DOMException("Analysis cancelled", "AbortError"));
+        };
+        const cleanup = () => {
+          clearTimeout(timer);
+          video.removeEventListener("loadeddata", onReady);
+          video.removeEventListener("canplay", onReady);
+          video.removeEventListener("error", onError);
+          options?.signal?.removeEventListener("abort", onAbort);
+        };
+
+        video.addEventListener("loadeddata", onReady);
+        video.addEventListener("canplay", onReady);
+        video.addEventListener("error", onError);
+        options?.signal?.addEventListener("abort", onAbort);
         video.src = url;
+        video.load();
       });
-    } catch {
-      return this.buildFallbackBlueprint(attachment);
-    }
 
-    const rawDur =
-      Number.isFinite(video.duration) && video.duration > 0 ? video.duration : 15;
-    const refDuration = Math.min(MAX_REFERENCE_VIDEO_SEC, rawDur);
-    const vw = video.videoWidth || 720;
-    const vh = video.videoHeight || 1280;
-    const aspectRatio: AspectRatio =
-      vw / vh > 1.2
-        ? "16:9"
-        : Math.abs(vw / vh - 1) < 0.15
-          ? "1:1"
-          : "9:16";
+      if (options?.signal?.aborted) {
+        throw new DOMException("Analysis cancelled", "AbortError");
+      }
 
-    // Pass 1: Coarse 200px adaptive sampling (~2 fps, capped at 48 samples)
-    const coarseScale = Math.min(1, COARSE_DIM / Math.max(vw, vh));
-    const cw = Math.max(24, Math.round(vw * coarseScale));
-    const ch = Math.max(24, Math.round(vh * coarseScale));
-    const coarseCanvas = document.createElement("canvas");
-    coarseCanvas.width = cw;
-    coarseCanvas.height = ch;
-    const coarseCtx = coarseCanvas.getContext("2d", { willReadFrequently: true });
-    if (!coarseCtx) return this.buildFallbackBlueprint(attachment);
+      // Handle Infinity duration seen on some WebM / screen recordings
+      if (!Number.isFinite(video.duration) || video.duration <= 0) {
+        await this.seekVideo(video, 1e6, options?.signal);
+        await this.seekVideo(video, 0, options?.signal);
+      }
 
-    const sampleCount = Math.max(8, Math.min(48, Math.ceil(refDuration * 2.0)));
-    const step = refDuration / sampleCount;
-    const paletteSamples: ImageData[] = [];
-    const deltas: FrameDeltaMetrics[] = [];
-    let prevCoarse: ImageData | null = null;
+      const rawDur =
+        Number.isFinite(video.duration) && video.duration > 0 ? video.duration : 15;
+      const refDuration = Math.min(MAX_REFERENCE_VIDEO_SEC, rawDur);
+      const vw = video.videoWidth;
+      const vh = video.videoHeight;
+      if (!vw || !vh) {
+        throw new Error(
+          "This video has no readable picture frames. Please choose another MP4 or WebM clip."
+        );
+      }
+      attachment.durationSec = Number(rawDur.toFixed(1));
+      const aspectRatio: AspectRatio =
+        vw / vh > 1.2
+          ? "16:9"
+          : Math.abs(vw / vh - 1) < 0.15
+            ? "1:1"
+            : "9:16";
 
-    for (let i = 0; i < sampleCount; i++) {
-      if (options?.signal?.aborted) break;
-      const t = Math.min(refDuration - 0.04, i * step);
-      await this.seekVideo(video, t);
-      coarseCtx.drawImage(video, 0, 0, cw, ch);
-      const frame = coarseCtx.getImageData(0, 0, cw, ch);
-      if (prevCoarse) {
-        deltas.push(computeFrameDelta(prevCoarse, frame, t));
-      } else {
-        deltas.push({
-          timestampSec: 0,
-          mae: 0,
-          histDiff: 0,
-          lumDelta: 0,
-          flashScore: 0,
-          centerDiff: 0,
-          borderDiff: 0,
-          dx: 0,
-          dy: 0,
-          currLumMean: 128,
+      // Pass 1: Dense ~4 fps coarse sampling (up to 64 samples) for screen-recording & layer detection
+      const coarseScale = Math.min(1, COARSE_DIM / Math.max(vw, vh));
+      const cw = Math.max(24, Math.round(vw * coarseScale));
+      const ch = Math.max(24, Math.round(vh * coarseScale));
+      const coarseCanvas = document.createElement("canvas");
+      coarseCanvas.width = cw;
+      coarseCanvas.height = ch;
+      const coarseCtx = coarseCanvas.getContext("2d", { willReadFrequently: true });
+      if (!coarseCtx) {
+        throw new Error("Could not initialize frame analysis canvas.");
+      }
+
+      const sampleCount = Math.max(16, Math.min(64, Math.ceil(refDuration * 4.0)));
+      const step = refDuration / sampleCount;
+      const rawFrames: ImageData[] = [];
+      const timestamps: number[] = [];
+
+      for (let i = 0; i < sampleCount; i++) {
+        if (options?.signal?.aborted) {
+          throw new DOMException("Analysis cancelled", "AbortError");
+        }
+        const t = Math.min(Math.max(0, refDuration - 0.04), i * step);
+        await this.seekVideo(video, t, options?.signal);
+        coarseCtx.drawImage(video, 0, 0, cw, ch);
+        if (i === 0 && !attachment.thumbnailUrl) {
+          try {
+            attachment.thumbnailUrl = coarseCanvas.toDataURL("image/jpeg", 0.78);
+          } catch {
+            // Ignore thumbnail encoding issues
+          }
+        }
+        rawFrames.push(coarseCtx.getImageData(0, 0, cw, ch));
+        timestamps.push(t);
+
+        options?.onProgress?.({
+          message: "Detecting creative region & transitions...",
+          progress: 0.1 + ((i + 1) / sampleCount) * 0.3,
         });
       }
-      prevCoarse = frame;
-      if (paletteSamples.length < 6) paletteSamples.push(frame);
 
-      options?.onProgress?.({
-        message: "Understanding the transitions...",
-        progress: 0.1 + ((i + 1) / sampleCount) * 0.35,
-      });
-    }
+      const contentRegion = detectReferenceContentRegion(rawFrames, vw, vh);
+      const effectiveAspect: AspectRatio = contentRegion.contentAspectRatio;
+      const croppedFrames = rawFrames.map((rf) =>
+        cropImageDataToRegion(rf, contentRegion.contentBox)
+      );
 
-    const boundaries = detectSceneBoundaries(deltas, refDuration);
-    const { stylePalette, layoutPattern, textPosition } =
-      extractStylePaletteAndLayout(paletteSamples);
+      const paletteSamples: ImageData[] = [];
+      const deltas: FrameDeltaMetrics[] = [];
+      for (let i = 0; i < croppedFrames.length; i++) {
+        if (i === 0) {
+          deltas.push({
+            timestampSec: 0,
+            mae: 0,
+            histDiff: 0,
+            lumDelta: 0,
+            flashScore: 0,
+            centerDiff: 0,
+            borderDiff: 0,
+            dx: 0,
+            dy: 0,
+            currLumMean: 128,
+          });
+        } else {
+          deltas.push(
+            computeFrameDelta(croppedFrames[i - 1], croppedFrames[i], timestamps[i])
+          );
+        }
+        if (
+          paletteSamples.length < 6 &&
+          (i === 0 || i >= Math.floor(croppedFrames.length * 0.45))
+        ) {
+          paletteSamples.push(croppedFrames[i]);
+        }
+      }
 
-    // Pass 2 & 3: Medium (360px) motion/mask tracking + High-res (up to 720px) layer extraction
-    const medScale = Math.min(1, MOTION_DIM / Math.max(vw, vh));
-    const mw = Math.max(32, Math.round(vw * medScale));
-    const mh = Math.max(32, Math.round(vh * medScale));
-    const medCanvas = document.createElement("canvas");
-    medCanvas.width = mw;
-    medCanvas.height = mh;
-    const medCtx = medCanvas.getContext("2d", { willReadFrequently: true });
+      const collageAnalysis = analyzePersistentLayersAndCollage(
+        croppedFrames,
+        timestamps,
+        refDuration
+      );
 
-    const hiScale = Math.min(1, KEYFRAME_DIM / Math.max(vw, vh));
-    const hw = Math.max(48, Math.round(vw * hiScale));
-    const hh = Math.max(48, Math.round(vh * hiScale));
+      const boundaries = detectSceneBoundaries(deltas, refDuration);
+      const { stylePalette, layoutPattern, textPosition } =
+        extractStylePaletteAndLayout(paletteSamples);
+
+      const sx = Math.round(contentRegion.contentBox.xNorm * vw);
+      const sy = Math.round(contentRegion.contentBox.yNorm * vh);
+      const sw = Math.max(16, Math.round(contentRegion.contentBox.widthNorm * vw));
+      const sh = Math.max(16, Math.round(contentRegion.contentBox.heightNorm * vh));
+
+      // Pass 2 & 3: Medium (360px) motion/mask tracking + High-res (up to 720px) layer extraction on content region
+      const medScale = Math.min(1, MOTION_DIM / Math.max(sw, sh));
+      const mw = Math.max(32, Math.round(sw * medScale));
+      const mh = Math.max(32, Math.round(sh * medScale));
+      const medCanvas = document.createElement("canvas");
+      medCanvas.width = mw;
+      medCanvas.height = mh;
+      const medCtx = medCanvas.getContext("2d", { willReadFrequently: true });
+
+      const hiScale = Math.min(1, KEYFRAME_DIM / Math.max(sw, sh));
+      const hw = Math.max(48, Math.round(sw * hiScale));
+      const hh = Math.max(48, Math.round(sh * hiScale));
     const hiCanvas = document.createElement("canvas");
     hiCanvas.width = hw;
     hiCanvas.height = hh;
@@ -483,7 +584,10 @@ export class ReferenceAnalysisEngine {
     const scenes: ReferenceSceneSegment[] = [];
 
     for (let sIdx = 0; sIdx < boundaries.length; sIdx++) {
-      if (options?.signal?.aborted) break;
+      if (options?.signal?.aborted) {
+        throw new DOMException("Analysis cancelled", "AbortError");
+      }
+
       const b = boundaries[sIdx];
       const segDur = Math.max(0.4, b.endTimeSec - b.startTimeSec);
       const subTimes = [
@@ -497,8 +601,12 @@ export class ReferenceAnalysisEngine {
 
       if (medCtx) {
         for (let k = 0; k < subTimes.length; k++) {
-          await this.seekVideo(video, Math.min(refDuration - 0.03, subTimes[k]));
-          medCtx.drawImage(video, 0, 0, mw, mh);
+          await this.seekVideo(
+            video,
+            Math.min(Math.max(0, refDuration - 0.03), subTimes[k]),
+            options?.signal
+          );
+          medCtx.drawImage(video, sx, sy, sw, sh, 0, 0, mw, mh);
           const mf = medCtx.getImageData(0, 0, mw, mh);
           if (medFrames.length > 0) {
             motionVectors.push(
@@ -517,9 +625,10 @@ export class ReferenceAnalysisEngine {
       if (hiCtx) {
         await this.seekVideo(
           video,
-          Math.min(refDuration - 0.03, b.startTimeSec + segDur * 0.5)
+          Math.min(Math.max(0, refDuration - 0.03), b.startTimeSec + segDur * 0.5),
+          options?.signal
         );
-        hiCtx.drawImage(video, 0, 0, hw, hh);
+        hiCtx.drawImage(video, sx, sy, sw, sh, 0, 0, hw, hh);
         hiFrame = hiCtx.getImageData(0, 0, hw, hh);
       }
 
@@ -616,79 +725,138 @@ export class ReferenceAnalysisEngine {
       scenes.reduce((a, s) => a + s.transitionConfidence, 0) /
       Math.max(1, scenes.length);
 
+    const effectiveStylePalette = collageAnalysis.isDarkOpening
+      ? {
+          ...stylePalette,
+          backgroundColor: collageAnalysis.backgroundColor,
+          textColor: collageAnalysis.persistentTitle?.color ?? "#E8CFA0",
+          isDarkCinematic: true,
+        }
+      : stylePalette;
+
     const bp: CreativeStyleBlueprint = {
       blueprintId: `bp-${attachment.id}`,
-      sourceType: attachment.sourceType,
+      sourceType: contentRegion.isScreenRecording
+        ? "screen_recording"
+        : attachment.sourceType,
       recreationMode: "match_reference",
       referenceDurationSec: Number(refDuration.toFixed(2)),
       recommendedOutputDurationSec: outputDuration,
-      aspectRatio,
+      aspectRatio: effectiveAspect,
       visualMood: inferMood(
         suggestedBpm,
         avgSceneDur,
-        stylePalette.isDarkCinematic,
-        stylePalette.isVintage
+        effectiveStylePalette.isDarkCinematic,
+        effectiveStylePalette.isVintage
       ),
-      stylePalette,
+      stylePalette: effectiveStylePalette,
       scenes,
-      layoutPatterns: [layoutPattern],
+      layoutPatterns: collageAnalysis.isProgressiveCollage
+        ? ["collage", "layered"]
+        : [layoutPattern],
       motionPrimitives: Array.from(new Set(scenes.map((s) => s.motionType))),
       transitionSequence: scenes.map((s) => mapTransitionToEngine(s.transitionIn)),
       beatMarkersSec,
       suggestedBpm,
       typography: {
         hasOpeningTitle: true,
-        hasClosingMessage: true,
-        position: textPosition,
+        hasClosingMessage: !collageAnalysis.isProgressiveCollage,
+        position: collageAnalysis.isProgressiveCollage ? "center" : textPosition,
         fontCategory:
-          stylePalette.isDarkCinematic || stylePalette.isVintage
+          effectiveStylePalette.isDarkCinematic || effectiveStylePalette.isVintage
             ? "serif"
             : "sans",
-        textColor: stylePalette.textColor,
+        textColor: effectiveStylePalette.textColor,
         entranceTimingSec: 0.35,
       },
-      openingStructure:
-        scenes[0]?.transitionIn === "flash"
+      openingStructure: collageAnalysis.isProgressiveCollage
+        ? "Dark editorial title reveal with persistent foreground typography"
+        : scenes[0]?.transitionIn === "flash"
           ? "Dynamic flash opening"
           : "Smooth title reveal",
-      closingStructure: "Personalized closing message",
-      recommendedMediaCount: Math.max(3, mediaSlots.length || scenes.length),
+      closingStructure: collageAnalysis.closingClipStartSec
+        ? "Full-width highlight clip"
+        : "Personalized closing message",
+      recommendedMediaCount: collageAnalysis.isProgressiveCollage
+        ? Math.max(
+            4,
+            collageAnalysis.panels.length +
+              (collageAnalysis.closingClipStartSec ? 1 : 0)
+          )
+        : Math.max(3, mediaSlots.length || scenes.length),
       compatibleMediaTypes: ["image", "video"],
       confidenceScores: {
         sceneDetection: 0.84,
         transitionClassification: Number(avgTransConf.toFixed(2)),
         motionAnalysis: 0.78,
-        layoutAnalysis: 0.82,
-        overall: Number(((0.84 + avgTransConf + 0.78 + 0.82) / 4).toFixed(2)),
+        layoutAnalysis: contentRegion.isScreenRecording ? 0.9 : 0.82,
+        overall: Number(((0.84 + avgTransConf + 0.78 + 0.86) / 4).toFixed(2)),
       },
       unsupportedCharacteristics,
       recommendedApproximations,
       proceduralObjects: Array.from(detectedObjects),
       extractedLayers,
       mediaSlots,
+      detectedContentRegion: contentRegion,
+      isProgressiveCollage: collageAnalysis.isProgressiveCollage,
+      persistentTitle: collageAnalysis.persistentTitle,
+      progressivePanels: collageAnalysis.panels,
+      closingClipStartSec: collageAnalysis.closingClipStartSec,
       summaryText: "",
     };
-    bp.summaryText = buildHumanSummary(bp);
-    return bp;
+      bp.summaryText = buildHumanSummary(bp);
+      return bp;
+    } finally {
+      video.pause();
+      video.removeAttribute("src");
+      video.load();
+    }
   }
 
   private async seekVideo(
     video: HTMLVideoElement,
-    targetSec: number
+    targetSec: number,
+    signal?: AbortSignal
   ): Promise<void> {
-    if (Math.abs(video.currentTime - targetSec) < 0.03) return;
-    await new Promise<void>((resolve) => {
-      const timer = setTimeout(() => {
-        video.removeEventListener("seeked", onSeeked);
-        resolve();
-      }, 450);
-      const onSeeked = () => {
+    if (signal?.aborted) {
+      throw new DOMException("Analysis cancelled", "AbortError");
+    }
+    const maxSec = Number.isFinite(video.duration) && video.duration > 0
+      ? Math.max(0, video.duration - 0.02)
+      : targetSec;
+    const clamped = Math.max(0, Math.min(maxSec, targetSec));
+
+    if (Math.abs(video.currentTime - clamped) < 0.02 && video.readyState >= 2) {
+      return;
+    }
+
+    await new Promise<void>((resolve, reject) => {
+      const cleanup = () => {
         clearTimeout(timer);
         video.removeEventListener("seeked", onSeeked);
+        video.removeEventListener("error", onError);
+        signal?.removeEventListener("abort", onAbort);
+      };
+      const timer = setTimeout(() => {
+        cleanup();
+        resolve();
+      }, 1800);
+      const onSeeked = () => {
+        cleanup();
         resolve();
       };
+      const onError = () => {
+        cleanup();
+        reject(new Error("Video seek failed while reading frames."));
+      };
+      const onAbort = () => {
+        cleanup();
+        reject(new DOMException("Analysis cancelled", "AbortError"));
+      };
       video.addEventListener("seeked", onSeeked);
-      video.currentTime = targetSec;
+      video.addEventListener("error", onError);
+      signal?.addEventListener("abort", onAbort);
+      video.currentTime = clamped;
     });
   }
 

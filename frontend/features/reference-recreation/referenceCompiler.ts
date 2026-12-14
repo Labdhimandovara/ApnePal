@@ -136,6 +136,171 @@ function buildHeartMosaicLayers(
 }
 
 /**
+ * Reusable Progressive Collage Assembly capability:
+ * Populates arbitrary rectangular photo panels at their measured positions and
+ * appearance timestamps while keeping previously visible panels on screen,
+ * optionally ending with a full-width highlight clip.
+ */
+function buildProgressiveCollageLayers(params: {
+  blueprint: CreativeStyleBlueprint;
+  safeMediaIds: string[];
+  mediaAnalyses: Record<string, MediaAnalysisResult>;
+  durationScale: number;
+  totalDur: number;
+  filterPreset: FilterPreset;
+}): CompositionLayer[] {
+  const {
+    blueprint,
+    safeMediaIds,
+    mediaAnalyses,
+    durationScale,
+    totalDur,
+    filterPreset,
+  } = params;
+  const panels = blueprint.progressivePanels ?? [];
+  const layers: CompositionLayer[] = [];
+
+  panels.forEach((panel, idx) => {
+    const mediaId = safeMediaIds[panel.slotIndex % safeMediaIds.length];
+    const analysis = mediaAnalyses[mediaId];
+    const sTime = Number((panel.appearanceTimeSec * durationScale).toFixed(2));
+    const eTime = Number(
+      Math.min(
+        totalDur,
+        Math.max(sTime + 0.5, panel.disappearanceTimeSec * durationScale)
+      ).toFixed(2)
+    );
+    const localEnd = Math.max(0.5, Number((eTime - sTime).toFixed(2)));
+    const enterDur = Math.min(0.45, localEnd * 0.4);
+
+    layers.push({
+      id: `ref-collage-${panel.id}`,
+      kind: "media",
+      zIndex: panel.zIndex,
+      startTimeSec: sTime,
+      endTimeSec: eTime,
+      widthNorm: panel.widthNorm,
+      heightNorm: panel.heightNorm,
+      mediaId,
+      crop: {
+        mode:
+          analysis?.recommendedCrop?.mode === "contain-blur"
+            ? "contain"
+            : "cover",
+        focalX: analysis?.recommendedCrop?.focalX ?? 0.5,
+        focalY: analysis?.recommendedCrop?.focalY ?? 0.38,
+        scale: 1,
+      },
+      frameStyle: "none",
+      mask: "none",
+      filterPreset,
+      filterIntensity: 0.88,
+      keyframes: [
+        {
+          timeOffsetSec: 0,
+          x: panel.x,
+          y: panel.y,
+          scale: panel.revealAnimation === "pop-in" ? 0.9 : 0.96,
+          rotationDeg: 0,
+          opacity: 0,
+          clipProgress: 0.15,
+          easing: "ease-out-cubic",
+        },
+        {
+          timeOffsetSec: Number(enterDur.toFixed(2)),
+          x: panel.x,
+          y: panel.y,
+          scale: 1.0,
+          rotationDeg: 0,
+          opacity: panel.opacity,
+          clipProgress: 1,
+          easing: "ease-out-cubic",
+        },
+        {
+          timeOffsetSec: localEnd,
+          x: panel.x,
+          y: panel.y,
+          scale: 1.03,
+          rotationDeg: 0,
+          opacity: panel.opacity,
+          clipProgress: 1,
+          easing: "ease-in-out-sine",
+        },
+      ],
+    });
+  });
+
+  if (blueprint.closingClipStartSec !== undefined) {
+    const closeStart = Number(
+      Math.min(
+        totalDur - 0.6,
+        Math.max(0.5, blueprint.closingClipStartSec * durationScale)
+      ).toFixed(2)
+    );
+    const closeMediaId = safeMediaIds[panels.length % safeMediaIds.length];
+    const analysis = mediaAnalyses[closeMediaId];
+    const closeDur = Math.max(0.5, Number((totalDur - closeStart).toFixed(2)));
+    layers.push({
+      id: "ref-collage-closing-clip",
+      kind: "media",
+      zIndex: 30,
+      startTimeSec: closeStart,
+      endTimeSec: totalDur,
+      widthNorm: 1,
+      heightNorm: 1,
+      mediaId: closeMediaId,
+      crop: {
+        mode:
+          analysis?.recommendedCrop?.mode === "contain-blur"
+            ? "contain"
+            : "cover",
+        focalX: analysis?.recommendedCrop?.focalX ?? 0.5,
+        focalY: analysis?.recommendedCrop?.focalY ?? 0.4,
+        scale: 1,
+      },
+      frameStyle: "none",
+      mask: "none",
+      filterPreset,
+      filterIntensity: 0.85,
+      keyframes: [
+        {
+          timeOffsetSec: 0,
+          x: 0.5,
+          y: 0.5,
+          scale: 1.06,
+          rotationDeg: 0,
+          opacity: 0,
+          clipProgress: 1,
+          easing: "ease-out-cubic",
+        },
+        {
+          timeOffsetSec: Math.min(0.22, closeDur * 0.3),
+          x: 0.5,
+          y: 0.5,
+          scale: 1.02,
+          rotationDeg: 0,
+          opacity: 1,
+          clipProgress: 1,
+          easing: "ease-out-cubic",
+        },
+        {
+          timeOffsetSec: closeDur,
+          x: 0.5,
+          y: 0.5,
+          scale: 1.0,
+          rotationDeg: 0,
+          opacity: 1,
+          clipProgress: 1,
+          easing: "ease-in-out-sine",
+        },
+      ],
+    });
+  }
+
+  return layers;
+}
+
+/**
  * High-Fidelity Reference-to-Composition Compiler.
  * Reconstructs multi-layer CompositionLayer[] with exact measured timings,
  * mask progressions, keyframes, procedural objects, and Phase 5 safe cropping
@@ -458,10 +623,25 @@ export function compileBlueprintToTimeline(params: {
     });
   }
 
-  // Heart Mosaic composition if detected
+  // Heart Mosaic or Progressive Collage Assembly if detected
   if (objects.includes("heart_mosaic")) {
     compositionLayers.push(
       ...buildHeartMosaicLayers(safeMediaIds, 0.3, totalDur - 1.5, filterPreset)
+    );
+  } else if (
+    blueprint.isProgressiveCollage &&
+    blueprint.progressivePanels &&
+    blueprint.progressivePanels.length > 0
+  ) {
+    compositionLayers.push(
+      ...buildProgressiveCollageLayers({
+        blueprint,
+        safeMediaIds,
+        mediaAnalyses,
+        durationScale,
+        totalDur,
+        filterPreset,
+      })
     );
   } else if (blueprint.extractedLayers && blueprint.extractedLayers.length > 0) {
     // Reconstruct every extracted layer with its measured mask & motion keyframes
@@ -541,8 +721,84 @@ export function compileBlueprintToTimeline(params: {
     });
   }
 
-  // Opening & Closing typography layers
-  if (blueprint.typography.hasOpeningTitle) {
+  // Opening & Closing typography layers (or persistent foreground title for Progressive Collage)
+  if (blueprint.isProgressiveCollage && blueprint.persistentTitle) {
+    const pt = blueprint.persistentTitle;
+    const titleEnd = Number(
+      Math.min(
+        totalDur,
+        Math.max(1.5, pt.endTimeSec * durationScale)
+      ).toFixed(2)
+    );
+    const revealDur = Number(
+      Math.min(titleEnd * 0.4, Math.max(0.6, pt.revealDurationSec * durationScale)).toFixed(2)
+    );
+    const customTrimmed = videoTitle?.trim();
+    const formattedTitle = customTrimmed
+      ? customTrimmed.includes(" ")
+        ? `${customTrimmed.split(/\s+/)[0].toUpperCase()}\n${customTrimmed
+            .split(/\s+/)
+            .slice(1)
+            .join(" ")
+            .toUpperCase()}`
+        : customTrimmed.toUpperCase()
+      : occasionId === "anniversary"
+        ? "HAPPY\nANNIVERSARY"
+        : occasionId === "wedding"
+          ? "OUR\nWEDDING"
+          : `${pt.primaryText}\n${pt.secondaryLine ?? "MEMORIES"}`;
+
+    compositionLayers.push({
+      id: "ref-persistent-title",
+      kind: "text",
+      zIndex: 25,
+      startTimeSec: 0,
+      endTimeSec: titleEnd,
+      widthNorm: 0.86,
+      heightNorm: 0.36,
+      text: formattedTitle,
+      secondaryText: closingText?.trim() || pt.subtitleText,
+      textStyle: {
+        fontFamily: pt.fontCategory === "sans" ? "sans" : "serif",
+        color: prefs.keepColors ? pt.color : "#FAF6EF",
+        position: "center",
+        animation: "cinematic-reveal",
+        sizeScale: 1.25,
+      },
+      keyframes: [
+        {
+          timeOffsetSec: 0,
+          x: pt.xNorm,
+          y: pt.yNorm,
+          scale: 0.96,
+          rotationDeg: 0,
+          opacity: 0.25,
+          clipProgress: 0.08,
+          easing: "ease-out-cubic",
+        },
+        {
+          timeOffsetSec: revealDur,
+          x: pt.xNorm,
+          y: pt.yNorm,
+          scale: 1,
+          rotationDeg: 0,
+          opacity: 1,
+          clipProgress: 1,
+          easing: "ease-out-cubic",
+        },
+        {
+          timeOffsetSec: titleEnd,
+          x: pt.xNorm,
+          y: pt.yNorm,
+          scale: 1,
+          rotationDeg: 0,
+          opacity: 1,
+          clipProgress: 1,
+          easing: "linear",
+        },
+      ],
+    });
+  } else if (blueprint.typography.hasOpeningTitle) {
     compositionLayers.push({
       id: "ref-text-open",
       kind: "text",
@@ -627,14 +883,16 @@ export function compileBlueprintToTimeline(params: {
     });
   }
 
+  const targetAspectRatio = prefs.aspectRatioOverride ?? blueprint.aspectRatio;
+
   return {
     projectId: `ref-proj-${Date.now()}`,
     templateId: `reference:${blueprint.blueprintId}`,
     occasion: occasionId,
     videoTitle: titleText,
     mood,
-    aspectRatio: blueprint.aspectRatio,
-    resolution: getResolutionForAspectRatio(blueprint.aspectRatio),
+    aspectRatio: targetAspectRatio,
+    resolution: getResolutionForAspectRatio(targetAspectRatio),
     fps: 30,
     totalDurationSec: totalDur,
     adaptationMode: "smart_adjust",
