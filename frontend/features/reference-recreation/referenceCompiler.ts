@@ -465,7 +465,9 @@ export function compileBlueprintToTimeline(params: {
     };
   });
 
-  const totalDur = Number(Math.max(5, runningTime).toFixed(2));
+  const totalDur = Number(
+    (scenes.length > 0 ? Math.max(5, runningTime) : targetDuration).toFixed(2)
+  );
   if (scenes.length > 0) {
     scenes[scenes.length - 1].endTimeSec = totalDur;
   }
