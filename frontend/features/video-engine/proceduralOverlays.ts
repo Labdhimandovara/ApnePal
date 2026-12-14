@@ -61,10 +61,29 @@ export function drawCassettePlayerLayer(
   ctx.fill();
   ctx.shadowBlur = 0;
 
-  // Metallic bezel highlight
+  // Metallic bezel highlight + brushed deck texture
   ctx.strokeStyle = "rgba(255,255,255,0.18)";
   ctx.lineWidth = 2;
   ctx.stroke();
+
+  ctx.save();
+  ctx.strokeStyle = "rgba(255,255,255,0.03)";
+  ctx.lineWidth = 1;
+  for (let y = deckY + 10; y < deckY + deckH - 10; y += 6) {
+    ctx.beginPath();
+    ctx.moveTo(deckX + 12, y);
+    ctx.lineTo(deckX + deckW - 12, y);
+    ctx.stroke();
+  }
+  // Subtle VU-meter bars on upper-left of deck
+  const vuX = deckX + deckW * 0.09;
+  const vuY = deckY + deckH * 0.06;
+  for (let b = 0; b < 6; b++) {
+    const active = localTime >= 1.8 && b < 4 + Math.floor(Math.abs(Math.sin(localTime * 7 + b)) * 2);
+    ctx.fillStyle = active ? (b >= 4 ? "#B79CED" : "#8E6FD4") : "rgba(255,255,255,0.12)";
+    ctx.fillRect(vuX + b * 10, vuY, 6, 5);
+  }
+  ctx.restore();
 
   // Cassette bay window
   const bayW = deckW * 0.78;
@@ -91,11 +110,26 @@ export function drawCassettePlayerLayer(
   const cassX = (width - cassW) * 0.5;
   const cassTop = cassY + (bayH - cassH) * 0.5;
 
-  // Cassette body
+  // Cassette body with corner screws
   ctx.fillStyle = "#2F2A34";
   ctx.beginPath();
   ctx.roundRect(cassX, cassTop, cassW, cassH, 10);
   ctx.fill();
+  ctx.strokeStyle = "rgba(255,255,255,0.12)";
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+
+  [
+    [cassX + 10, cassTop + 10],
+    [cassX + cassW - 10, cassTop + 10],
+    [cassX + 10, cassTop + cassH - 10],
+    [cassX + cassW - 10, cassTop + cassH - 10],
+  ].forEach(([sx, sy]) => {
+    ctx.fillStyle = "#6F6878";
+    ctx.beginPath();
+    ctx.arc(sx, sy, 3.2, 0, Math.PI * 2);
+    ctx.fill();
+  });
 
   // Warm cream cassette label
   const lblX = cassX + cassW * 0.08;
@@ -107,9 +141,24 @@ export function drawCassettePlayerLayer(
   ctx.roundRect(lblX, lblY, lblW, lblH, 6);
   ctx.fill();
 
-  // Accent stripe on label
-  ctx.fillStyle = "#692D50";
+  // Brand purple & lavender accent stripes on label
+  ctx.fillStyle = "#5B3E96";
   ctx.fillRect(lblX, lblY + lblH * 0.72, lblW, lblH * 0.18);
+  ctx.fillStyle = "#B79CED";
+  ctx.fillRect(lblX, lblY + lblH * 0.64, lblW, lblH * 0.06);
+
+  // Transparent tape window connecting both reels
+  const winW = cassW * 0.56;
+  const winH = cassH * 0.24;
+  const winX = (width - winW) * 0.5;
+  const winY = cassTop + cassH * 0.62;
+  ctx.fillStyle = "#17131B";
+  ctx.beginPath();
+  ctx.roundRect(winX, winY, winW, winH, 6);
+  ctx.fill();
+  ctx.strokeStyle = "rgba(255,255,255,0.14)";
+  ctx.lineWidth = 1;
+  ctx.stroke();
 
   // Dynamic occasion label
   ctx.fillStyle = "#302536";
@@ -157,7 +206,7 @@ export function drawCassettePlayerLayer(
   labels.forEach((lbl, i) => {
     const bx = deckX + deckW * (0.12 + i * 0.2);
     const offset = lbl === "PLAY" && playPressed ? 4 : 0;
-    ctx.fillStyle = lbl === "PLAY" && playPressed ? "#692D50" : "#4A4552";
+    ctx.fillStyle = lbl === "PLAY" && playPressed ? "#5B3E96" : "#4A4552";
     ctx.beginPath();
     ctx.roundRect(bx, btnY + offset, btnW, btnH, 6);
     ctx.fill();
@@ -217,17 +266,17 @@ export function drawLuxuryEnvelopeLayer(
   height: number,
   localTime: number,
   theme: StationeryTheme = "ivory",
-  titleText = "A Letter for You",
+  titleText = "Dearly",
   recipientName = ""
 ): void {
   const palette: Record<
     StationeryTheme,
-    { bg: string; env: string; flap: string; ink: string; seal: string }
+    { bg: string; env: string; flap: string; liner: string; ink: string; seal: string }
   > = {
-    ivory: { bg: "#F4EDE2", env: "#FAF6EF", flap: "#EFE6D8", ink: "#302536", seal: "#692D50" },
-    "dusty-rose": { bg: "#F5E9ED", env: "#EBC6D4", flap: "#DFB5C5", ink: "#302536", seal: "#692D50" },
-    "warm-beige": { bg: "#ECE2D2", env: "#E4D6C3", flap: "#D7C6B0", ink: "#302536", seal: "#7C3B2B" },
-    dark: { bg: "#1B1420", env: "#2D2335", flap: "#3A2D44", ink: "#FAF6EF", seal: "#C99A5B" },
+    ivory: { bg: "#F4EFF8", env: "#FAF6EF", flap: "#EFE6D8", liner: "#E4D9F2", ink: "#302536", seal: "#6B46C1" },
+    "dusty-rose": { bg: "#F5EFF7", env: "#EDE4F4", flap: "#DFD1EC", liner: "#D4C2E8", ink: "#302536", seal: "#5B3E96" },
+    "warm-beige": { bg: "#F2ECE3", env: "#E8DDD0", flap: "#DDD0C0", liner: "#D6C5B2", ink: "#302536", seal: "#7C5CBF" },
+    dark: { bg: "#1B1420", env: "#2D2335", flap: "#3A2D44", liner: "#4B3B59", ink: "#FAF6EF", seal: "#9F7AEA" },
   };
   const pal = palette[theme] ?? palette.ivory;
 
@@ -235,20 +284,34 @@ export function drawLuxuryEnvelopeLayer(
   ctx.fillStyle = pal.bg;
   ctx.fillRect(0, 0, width, height);
 
-  const envW = width * 0.82;
+  // Subtle paper texture grain across stationery backdrop
+  ctx.fillStyle = "rgba(91, 62, 150, 0.03)";
+  for (let py = 12; py < height; py += 18) {
+    for (let px = (py * 7) % 19; px < width; px += 22) {
+      ctx.fillRect(px, py, 2, 2);
+    }
+  }
+
+  const envW = width * 0.84;
   const envH = height * 0.34;
   const envX = (width - envW) * 0.5;
-  const envY = height * 0.44;
+  const envY = height * 0.48;
+
+  // Inner envelope backing & botanical liner visible behind emerging letter
+  ctx.fillStyle = pal.liner;
+  ctx.beginPath();
+  ctx.roundRect(envX, envY, envW, envH, 12);
+  ctx.fill();
 
   // Slide letter card out from INSIDE the envelope pocket (clipped so it's hidden inside initially)
   const letterP = Math.min(1, Math.max(0, (localTime - 1.5) / 1.5));
   const easedLetter = 1 - Math.pow(1 - letterP, 3);
   if (letterP > 0.01) {
     const cardW = envW * 0.88;
-    const cardH = envH * 0.95;
+    const cardH = envH * 1.15;
     const cardX = (width - cardW) * 0.5;
-    // Starts tucked inside envelope (envY + 6), rises above envelope
-    const cardY = envY + 6 - easedLetter * (envH * 0.78);
+    // Starts tucked inside envelope (envY + 6), rises gracefully above envelope
+    const cardY = envY + 6 - easedLetter * (envH * 0.92);
 
     ctx.save();
     // Clip above envelope bottom so card never pokes out the bottom
@@ -256,42 +319,63 @@ export function drawLuxuryEnvelopeLayer(
     ctx.rect(0, 0, width, envY + envH - 4);
     ctx.clip();
 
-    ctx.shadowColor = "rgba(0,0,0,0.16)";
-    ctx.shadowBlur = 16;
+    // Layered secondary stationery sheet slightly rotated behind main letter
+    ctx.save();
+    ctx.translate(width * 0.5, cardY + cardH * 0.5);
+    ctx.rotate(-0.025);
+    ctx.fillStyle = "#F5EFFA";
+    ctx.beginPath();
+    ctx.roundRect(-cardW * 0.49, -cardH * 0.49, cardW * 0.98, cardH * 0.98, 8);
+    ctx.fill();
+    ctx.restore();
+
+    ctx.shadowColor = "rgba(48, 37, 54, 0.18)";
+    ctx.shadowBlur = 18;
     ctx.fillStyle = "#FFFDF9";
     ctx.beginPath();
     ctx.roundRect(cardX, cardY, cardW, cardH, 8);
     ctx.fill();
+    ctx.shadowBlur = 0;
+
+    // Delicate double hairline stationery border & corner flourish
+    ctx.strokeStyle = "rgba(107, 70, 193, 0.28)";
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(cardX + 10, cardY + 10, cardW - 20, cardH - 20);
     ctx.restore();
 
-    // Subtle paper stationery lines & unfold crease
+    // Subtle paper stationery lines, handwriting & decorative flourish
     ctx.save();
-    ctx.strokeStyle = "rgba(105, 45, 80, 0.12)";
+    ctx.strokeStyle = "rgba(107, 70, 193, 0.14)";
     ctx.lineWidth = 1;
-    ctx.beginPath();
-    ctx.moveTo(cardX + 18, cardY + cardH * 0.5);
-    ctx.lineTo(cardX + cardW - 18, cardY + cardH * 0.5);
-    ctx.stroke();
+    for (let ln = 0; ln < 4; ln++) {
+      const ly = cardY + cardH * (0.44 + ln * 0.11);
+      ctx.beginPath();
+      ctx.moveTo(cardX + 26, ly);
+      ctx.lineTo(cardX + cardW - 26, ly);
+      ctx.stroke();
+    }
 
     ctx.fillStyle = "#302536";
-    ctx.font = `italic 600 ${Math.round(width * 0.044)}px "Playfair Display", Georgia, serif`;
+    ctx.font = `italic 600 ${Math.round(width * 0.046)}px "Playfair Display", Georgia, serif`;
     ctx.textAlign = "center";
     ctx.fillText(
-      recipientName ? `Dear ${recipientName},` : titleText,
+      recipientName ? `Dear ${recipientName},` : titleText === "Dearly" ? "With Love," : titleText,
       width * 0.5,
-      cardY + cardH * 0.24
+      cardY + cardH * 0.22
     );
-    if (recipientName) {
-      ctx.fillStyle = "#692D50";
-      ctx.font = `500 ${Math.round(width * 0.032)}px "DM Sans", sans-serif`;
-      ctx.fillText(titleText, width * 0.5, cardY + cardH * 0.39);
-    }
+    ctx.fillStyle = "#5B3E96";
+    ctx.font = `italic 500 ${Math.round(width * 0.03)}px "Playfair Display", Georgia, serif`;
+    ctx.fillText(
+      recipientName ? titleText : "A note kept in every memory",
+      width * 0.5,
+      cardY + cardH * 0.36
+    );
     ctx.restore();
   }
 
   // Envelope front pocket (drawn over the bottom half of the sliding letter)
   ctx.save();
-  ctx.shadowColor = "rgba(0,0,0,0.22)";
+  ctx.shadowColor = "rgba(48, 37, 54, 0.22)";
   ctx.shadowBlur = 24;
   ctx.fillStyle = pal.env;
   ctx.beginPath();
@@ -299,8 +383,8 @@ export function drawLuxuryEnvelopeLayer(
   ctx.fill();
   ctx.restore();
 
-  // Envelope V-pocket seam lines for realistic folded paper depth
-  ctx.strokeStyle = "rgba(48, 37, 54, 0.12)";
+  // Envelope V-pocket seam lines & fold shadow for realistic paper depth
+  ctx.strokeStyle = "rgba(48, 37, 54, 0.14)";
   ctx.lineWidth = 1.5;
   ctx.beginPath();
   ctx.moveTo(envX + 4, envY + envH - 4);
@@ -318,21 +402,30 @@ export function drawLuxuryEnvelopeLayer(
   ctx.lineTo(width * 0.5, flapTipY);
   ctx.closePath();
   ctx.fill();
+  ctx.strokeStyle = "rgba(48, 37, 54, 0.1)";
+  ctx.lineWidth = 1;
+  ctx.stroke();
 
-  // Wax seal (breaks 0.45s - 0.95s)
+  // 3D-shaded Wax seal (breaks 0.45s - 0.95s)
   const sealScale = Math.max(0, 1 - Math.max(0, (localTime - 0.45) / 0.5));
   if (sealScale > 0.02) {
     ctx.save();
     ctx.translate(width * 0.5, envY + envH * 0.48);
     ctx.scale(sealScale, sealScale);
+    const sealR = width * 0.058;
+    ctx.shadowColor = "rgba(48, 37, 54, 0.28)";
+    ctx.shadowBlur = 10;
     ctx.fillStyle = pal.seal;
     ctx.beginPath();
-    ctx.arc(0, 0, width * 0.058, 0, Math.PI * 2);
+    ctx.arc(0, 0, sealR, 0, Math.PI * 2);
     ctx.fill();
-    ctx.strokeStyle = "rgba(255,255,255,0.45)";
+    ctx.shadowBlur = 0;
+    ctx.strokeStyle = "rgba(255,255,255,0.42)";
     ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(0, 0, sealR * 0.78, 0, Math.PI * 2);
     ctx.stroke();
-    ctx.fillStyle = "rgba(255,255,255,0.85)";
+    ctx.fillStyle = "rgba(255,255,255,0.9)";
     ctx.font = `700 ${Math.round(width * 0.032)}px "Playfair Display", Georgia, serif`;
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
@@ -490,12 +583,23 @@ export function drawFilmStripSprockets(
   ctx.fillRect(0, stripTop, width, barH);
   ctx.fillRect(0, stripBot - barH, width, barH);
 
+  // Subtle celluloid edge highlight & frame edge markings
+  ctx.strokeStyle = "rgba(183, 156, 237, 0.25)";
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.moveTo(0, stripTop + 1);
+  ctx.lineTo(width, stripTop + 1);
+  ctx.moveTo(0, stripBot - 1);
+  ctx.lineTo(width, stripBot - 1);
+  ctx.stroke();
+
   const holeW = Math.round(width * 0.044);
   const holeH = Math.round(barH * 0.48);
   const spacing = holeW * 1.85;
   const offset = (localTime * 190) % spacing;
 
   ctx.fillStyle = "#FAF6EF";
+  let idx = 0;
   for (let x = -spacing + offset; x < width + spacing; x += spacing) {
     ctx.beginPath();
     ctx.roundRect(x, stripTop + (barH - holeH) * 0.5, holeW, holeH, 4);
@@ -503,6 +607,13 @@ export function drawFilmStripSprockets(
     ctx.beginPath();
     ctx.roundRect(x, stripBot - barH + (barH - holeH) * 0.5, holeW, holeH, 4);
     ctx.fill();
+    if (idx % 3 === 0) {
+      ctx.fillStyle = "rgba(250, 246, 239, 0.55)";
+      ctx.font = `600 ${Math.round(width * 0.018)}px monospace`;
+      ctx.fillText(`${String((idx % 24) + 1).padStart(2, "0")}A`, x, stripTop + barH * 0.22);
+      ctx.fillStyle = "#FAF6EF";
+    }
+    idx++;
   }
   ctx.restore();
 }

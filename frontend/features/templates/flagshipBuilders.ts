@@ -281,7 +281,7 @@ export function buildFlagshipTemplate(params: FlagshipBuildParams): FlagshipBuil
       endTimeSec: deckEnd,
       widthNorm: 1,
       heightNorm: 1,
-      text: occasionLabel || titleText,
+      text: titleText || occasionLabel,
       keyframes: [
         { timeOffsetSec: 0, x: 0.5, y: 0.5, scale: 1, rotationDeg: 0, opacity: 1, clipProgress: 1, easing: "linear" },
         { timeOffsetSec: deckEnd - 0.4, x: 0.5, y: 0.5, scale: 1, rotationDeg: 0, opacity: 1, clipProgress: 1, easing: "linear" },
@@ -355,15 +355,15 @@ export function buildFlagshipTemplate(params: FlagshipBuildParams): FlagshipBuil
     const mosaic = computeNumberMosaicLayout(milestoneNumber, count);
     const label = `${milestoneNumber} Years · ${titleText}`;
 
-    layers.push(titleLayer("text-subtitle", label, sc(0.4, 20), sc(14.0, 20), "#692D50", 0.16, 0.92, 68));
+    layers.push(titleLayer("text-subtitle", label, sc(0.4, 20), sc(14.0, 20), "#5B3E96", 0.16, 0.92, 68));
 
     const mosaicEnd = sc(14.5, 20);
     if (mosaic.mode === "elegant-framed") {
-      layers.push(titleLayer("text-main-title", `${milestoneNumber}`, 0, sc(5.5, 20), "#692D50", 0.49, 2.1, 65));
+      layers.push(titleLayer("text-main-title", `${milestoneNumber}`, 0, sc(5.5, 20), "#5B3E96", 0.49, 2.1, 65));
     }
 
+    const mosaicPool = selectPhotosForMosaicSlots(mediaItems, mediaAnalyses, mosaic.mode === "mosaic");
     mosaic.slots.forEach((slot, i) => {
-      const mosaicPool = selectPhotosForMosaicSlots(mediaItems, mediaAnalyses, mosaic.mode === "mosaic");
       const mId = mosaicPool.length > 0 ? mosaicPool[i % mosaicPool.length].id : pick(i);
       if (!mId) return;
       const enterAt = sc(0.6 + (i / Math.max(1, mosaic.slots.length)) * 5.8, 20);
@@ -472,20 +472,18 @@ export function buildFlagshipTemplate(params: FlagshipBuildParams): FlagshipBuil
     return { compositionLayers: layers, scenes: companionScenes(mediaItems, dur, titleText, envEnd), totalDurationSec: dur, defaultFilter: activeFilter, flashTimesSec: [] };
   }
 
-  // 05. Heart Full of Memories — True mathematical heart silhouette + synchronized pulse
+  // 05. Heartscape — True vector heart silhouette + unified composition pulse
   if (styleId === "heart-full-of-memories") {
     const activeFilter = filterPreset ?? "golden-glow";
     const layers: CompositionLayer[] = [bg("#FAF6EF", dur)];
     const slots = computeHeartMosaicLayout(count, mosaicShape);
     const mosaicEnd = sc(10.8, 12);
-    const pulseAt = sc(8.4, 12);
+    const mosaicPool = selectPhotosForMosaicSlots(mediaItems, mediaAnalyses, true);
 
     slots.forEach((pt, i) => {
-      const mosaicPool = selectPhotosForMosaicSlots(mediaItems, mediaAnalyses, true);
       const mId = mosaicPool.length > 0 ? mosaicPool[i % mosaicPool.length].id : pick(i);
       if (!mId) return;
-      const enterAt = sc(0.4 + (i / Math.max(1, slots.length)) * 5.8, 12);
-      const pulseOffset = Math.max(0.5, pulseAt - enterAt);
+      const enterAt = sc(0.4 + (i / Math.max(1, slots.length)) * 5.2, 12);
       layers.push({
         id: `heart-tile-${i}`,
         kind: "media",
@@ -496,21 +494,18 @@ export function buildFlagshipTemplate(params: FlagshipBuildParams): FlagshipBuil
         heightNorm: pt.heightNorm,
         mediaId: mId,
         frameStyle: "none",
-        mask: "rounded",
+        mask: "none",
         filterPreset: activeFilter,
         filterIntensity,
         keyframes: [
-          { timeOffsetSec: 0, x: pt.entryFromX, y: pt.entryFromY, scale: 0.55, rotationDeg: 0, opacity: 0, clipProgress: 1, easing: "linear" },
+          { timeOffsetSec: 0, x: pt.entryFromX, y: pt.entryFromY, scale: 0.65, rotationDeg: 0, opacity: 0, clipProgress: 1, easing: "linear" },
           { timeOffsetSec: 0.45, x: pt.x, y: pt.y, scale: 1.0, rotationDeg: 0, opacity: 1, clipProgress: 1, easing: "spring-pop" },
-          { timeOffsetSec: pulseOffset, x: pt.x, y: pt.y, scale: 1.0, rotationDeg: 0, opacity: 1, clipProgress: 1, easing: "linear" },
-          { timeOffsetSec: pulseOffset + 0.35, x: pt.x, y: pt.y, scale: 1.06, rotationDeg: 0, opacity: 1, clipProgress: 1, easing: "ease-in-out-sine" },
-          { timeOffsetSec: pulseOffset + 0.7, x: pt.x, y: pt.y, scale: 1.0, rotationDeg: 0, opacity: 1, clipProgress: 1, easing: "ease-in-out-sine" },
         ],
       });
     });
 
-    layers.push(titleLayer("text-main-title", titleText, sc(0.3, 12), sc(9.2, 12), "#692D50", 0.14, 0.96, 70));
-    layers.push(titleLayer("closing-text", closingText, sc(10.0, 12), dur, "#692D50", 0.84, 1.0, 75));
+    layers.push(titleLayer("text-main-title", titleText, sc(0.3, 12), sc(9.2, 12), "#5B3E96", 0.12, 0.96, 70));
+    layers.push(titleLayer("closing-text", closingText, sc(10.0, 12), dur, "#5B3E96", 0.86, 1.0, 75));
     return { compositionLayers: layers, scenes: companionScenes(mediaItems, dur, titleText, 1.0), totalDurationSec: dur, defaultFilter: activeFilter, flashTimesSec: [] };
   }
 

@@ -303,6 +303,37 @@ function interpolateKeyframes(
   return last;
 }
 
+/**
+ * High-resolution parametric vector heart silhouette with two distinct upper lobes,
+ * central indentation, smooth outer curves, and a tapered pointed bottom.
+ */
+function buildVectorHeartSilhouettePath(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  halfWidth: number,
+  halfHeight: number
+): void {
+  const steps = 120;
+  ctx.beginPath();
+  for (let i = 0; i <= steps; i++) {
+    const t = (i / steps) * Math.PI * 2;
+    const hx = 16 * Math.pow(Math.sin(t), 3);
+    const hy = -(
+      13 * Math.cos(t) -
+      5 * Math.cos(2 * t) -
+      2 * Math.cos(3 * t) -
+      Math.cos(4 * t)
+    );
+    // Normalize parametric heart (x in [-16, 16], y in [-17, 12]) centered at (0, 0)
+    const px = cx + (hx / 16) * halfWidth;
+    const py = cy + ((hy + 2.2) / 14.8) * halfHeight;
+    if (i === 0) ctx.moveTo(px, py);
+    else ctx.lineTo(px, py);
+  }
+  ctx.closePath();
+}
+
 function renderCompositionLayers(
   ctx: CanvasRenderingContext2D,
   timeline: VideoProjectTimeline,
@@ -328,6 +359,29 @@ function renderCompositionLayers(
 
     ctx.save();
     ctx.globalAlpha = clamp01(kf.opacity);
+
+    // Heartscape: clip all heart-tile-* layers to the authoritative vector heart
+    // silhouette and apply unified composition pulse around the heart center.
+    if (layer.id.startsWith("heart-tile-")) {
+      const hCx = width * 0.5;
+      const hCy = height * 0.5;
+      const pulseStart = timeline.totalDurationSec * 0.62;
+      const unifiedPulse =
+        clampedTime >= pulseStart
+          ? 1 + 0.045 * Math.max(0, Math.sin(((clampedTime - pulseStart) / 0.85) * Math.PI))
+          : 1;
+      buildVectorHeartSilhouettePath(
+        ctx,
+        hCx,
+        hCy,
+        width * 0.42 * unifiedPulse,
+        height * 0.27 * unifiedPulse
+      );
+      ctx.clip();
+      ctx.translate(hCx, hCy);
+      ctx.scale(unifiedPulse, unifiedPulse);
+      ctx.translate(-hCx, -hCy);
+    }
 
     if (layer.kind === "background") {
       ctx.fillStyle = layer.backgroundColor || "#16111B";
@@ -509,10 +563,8 @@ function renderCompositionLayers(
         const mh = (kf.maskHeightNorm ?? 1) * boxH;
         ctx.rect(-mw * 0.5, -mh * 0.5, mw, mh);
       } else if (layer.mask === "heart") {
-        const s = Math.min(boxW, boxH) * 0.48 * Math.max(0.15, cp);
-        ctx.moveTo(0, s * 0.35);
-        ctx.bezierCurveTo(s * 0.1, -s * 0.35, s * 1.15, -s * 0.2, 0, s * 0.95);
-        ctx.bezierCurveTo(-s * 1.15, -s * 0.2, -s * 0.1, -s * 0.35, 0, s * 0.35);
+        const s = Math.max(0.15, cp);
+        buildVectorHeartSilhouettePath(ctx, 0, 0, boxW * 0.48 * s, boxH * 0.46 * s);
       } else if (layer.mask === "torn-paper") {
         const seed = layer.id.charCodeAt(layer.id.length - 1) || 7;
         buildTornPaperPath(ctx, left, top, boxW, boxH, seed, cp);

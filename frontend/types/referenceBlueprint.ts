@@ -85,6 +85,106 @@ export interface ReferenceFidelityReport {
   beatAlignmentScore: number; // 0..1
   deviations: string[];
   approximationsUsed: string[];
+  /** Phase 9.2 Structural Fidelity Metrics */
+  slotCountMatchRate?: number; // 0..1
+  meanIoU?: number; // 0..1
+  boundaryAccuracy?: number; // 0..1
+  layerOrderScore?: number; // 0..1
+  aspectRatioScore?: number; // 0..1
+  slotPersistenceScore?: number; // 0..1
+  mediaReplacementTimingScore?: number; // 0..1
+  textPlacementScore?: number; // 0..1
+  overallStructuralFidelity?: number; // 0..1
+  passed?: boolean;
+}
+
+export interface LayoutSlotEvent {
+  timeSec: number;
+  endTimeSec: number;
+  mediaIndex: number;
+  transitionIn: ReferenceTransitionType;
+  confidence: number;
+}
+
+export interface LayoutSlotGeometryKeyframe {
+  timeSec: number;
+  x: number; // normalized center 0..1
+  y: number; // normalized center 0..1
+  widthNorm: number; // 0..1
+  heightNorm: number; // 0..1
+  rotationDeg: number;
+  opacity: number;
+  clipProgress: number; // 0..1
+  easing: EasingFunctionName;
+}
+
+export interface LayoutLockedSlot {
+  slotId: string;
+  slotIndex: number;
+  x: number;
+  y: number;
+  widthNorm: number;
+  heightNorm: number;
+  aspectRatio: number;
+  rotationDeg: number;
+  activeRange: {
+    startTimeSec: number;
+    endTimeSec: number;
+  };
+  geometryKeyframes: LayoutSlotGeometryKeyframe[];
+  mediaAssignments: LayoutSlotEvent[];
+  clippingMask: ExtractedMaskGeometry;
+  zIndex: number;
+  parentCompositionId: string;
+  motionTrajectory: {
+    tx: number;
+    ty: number;
+    scale: number;
+    rotationDeg: number;
+    easing: EasingFunctionName;
+  };
+  transitionIn: ReferenceTransitionType;
+  transitionOut: ReferenceTransitionType;
+  preferredOrientation: "portrait" | "landscape" | "square" | "any";
+  confidence: number;
+}
+
+export interface ExtractedTextOverlay {
+  id: string;
+  text: string;
+  xNorm: number;
+  yNorm: number;
+  widthNorm: number;
+  heightNorm: number;
+  fontCategory: "serif" | "sans" | "handwritten";
+  fontSizeNorm: number;
+  color: string;
+  alignment: "left" | "center" | "right";
+  opacity: number;
+  startTimeSec: number;
+  endTimeSec: number;
+  animation: "fade-in" | "letter-reveal" | "slide-up" | "none";
+  confidence: number;
+}
+
+export interface LayoutTimelineSample {
+  timeSec: number;
+  visibleSlotIds: string[];
+  regions: Array<{
+    slotId: string;
+    x: number;
+    y: number;
+    widthNorm: number;
+    heightNorm: number;
+    zIndex: number;
+  }>;
+}
+
+export interface UncertainExtractionInfo {
+  isUncertain: boolean;
+  reason: string;
+  unsupportedEffects: string[];
+  allowManualBoundaryEdit: boolean;
 }
 
 export type ReferenceSourceType =
@@ -258,6 +358,15 @@ export interface CreativeStyleBlueprint {
   persistentTitle?: PersistentTitleSpec;
   progressivePanels?: ProgressiveCollagePanel[];
   closingClipStartSec?: number;
+  /** Phase 9.2 Layout-Locked Reference Template Extraction extensions */
+  layoutLockedSlots?: LayoutLockedSlot[];
+  layoutTimelineSamples?: LayoutTimelineSample[];
+  extractedTextOverlays?: ExtractedTextOverlay[];
+  durationExceedsLimit?: boolean;
+  supportedMaxDurationSec?: number;
+  selectedSegmentStartSec?: number;
+  selectedSegmentEndSec?: number;
+  uncertainExtraction?: UncertainExtractionInfo;
 }
 
 export interface RecreationPreferences {
@@ -272,6 +381,10 @@ export interface RecreationPreferences {
   moodOverride?: MoodOption;
   aspectRatioOverride?: AspectRatio;
   customContentBox?: ContentBox;
+  recreationMode?: ReferenceRecreationMode;
+  segmentStartSec?: number;
+  segmentEndSec?: number;
+  customSlotBounds?: Record<string, ContentBox>;
 }
 
 /**

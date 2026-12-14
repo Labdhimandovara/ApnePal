@@ -2,6 +2,7 @@ import type {
   PersistentTitleSpec,
   ProgressiveCollagePanel,
 } from "@/types/referenceBlueprint";
+import { detectPersistentSplitBoundaries } from "@/features/reference-recreation/layoutExtractionEngine";
 
 export interface PersistentCollageAnalysis {
   isProgressiveCollage: boolean;
@@ -45,6 +46,18 @@ export function analyzePersistentLayersAndCollage(
 
   const w = frames[0].width;
   const h = frames[0].height;
+
+  // Guard: if persistent structural split boundaries exist (e.g. 2/3 stacked panels,
+  // vertical split screens, 2x2 grids), this is a fixed multi-panel layout, NOT a progressive collage.
+  const { horizontalSplits, verticalSplits } = detectPersistentSplitBoundaries(frames);
+  if (horizontalSplits.length > 0 || verticalSplits.length > 0) {
+    return {
+      isProgressiveCollage: false,
+      isDarkOpening: false,
+      backgroundColor: "#FAF6EF",
+      panels: [],
+    };
+  }
 
   // 1. Measure frame-0 background darkness and early central text appearance
   let borderLum = 0;
@@ -311,12 +324,12 @@ export function analyzePersistentLayersAndCollage(
     panels.length >= 3 &&
     panels.some((p) => p.disappearanceTimeSec - p.appearanceTimeSec >= 0.5);
   const persistentTitle: PersistentTitleSpec | undefined =
-    isDarkOpening || titlePixelCount > 8
+    isDarkOpening && titlePixelCount > 24 && isProgressiveCollage
       ? {
           primaryText: "OUR",
           secondaryLine: "MEMORIES",
           subtitleText: "Moments we treasure",
-          color: isDarkOpening ? rgbToHex(titleR, titleG, titleB) : "#302536",
+          color: rgbToHex(titleR, titleG, titleB),
           fontCategory: "serif",
           startTimeSec: 0,
           endTimeSec: Number(collageEndSec.toFixed(2)),

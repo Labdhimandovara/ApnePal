@@ -24,7 +24,7 @@ vi.mock("next/navigation", () => ({
 const MOCK_TEMPLATES: Template[] = [
   {
     id: "counting-memories",
-    name: "Counting Memories",
+    name: "Milestory",
     occasion: "anniversary",
     mood: "Emotional",
     description: "Milestone film.",
@@ -60,7 +60,7 @@ const MOCK_TEMPLATES: Template[] = [
   },
   {
     id: "press-play",
-    name: "Press Play",
+    name: "Rewind",
     occasion: "anniversary",
     mood: "Nostalgic",
     description: "Cassette film.",
@@ -96,7 +96,7 @@ const MOCK_TEMPLATES: Template[] = [
   },
   {
     id: "a-letter-for-you",
-    name: "A Letter for You",
+    name: "Dearly",
     occasion: "anniversary",
     mood: "Romantic",
     description: "Stationery film.",
@@ -163,7 +163,7 @@ describe("Phase 4.5 Voice-First Homepage, Minimal Nav & Motion Primitives", () =
                 language_detected: "hinglish",
               },
               recommended_template_id: "counting-memories",
-              recommended_template_name: "Counting Memories",
+              recommended_template_name: "Milestory",
               alternative_template_ids: ["press-play", "a-letter-for-you"],
               summary_text:
                 "A warm 20-second anniversary film celebrating 25 years.",

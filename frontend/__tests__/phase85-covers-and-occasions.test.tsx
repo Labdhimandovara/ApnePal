@@ -223,10 +223,10 @@ describe("Phase 8.5 Occasion-Independent Styles, Covers & Visual Discovery", () 
     expect(screen.getByRole("tab", { name: "Retro" })).toBeInTheDocument();
     expect(screen.getByRole("tab", { name: "Scrapbook" })).toBeInTheDocument();
     expect(screen.getByRole("tab", { name: "Creative Collages" })).toBeInTheDocument();
-    expect(screen.getByText("Press Play")).toBeInTheDocument();
-    expect(screen.getByText("Beyond the Frame")).toBeInTheDocument();
+    expect(screen.getByText("Rewind")).toBeInTheDocument();
+    expect(screen.getByText("Reelora")).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("tab", { name: "Retro" }));
-    expect(screen.getByText("Press Play")).toBeInTheDocument();
+    expect(screen.getByText("Rewind")).toBeInTheDocument();
   });
 });

@@ -4,11 +4,58 @@ import type {
   RecreationPreferences,
   ReferenceFidelityReport,
 } from "@/types/referenceBlueprint";
-import type { VideoProjectTimeline } from "@/types/timeline";
+import type { CompositionLayer, VideoProjectTimeline } from "@/types/timeline";
+
+interface NormBox {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  zIndex: number;
+}
+
+function computeIoU(a: NormBox, b: NormBox): number {
+  const ax0 = a.x - a.w / 2;
+  const ax1 = a.x + a.w / 2;
+  const ay0 = a.y - a.h / 2;
+  const ay1 = a.y + a.h / 2;
+
+  const bx0 = b.x - b.w / 2;
+  const bx1 = b.x + b.w / 2;
+  const by0 = b.y - b.h / 2;
+  const by1 = b.y + b.h / 2;
+
+  const ix0 = Math.max(ax0, bx0);
+  const iy0 = Math.max(ay0, by0);
+  const ix1 = Math.min(ax1, bx1);
+  const iy1 = Math.min(ay1, by1);
+
+  const inter = Math.max(0, ix1 - ix0) * Math.max(0, iy1 - iy0);
+  const union = a.w * a.h + b.w * b.h - inter;
+  return union > 0 ? inter / union : 0;
+}
+
+function getCompiledBoxAtTime(layer: CompositionLayer, t: number): NormBox {
+  const relT = Math.max(0, t - layer.startTimeSec);
+  const kf =
+    layer.keyframes.find((k, idx) => {
+      const next = layer.keyframes[idx + 1];
+      return !next || relT < next.timeOffsetSec;
+    }) ?? layer.keyframes[0];
+
+  return {
+    x: kf?.x ?? 0.5,
+    y: kf?.y ?? 0.5,
+    w: kf?.maskWidthNorm ?? layer.widthNorm,
+    h: kf?.maskHeightNorm ?? layer.heightNorm,
+    zIndex: layer.zIndex,
+  };
+}
 
 /**
  * Evaluates structural reconstruction fidelity between a CreativeStyleBlueprint
- * and the compiled VideoProjectTimeline without using raw pixel comparisons.
+ * and the compiled VideoProjectTimeline across multiple synchronized timestamps,
+ * completely independent of replacement photographs.
  */
 export function evaluateReconstructionFidelity(
   blueprint: CreativeStyleBlueprint,
@@ -38,40 +85,166 @@ export function evaluateReconstructionFidelity(
     );
   }
 
-  const refLayers = blueprint.extractedLayers ?? [];
-  const refPanels = blueprint.progressivePanels ?? [];
   const compMediaLayers = (timeline.compositionLayers ?? []).filter(
     (l) => l.kind === "media"
   );
+  const lockedSlots = blueprint.layoutLockedSlots ?? [];
+  const timelineSamples = blueprint.layoutTimelineSamples ?? [];
 
-  let layerGeometryScore = 1.0;
-  if (blueprint.proceduralObjects?.includes("heart_mosaic") && compMediaLayers.length >= 10) {
-    layerGeometryScore = 0.95;
-  } else if (blueprint.isProgressiveCollage && refPanels.length > 0 && compMediaLayers.length > 0) {
-    let geoErr = 0;
-    const count = Math.min(refPanels.length, compMediaLayers.length);
-    for (let i = 0; i < count; i++) {
-      const r = refPanels[i];
-      const c = compMediaLayers[i];
-      geoErr +=
-        Math.abs(r.widthNorm - c.widthNorm) +
-        Math.abs(r.heightNorm - c.heightNorm);
+  let slotCountMatchRate = 1.0;
+  let meanIoU = 1.0;
+  let boundaryAccuracy = 1.0;
+  let layerOrderScore = 1.0;
+  let aspectRatioScore = 1.0;
+  let slotPersistenceScore = 1.0;
+  let mediaReplacementTimingScore = 1.0;
+
+  const durScale =
+    blueprint.referenceDurationSec > 0
+      ? timeline.totalDurationSec / blueprint.referenceDurationSec
+      : 1;
+
+  if (timelineSamples.length > 0 && compMediaLayers.length > 0) {
+    let countMatches = 0;
+    let iouSum = 0;
+    let iouPairs = 0;
+    let boundaryErrSum = 0;
+    let aspectErrSum = 0;
+    let orderMatches = 0;
+    let orderPairs = 0;
+
+    for (const sample of timelineSamples) {
+      const compT = sample.timeSec * durScale;
+      const activeComp = compMediaLayers.filter(
+        (l) => compT >= l.startTimeSec - 0.05 && compT <= l.endTimeSec + 0.05
+      );
+
+      if (activeComp.length === sample.regions.length) {
+        countMatches++;
+      }
+
+      // Match each reference region to best compiled layer at compT
+      const compBoxes = activeComp.map((l) => getCompiledBoxAtTime(l, compT));
+      for (const r of sample.regions) {
+        const refBox: NormBox = {
+          x: r.x,
+          y: r.y,
+          w: r.widthNorm,
+          h: r.heightNorm,
+          zIndex: r.zIndex,
+        };
+        let bestIoU = 0;
+        let bestBox: NormBox | null = null;
+        for (const cb of compBoxes) {
+          const iou = computeIoU(refBox, cb);
+          if (iou > bestIoU) {
+            bestIoU = iou;
+            bestBox = cb;
+          }
+        }
+        iouSum += bestIoU;
+        iouPairs++;
+        if (bestBox) {
+          boundaryErrSum +=
+            Math.abs(refBox.x - bestBox.x) +
+            Math.abs(refBox.y - bestBox.y) +
+            Math.abs(refBox.w - bestBox.w) +
+            Math.abs(refBox.h - bestBox.h);
+          const refAr = refBox.w / Math.max(0.01, refBox.h);
+          const compAr = bestBox.w / Math.max(0.01, bestBox.h);
+          aspectErrSum += Math.abs(refAr - compAr) / Math.max(refAr, compAr);
+          if (Math.abs(refBox.zIndex - bestBox.zIndex) <= 1) {
+            orderMatches++;
+          }
+          orderPairs++;
+        } else {
+          boundaryErrSum += 1;
+          aspectErrSum += 1;
+          orderPairs++;
+        }
+      }
     }
-    layerGeometryScore = Math.max(0, Math.min(1, 1 - geoErr / (count * 2)));
-  } else if (refLayers.length > 0 && compMediaLayers.length > 0) {
-    let geoErr = 0;
-    const count = Math.min(refLayers.length, compMediaLayers.length);
-    for (let i = 0; i < count; i++) {
-      const r = refLayers[i];
-      const c = compMediaLayers[i];
-      geoErr +=
-        Math.abs(r.widthNorm - c.widthNorm) +
-        Math.abs(r.heightNorm - c.heightNorm);
+
+    slotCountMatchRate = countMatches / timelineSamples.length;
+    meanIoU = iouPairs > 0 ? iouSum / iouPairs : 0;
+    boundaryAccuracy = Math.max(
+      0,
+      Math.min(1, 1 - boundaryErrSum / Math.max(1, iouPairs * 1.5))
+    );
+    aspectRatioScore = Math.max(
+      0,
+      Math.min(1, 1 - aspectErrSum / Math.max(1, iouPairs))
+    );
+    layerOrderScore = orderPairs > 0 ? orderMatches / orderPairs : 1;
+
+    if (slotCountMatchRate < 0.85) {
+      deviations.push(
+        `Visible slot count mismatch across timestamps (match rate ${(slotCountMatchRate * 100).toFixed(0)}%).`
+      );
     }
-    layerGeometryScore = Math.max(0, Math.min(1, 1 - geoErr / (count * 2)));
-  } else if (refLayers.length > 0 && compMediaLayers.length === 0) {
-    layerGeometryScore = 0.55;
-    deviations.push("Multi-layer geometry fell back to single-scene layers.");
+    if (meanIoU < 0.72) {
+      deviations.push(`Region IoU below threshold (${meanIoU.toFixed(2)}).`);
+    }
+  } else if (lockedSlots.length > 0 && compMediaLayers.length === 0) {
+    slotCountMatchRate = 0;
+    meanIoU = 0;
+    boundaryAccuracy = 0;
+    deviations.push("Layout-locked slots were not compiled into composition layers.");
+  }
+
+  // Check slot persistence & media replacement timing
+  if (lockedSlots.length > 0) {
+    let matchedSlots = 0;
+    let timingErr = 0;
+    let timingCount = 0;
+    for (const slot of lockedSlots) {
+      const slotLayers = compMediaLayers.filter((l) =>
+        l.id.startsWith(`locked-${slot.slotId}-`)
+      );
+      if (slotLayers.length > 0 || compMediaLayers.length === lockedSlots.length) {
+        matchedSlots++;
+      }
+      for (let i = 0; i < Math.min(slot.mediaAssignments.length, slotLayers.length); i++) {
+        const expectedStart = slot.mediaAssignments[i].timeSec * durScale;
+        timingErr += Math.abs(expectedStart - slotLayers[i].startTimeSec);
+        timingCount++;
+      }
+    }
+    slotPersistenceScore = matchedSlots / lockedSlots.length;
+    mediaReplacementTimingScore =
+      timingCount > 0 ? Math.max(0, 1 - timingErr / (timingCount * 1.0)) : 0.9;
+  }
+
+  const refLayers = blueprint.extractedLayers ?? [];
+  const refPanels = blueprint.progressivePanels ?? [];
+  let layerGeometryScore =
+    timelineSamples.length > 0
+      ? Number(((meanIoU + boundaryAccuracy) / 2).toFixed(2))
+      : 1.0;
+
+  if (timelineSamples.length === 0) {
+    if (blueprint.isProgressiveCollage && refPanels.length > 0 && compMediaLayers.length > 0) {
+      let geoErr = 0;
+      const count = Math.min(refPanels.length, compMediaLayers.length);
+      for (let i = 0; i < count; i++) {
+        geoErr +=
+          Math.abs(refPanels[i].widthNorm - compMediaLayers[i].widthNorm) +
+          Math.abs(refPanels[i].heightNorm - compMediaLayers[i].heightNorm);
+      }
+      layerGeometryScore = Math.max(0, Math.min(1, 1 - geoErr / (count * 2)));
+    } else if (refLayers.length > 0 && compMediaLayers.length > 0) {
+      let geoErr = 0;
+      const count = Math.min(refLayers.length, compMediaLayers.length);
+      for (let i = 0; i < count; i++) {
+        geoErr +=
+          Math.abs(refLayers[i].widthNorm - compMediaLayers[i].widthNorm) +
+          Math.abs(refLayers[i].heightNorm - compMediaLayers[i].heightNorm);
+      }
+      layerGeometryScore = Math.max(0, Math.min(1, 1 - geoErr / (count * 2)));
+    } else if (refLayers.length > 0 && compMediaLayers.length === 0) {
+      layerGeometryScore = 0.55;
+      deviations.push("Multi-layer geometry fell back to single-scene layers.");
+    }
   }
 
   const maskLayers = refLayers.filter((l) => l.mask.maskType !== "none");
@@ -101,6 +274,30 @@ export function evaluateReconstructionFidelity(
       ? 0.9
       : 0.6;
 
+  // Text placement check: penalize unrequested centered title on non-progressive multi-panel layouts
+  const compTexts = (timeline.compositionLayers ?? []).filter((l) => l.kind === "text");
+  const hasUnrequestedCenterText =
+    !blueprint.isProgressiveCollage &&
+    (blueprint.extractedTextOverlays?.length ?? 0) === 0 &&
+    compTexts.some((t) => t.id === "ref-persistent-title");
+  const textPlacementScore = hasUnrequestedCenterText ? 0.3 : 1.0;
+
+  const overallStructuralFidelity = Number(
+    (
+      0.28 * slotCountMatchRate +
+      0.28 * meanIoU +
+      0.16 * boundaryAccuracy +
+      0.12 * aspectRatioScore +
+      0.08 * slotPersistenceScore +
+      0.08 * textPlacementScore
+    ).toFixed(2)
+  );
+
+  const passed =
+    overallStructuralFidelity >= 0.8 &&
+    slotCountMatchRate >= 0.85 &&
+    meanIoU >= 0.72;
+
   return {
     sceneTimingDeviationSec: Number(maxTimingDiff.toFixed(2)),
     sceneCountMatch,
@@ -108,6 +305,16 @@ export function evaluateReconstructionFidelity(
     maskProgressionScore: Number(maskProgressionScore.toFixed(2)),
     motionTrajectoryScore: Number(motionTrajectoryScore.toFixed(2)),
     beatAlignmentScore: Number(beatAlignmentScore.toFixed(2)),
+    slotCountMatchRate: Number(slotCountMatchRate.toFixed(2)),
+    meanIoU: Number(meanIoU.toFixed(2)),
+    boundaryAccuracy: Number(boundaryAccuracy.toFixed(2)),
+    layerOrderScore: Number(layerOrderScore.toFixed(2)),
+    aspectRatioScore: Number(aspectRatioScore.toFixed(2)),
+    slotPersistenceScore: Number(slotPersistenceScore.toFixed(2)),
+    mediaReplacementTimingScore: Number(mediaReplacementTimingScore.toFixed(2)),
+    textPlacementScore: Number(textPlacementScore.toFixed(2)),
+    overallStructuralFidelity,
+    passed,
     deviations,
     approximationsUsed,
   };
@@ -115,8 +322,8 @@ export function evaluateReconstructionFidelity(
 
 /**
  * Bounded 2-iteration structural refinement loop.
- * Compiles -> evaluates timing/layer deviations -> tightens scene timing
- * scaling if needed -> recompiles once.
+ * Compiles -> evaluates timing/layer deviations -> tightens layout-locked
+ * enforcement & exact duration scaling if needed -> recompiles once.
  */
 export function refineReconstructionIteratively(params: {
   blueprint: CreativeStyleBlueprint;
@@ -138,27 +345,30 @@ export function refineReconstructionIteratively(params: {
   const report1 = evaluateReconstructionFidelity(blueprint, pass1);
 
   if (
+    report1.passed !== false &&
     report1.sceneTimingDeviationSec <= 0.35 &&
     report1.layerGeometryScore >= 0.85
   ) {
     return { timeline: pass1, report: report1 };
   }
 
-  // Pass 2: Enforce blueprint's exact referenceDurationSec when within 5..30s
+  // Pass 2: Enforce strict layout_locked mode and exact referenceDurationSec when within 5..30s
   const exactDur =
     blueprint.referenceDurationSec >= 5 && blueprint.referenceDurationSec <= 30
       ? blueprint.referenceDurationSec
-      : pass1.totalDurationSec;
+      : undefined;
 
   const pass2 = compileBlueprintToTimeline({
     blueprint,
     mediaIds,
     occasionId,
-    preferences: { ...preferences, customDurationSec: exactDur },
+    preferences: {
+      ...preferences,
+      recreationMode: "match_reference",
+      keepLayout: true,
+      customDurationSec: preferences?.customDurationSec ?? exactDur,
+    },
   });
   const report2 = evaluateReconstructionFidelity(blueprint, pass2);
-
-  return report2.sceneTimingDeviationSec <= report1.sceneTimingDeviationSec
-    ? { timeline: pass2, report: report2 }
-    : { timeline: pass1, report: report1 };
+  return { timeline: pass2, report: report2 };
 }

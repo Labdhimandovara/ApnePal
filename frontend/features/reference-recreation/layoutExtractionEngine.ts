@@ -1,0 +1,882 @@
+import type {
+  ExtractedLayer,
+  ExtractedMaskGeometry,
+  ExtractedTextOverlay,
+  LayoutLockedSlot,
+  LayoutSlotEvent,
+  LayoutTimelineSample,
+  ProgressiveCollagePanel,
+  ReferenceLayoutPattern,
+  ReferenceSceneSegment,
+  UncertainExtractionInfo,
+} from "@/types/referenceBlueprint";
+
+export interface SplitBand {
+  centerNorm: number;
+  startNorm: number;
+  endNorm: number;
+  gapNorm: number;
+  strength: number;
+}
+
+export interface LayoutExtractionResult {
+  layoutLockedSlots: LayoutLockedSlot[];
+  layoutTimelineSamples: LayoutTimelineSample[];
+  extractedTextOverlays: ExtractedTextOverlay[];
+  detectedLayoutPattern: ReferenceLayoutPattern;
+  isTrueProgressiveCollage: boolean;
+  uncertainExtraction: UncertainExtractionInfo;
+}
+
+function clamp01(v: number): number {
+  return Math.max(0, Math.min(1, v));
+}
+
+function orientationFromDims(
+  w: number,
+  h: number
+): "portrait" | "landscape" | "square" | "any" {
+  const ratio = w / Math.max(0.001, h);
+  if (ratio > 1.15) return "landscape";
+  if (ratio < 0.85) return "portrait";
+  return "square";
+}
+
+function rgbToHex(r: number, g: number, b: number): string {
+  const c = (v: number) => Math.max(0, Math.min(255, Math.round(v)));
+  return (
+    "#" +
+    [c(r), c(g), c(b)]
+      .map((v) => v.toString(16).padStart(2, "0"))
+      .join("")
+      .toUpperCase()
+  );
+}
+
+/**
+ * Computes persistent horizontal and vertical structural split boundaries across
+ * sampled frames, combining:
+ * 1. Full-span spatial edge discontinuity (catches 0px seam between adjacent photos)
+ * 2. Solid-color gutter/border uniformity (catches gaps/frames of any thickness)
+ * 3. Temporal change discontinuity across adjacent rows/cols (catches independent
+ *    media changes or motion in one panel while neighbor stays stable)
+ */
+export function detectPersistentSplitBoundaries(
+  frames: ImageData[],
+  regionBox = { x0: 0, y0: 0, x1: 1, y1: 1 }
+): {
+  horizontalSplits: SplitBand[];
+  verticalSplits: SplitBand[];
+  boundaryConfidence: number;
+} {
+  if (frames.length === 0) {
+    return { horizontalSplits: [], verticalSplits: [], boundaryConfidence: 0 };
+  }
+
+  const w = frames[0].width;
+  const h = frames[0].height;
+  if (w < 16 || h < 16) {
+    return { horizontalSplits: [], verticalSplits: [], boundaryConfidence: 0 };
+  }
+
+  const rx0 = Math.max(0, Math.floor(regionBox.x0 * w));
+  const rx1 = Math.min(w, Math.ceil(regionBox.x1 * w));
+  const ry0 = Math.max(0, Math.floor(regionBox.y0 * h));
+  const ry1 = Math.min(h, Math.ceil(regionBox.y1 * h));
+  const rw = Math.max(8, rx1 - rx0);
+  const rh = Math.max(8, ry1 - ry0);
+
+  const rowScores = new Float32Array(rh);
+  const rowUniform = new Float32Array(rh);
+  const colScores = new Float32Array(rw);
+  const colUniform = new Float32Array(rw);
+
+  const sampleStepX = Math.max(1, Math.floor(rw / 64));
+  const sampleStepY = Math.max(1, Math.floor(rh / 64));
+
+  for (let f = 0; f < frames.length; f++) {
+    const data = frames[f].data;
+    const prevData = f > 0 ? frames[f - 1].data : null;
+
+    // Row analysis
+    for (let ry = 1; ry < rh - 1; ry++) {
+      const y = ry0 + ry;
+      let edgeHits = 0;
+      let edgeTotal = 0;
+      let uniformHits = 0;
+      let tempJumpHits = 0;
+
+      const refIdx = (y * w + rx0 + Math.floor(rw * 0.1)) * 4;
+      const refR = data[refIdx];
+      const refG = data[refIdx + 1];
+      const refB = data[refIdx + 2];
+
+      for (let rx = 0; rx < rw; rx += sampleStepX) {
+        const x = rx0 + rx;
+        const idx = (y * w + x) * 4;
+        const upIdx = ((y - 1) * w + x) * 4;
+
+        const grad =
+          (Math.abs(data[idx] - data[upIdx]) +
+            Math.abs(data[idx + 1] - data[upIdx + 1]) +
+            Math.abs(data[idx + 2] - data[upIdx + 2])) /
+          3;
+        if (grad > 20) edgeHits++;
+
+        const uDiff =
+          (Math.abs(data[idx] - refR) +
+            Math.abs(data[idx + 1] - refG) +
+            Math.abs(data[idx + 2] - refB)) /
+          3;
+        if (uDiff < 14) uniformHits++;
+
+        if (prevData) {
+          const dtCurr =
+            (Math.abs(data[idx] - prevData[idx]) +
+              Math.abs(data[idx + 1] - prevData[idx + 1]) +
+              Math.abs(data[idx + 2] - prevData[idx + 2])) /
+            3;
+          const dtUp =
+            (Math.abs(data[upIdx] - prevData[upIdx]) +
+              Math.abs(data[upIdx + 1] - prevData[upIdx + 1]) +
+              Math.abs(data[upIdx + 2] - prevData[upIdx + 2])) /
+            3;
+          if (Math.abs(dtCurr - dtUp) > 16) tempJumpHits++;
+        }
+
+        edgeTotal++;
+      }
+
+      const edgeRatio = edgeHits / Math.max(1, edgeTotal);
+      const uRatio = uniformHits / Math.max(1, edgeTotal);
+      const tRatio = prevData ? tempJumpHits / Math.max(1, edgeTotal) : 0;
+
+      rowUniform[ry] += uRatio;
+      // A structural horizontal seam has either high full-span edge or temporal discontinuity
+      // (uniformity alone is only used to measure thin gutter width around a detected seam)
+      const score = Math.max(
+        edgeRatio > 0.65 ? edgeRatio : 0,
+        tRatio > 0.55 ? tRatio * 0.92 : 0
+      );
+      rowScores[ry] += score;
+    }
+
+    // Column analysis
+    for (let rx = 1; rx < rw - 1; rx++) {
+      const x = rx0 + rx;
+      let edgeHits = 0;
+      let edgeTotal = 0;
+      let uniformHits = 0;
+      let tempJumpHits = 0;
+
+      const refIdx = ((ry0 + Math.floor(rh * 0.1)) * w + x) * 4;
+      const refR = data[refIdx];
+      const refG = data[refIdx + 1];
+      const refB = data[refIdx + 2];
+
+      for (let ry = 0; ry < rh; ry += sampleStepY) {
+        const y = ry0 + ry;
+        const idx = (y * w + x) * 4;
+        const leftIdx = (y * w + (x - 1)) * 4;
+
+        const grad =
+          (Math.abs(data[idx] - data[leftIdx]) +
+            Math.abs(data[idx + 1] - data[leftIdx + 1]) +
+            Math.abs(data[idx + 2] - data[leftIdx + 2])) /
+          3;
+        if (grad > 20) edgeHits++;
+
+        const uDiff =
+          (Math.abs(data[idx] - refR) +
+            Math.abs(data[idx + 1] - refG) +
+            Math.abs(data[idx + 2] - refB)) /
+          3;
+        if (uDiff < 14) uniformHits++;
+
+        if (prevData) {
+          const dtCurr =
+            (Math.abs(data[idx] - prevData[idx]) +
+              Math.abs(data[idx + 1] - prevData[idx + 1]) +
+              Math.abs(data[idx + 2] - prevData[idx + 2])) /
+            3;
+          const dtLeft =
+            (Math.abs(data[leftIdx] - prevData[leftIdx]) +
+              Math.abs(data[leftIdx + 1] - prevData[leftIdx + 1]) +
+              Math.abs(data[leftIdx + 2] - prevData[leftIdx + 2])) /
+            3;
+          if (Math.abs(dtCurr - dtLeft) > 16) tempJumpHits++;
+        }
+
+        edgeTotal++;
+      }
+
+      const edgeRatio = edgeHits / Math.max(1, edgeTotal);
+      const uRatio = uniformHits / Math.max(1, edgeTotal);
+      const tRatio = prevData ? tempJumpHits / Math.max(1, edgeTotal) : 0;
+
+      colUniform[rx] += uRatio;
+      const score = Math.max(
+        edgeRatio > 0.65 ? edgeRatio : 0,
+        tRatio > 0.55 ? tRatio * 0.92 : 0
+      );
+      colScores[rx] += score;
+    }
+  }
+
+  const nFrames = frames.length;
+  const extractPeaks = (
+    scores: Float32Array,
+    uniforms: Float32Array,
+    len: number,
+    offsetNorm: number,
+    spanNorm: number
+  ): SplitBand[] => {
+    const bands: SplitBand[] = [];
+    const margin = Math.max(3, Math.floor(len * 0.08));
+    const threshold = nFrames * 0.45;
+
+    let i = margin;
+    while (i < len - margin) {
+      if (scores[i] >= threshold) {
+        let end = i;
+        let maxScore = scores[i];
+        while (end + 1 < len - margin && scores[end + 1] >= threshold * 0.7) {
+          end++;
+          if (scores[end] > maxScore) maxScore = scores[end];
+        }
+        // Only treat as gap if uniform band spans multiple pixels; otherwise 0px seam
+        let uniformSpan = 0;
+        for (let k = i; k <= end; k++) {
+          if (uniforms[k] / nFrames > 0.82) uniformSpan++;
+        }
+        const centerLocal = (i + end) / 2 / len;
+        const centerNorm = Number((offsetNorm + centerLocal * spanNorm).toFixed(3));
+        const gapNorm =
+          uniformSpan >= 2
+            ? Number(((uniformSpan / len) * spanNorm).toFixed(3))
+            : 0;
+        const startNorm = Number(
+          (offsetNorm + (i / len) * spanNorm).toFixed(3)
+        );
+        const endNorm = Number(
+          (offsetNorm + ((end + 1) / len) * spanNorm).toFixed(3)
+        );
+
+        // Merge with previous band if closer than 12% of total dimension
+        const prev = bands[bands.length - 1];
+        if (prev && centerNorm - prev.centerNorm < 0.12) {
+          if (maxScore / nFrames > prev.strength) {
+            bands[bands.length - 1] = {
+              centerNorm,
+              startNorm,
+              endNorm,
+              gapNorm,
+              strength: Number((maxScore / nFrames).toFixed(3)),
+            };
+          }
+        } else {
+          bands.push({
+            centerNorm,
+            startNorm,
+            endNorm,
+            gapNorm,
+            strength: Number((maxScore / nFrames).toFixed(3)),
+          });
+        }
+        i = end + 1;
+      } else {
+        i++;
+      }
+    }
+    return bands;
+  };
+
+  const horizontalSplits = extractPeaks(
+    rowScores,
+    rowUniform,
+    rh,
+    regionBox.y0,
+    regionBox.y1 - regionBox.y0
+  );
+  const verticalSplits = extractPeaks(
+    colScores,
+    colUniform,
+    rw,
+    regionBox.x0,
+    regionBox.x1 - regionBox.x0
+  );
+
+  const allSplits = [...horizontalSplits, ...verticalSplits];
+  const boundaryConfidence =
+    allSplits.length > 0
+      ? Number(
+          (
+            allSplits.reduce((a, b) => a + b.strength, 0) / allSplits.length
+          ).toFixed(2)
+        )
+      : 0.75;
+
+  return { horizontalSplits, verticalSplits, boundaryConfidence };
+}
+
+/**
+ * Measures mean RGB difference inside a normalized rectangular region between two frames.
+ */
+export function measureRegionDelta(
+  prev: ImageData,
+  curr: ImageData,
+  box: { x: number; y: number; widthNorm: number; heightNorm: number }
+): number {
+  const w = curr.width;
+  const h = curr.height;
+  const x0 = Math.max(0, Math.floor((box.x - box.widthNorm / 2) * w));
+  const x1 = Math.min(w, Math.ceil((box.x + box.widthNorm / 2) * w));
+  const y0 = Math.max(0, Math.floor((box.y - box.heightNorm / 2) * h));
+  const y1 = Math.min(h, Math.ceil((box.y + box.heightNorm / 2) * h));
+
+  let diffSum = 0;
+  let count = 0;
+  const stepX = Math.max(1, Math.floor((x1 - x0) / 24));
+  const stepY = Math.max(1, Math.floor((y1 - y0) / 24));
+
+  for (let y = y0; y < y1; y += stepY) {
+    for (let x = x0; x < x1; x += stepX) {
+      const i = (y * w + x) * 4;
+      diffSum +=
+        (Math.abs(curr.data[i] - prev.data[i]) +
+          Math.abs(curr.data[i + 1] - prev.data[i + 1]) +
+          Math.abs(curr.data[i + 2] - prev.data[i + 2])) /
+        3;
+      count++;
+    }
+  }
+  return count > 0 ? diffSum / count : 0;
+}
+
+/**
+ * Tracks independent media replacement events inside an already-fixed slot
+ * without ever creating a new slot or panel.
+ */
+function trackSlotMediaAssignments(
+  frames: ImageData[],
+  timestamps: number[],
+  slotBox: { x: number; y: number; widthNorm: number; heightNorm: number },
+  startTimeSec: number,
+  endTimeSec: number,
+  initialMediaIndex: number
+): LayoutSlotEvent[] {
+  if (frames.length < 2) {
+    return [
+      {
+        timeSec: startTimeSec,
+        endTimeSec,
+        mediaIndex: initialMediaIndex,
+        transitionIn: "fade-in",
+        confidence: 0.9,
+      },
+    ];
+  }
+
+  const events: LayoutSlotEvent[] = [];
+  let segStart = startTimeSec;
+  let lastCutIdx = 0;
+  let mediaCounter = initialMediaIndex;
+
+  for (let f = 1; f < frames.length; f++) {
+    const t = timestamps[f];
+    if (t < startTimeSec + 0.35 || t > endTimeSec - 0.25) continue;
+    if (t - segStart < 0.7) continue; // debounce single photo swap
+
+    const deltaFromPrev = measureRegionDelta(frames[f - 1], frames[f], slotBox);
+    const deltaFromAnchor = measureRegionDelta(
+      frames[lastCutIdx],
+      frames[f],
+      slotBox
+    );
+
+    // Significant abrupt or sustained content change inside this fixed slot
+    if (deltaFromPrev > 24 && deltaFromAnchor > 26) {
+      events.push({
+        timeSec: Number(segStart.toFixed(2)),
+        endTimeSec: Number(t.toFixed(2)),
+        mediaIndex: mediaCounter,
+        transitionIn: events.length === 0 ? "fade-in" : "hard-cut",
+        confidence: Number(Math.min(0.96, 0.72 + deltaFromPrev / 120).toFixed(2)),
+      });
+      segStart = t;
+      lastCutIdx = f;
+      mediaCounter += 3; // advance distinct media index across slots
+    }
+  }
+
+  events.push({
+    timeSec: Number(segStart.toFixed(2)),
+    endTimeSec: Number(endTimeSec.toFixed(2)),
+    mediaIndex: mediaCounter,
+    transitionIn: events.length === 0 ? "fade-in" : "hard-cut",
+    confidence: 0.88,
+  });
+
+  return events;
+}
+
+/**
+ * Extracts genuine high-contrast text-like overlay bands (captions/titles)
+ * without fabricating generic centered titles.
+ */
+export function extractTextOverlays(
+  frames: ImageData[],
+  timestamps: number[],
+  durationSec: number
+): ExtractedTextOverlay[] {
+  if (frames.length === 0) return [];
+  const f = frames[Math.min(frames.length - 1, Math.floor(frames.length * 0.35))];
+  const w = f.width;
+  const h = f.height;
+  if (w < 24 || h < 24) return [];
+
+  // Check top and bottom caption bands (avoiding platform UI already cropped out)
+  const bands = [
+    { id: "text-top", y0: 0.04, y1: 0.16, yNorm: 0.1 },
+    { id: "text-bottom", y0: 0.84, y1: 0.96, yNorm: 0.9 },
+  ];
+
+  const overlays: ExtractedTextOverlay[] = [];
+  for (const b of bands) {
+    const yStart = Math.floor(b.y0 * h);
+    const yEnd = Math.ceil(b.y1 * h);
+    let brightStrokes = 0;
+    let total = 0;
+    let rSum = 0;
+    let gSum = 0;
+    let bSum = 0;
+
+    for (let y = yStart; y < yEnd; y++) {
+      for (let x = Math.floor(w * 0.15); x < Math.ceil(w * 0.85); x++) {
+        const i = (y * w + x) * 4;
+        const left = (y * w + Math.max(0, x - 1)) * 4;
+        const lum = 0.299 * f.data[i] + 0.587 * f.data[i + 1] + 0.114 * f.data[i + 2];
+        const lumL =
+          0.299 * f.data[left] + 0.587 * f.data[left + 1] + 0.114 * f.data[left + 2];
+        if (Math.abs(lum - lumL) > 58 && lum > 175) {
+          brightStrokes++;
+          rSum += f.data[i];
+          gSum += f.data[i + 1];
+          bSum += f.data[i + 2];
+        }
+        total++;
+      }
+    }
+
+    const strokeRatio = brightStrokes / Math.max(1, total);
+    // Genuine text bands have localized crisp high-contrast strokes (1.5%..14%), not solid photo textures
+    if (strokeRatio >= 0.015 && strokeRatio <= 0.14 && brightStrokes >= 12) {
+      overlays.push({
+        id: b.id,
+        text: "",
+        xNorm: 0.5,
+        yNorm: b.yNorm,
+        widthNorm: 0.72,
+        heightNorm: 0.1,
+        fontCategory: "sans",
+        fontSizeNorm: 0.042,
+        color: rgbToHex(rSum / brightStrokes, gSum / brightStrokes, bSum / brightStrokes),
+        alignment: "center",
+        opacity: 1,
+        startTimeSec: 0,
+        endTimeSec: Number(durationSec.toFixed(2)),
+        animation: "fade-in",
+        confidence: 0.68,
+      });
+    }
+  }
+
+  return overlays;
+}
+
+/**
+ * Main Layout-Locked Reference Template Extraction Engine.
+ * Converts sampled frames + scene boundaries into an editable LayoutLockedSlot[]
+ * template that exists independently of user replacement media.
+ */
+export function extractLayoutLockedTemplate(params: {
+  frames: ImageData[];
+  timestamps: number[];
+  durationSec: number;
+  scenes: ReferenceSceneSegment[];
+  extractedLayers: ExtractedLayer[];
+  progressivePanels?: ProgressiveCollagePanel[];
+  isProgressiveCollageCandidate?: boolean;
+}): LayoutExtractionResult {
+  const {
+    frames,
+    timestamps,
+    durationSec,
+    scenes,
+    extractedLayers,
+    progressivePanels = [],
+    isProgressiveCollageCandidate = false,
+  } = params;
+
+  const { horizontalSplits, verticalSplits, boundaryConfidence } =
+    detectPersistentSplitBoundaries(frames);
+
+  const slots: LayoutLockedSlot[] = [];
+  let detectedLayoutPattern: ReferenceLayoutPattern = "fullscreen";
+  let isTrueProgressiveCollage = false;
+
+  // Case 1: Persistent structural grid/split boundaries detected (e.g. 3 stacked horizontal,
+  // 2 stacked, vertical split screen, 2x2 grid, asymmetric splits, nested splits)
+  if (horizontalSplits.length > 0 || verticalSplits.length > 0) {
+    const yEdges = [0, ...horizontalSplits.map((s) => s.centerNorm), 1];
+    const xEdges = [0, ...verticalSplits.map((s) => s.centerNorm), 1];
+
+    const yGaps = [0, ...horizontalSplits.map((s) => s.gapNorm), 0];
+    const xGaps = [0, ...verticalSplits.map((s) => s.gapNorm), 0];
+
+    let slotCounter = 0;
+    for (let r = 0; r < yEdges.length - 1; r++) {
+      const yTop = yEdges[r] + yGaps[r] / 2;
+      const yBot = yEdges[r + 1] - yGaps[r + 1] / 2;
+      const rowH = Math.max(0.08, yBot - yTop);
+
+      // Check for nested vertical splits inside this horizontal band if no global vertical splits
+      let localXEdges = xEdges;
+      let localXGaps = xGaps;
+      if (verticalSplits.length === 0 && horizontalSplits.length > 0) {
+        const nested = detectPersistentSplitBoundaries(frames, {
+          x0: 0,
+          y0: yTop,
+          x1: 1,
+          y1: yBot,
+        });
+        if (nested.verticalSplits.length > 0) {
+          localXEdges = [0, ...nested.verticalSplits.map((s) => s.centerNorm), 1];
+          localXGaps = [0, ...nested.verticalSplits.map((s) => s.gapNorm), 0];
+        }
+      }
+
+      for (let c = 0; c < localXEdges.length - 1; c++) {
+        const xLeft = localXEdges[c] + localXGaps[c] / 2;
+        const xRight = localXEdges[c + 1] - localXGaps[c + 1] / 2;
+        const colW = Math.max(0.08, xRight - xLeft);
+        const cx = Number(((xLeft + xRight) / 2).toFixed(3));
+        const cy = Number(((yTop + yBot) / 2).toFixed(3));
+        const widthNorm = Number(clamp01(colW).toFixed(3));
+        const heightNorm = Number(clamp01(rowH).toFixed(3));
+
+        const slotIdx = slotCounter++;
+        const box = { x: cx, y: cy, widthNorm, heightNorm };
+        const mediaAssignments = trackSlotMediaAssignments(
+          frames,
+          timestamps,
+          box,
+          0,
+          durationSec,
+          slotIdx
+        );
+
+        const defaultMask: ExtractedMaskGeometry = {
+          maskType: horizontalSplits.some((s) => s.gapNorm > 0) ||
+            verticalSplits.some((s) => s.gapNorm > 0)
+            ? "rounded"
+            : "none",
+          progression: [
+            { timeSec: 0, widthNorm, heightNorm, clipProgress: 1 },
+          ],
+        };
+
+        slots.push({
+          slotId: `slot-${slotIdx + 1}`,
+          slotIndex: slotIdx,
+          x: cx,
+          y: cy,
+          widthNorm,
+          heightNorm,
+          aspectRatio: Number((widthNorm / Math.max(0.01, heightNorm)).toFixed(3)),
+          rotationDeg: 0,
+          activeRange: {
+            startTimeSec: 0,
+            endTimeSec: Number(durationSec.toFixed(2)),
+          },
+          geometryKeyframes: [
+            {
+              timeSec: 0,
+              x: cx,
+              y: cy,
+              widthNorm,
+              heightNorm,
+              rotationDeg: 0,
+              opacity: 1,
+              clipProgress: 1,
+              easing: "linear",
+            },
+            {
+              timeSec: Number(durationSec.toFixed(2)),
+              x: cx,
+              y: cy,
+              widthNorm,
+              heightNorm,
+              rotationDeg: 0,
+              opacity: 1,
+              clipProgress: 1,
+              easing: "linear",
+            },
+          ],
+          mediaAssignments,
+          clippingMask: defaultMask,
+          zIndex: 2 + slotIdx,
+          parentCompositionId: "root",
+          motionTrajectory: {
+            tx: 0,
+            ty: 0,
+            scale: 1,
+            rotationDeg: 0,
+            easing: "linear",
+          },
+          transitionIn: "fade-in",
+          transitionOut: "fade-out",
+          preferredOrientation: orientationFromDims(widthNorm, heightNorm),
+          confidence: boundaryConfidence,
+        });
+      }
+    }
+
+    if (slots.length === 2 && verticalSplits.length === 1) {
+      detectedLayoutPattern = "split-screen";
+    } else if (slots.length >= 4 && horizontalSplits.length >= 1 && verticalSplits.length >= 1) {
+      detectedLayoutPattern = "photo-grid";
+    } else {
+      detectedLayoutPattern = "multi-panel";
+    }
+  } else if (isProgressiveCollageCandidate && progressivePanels.length >= 3) {
+    // Case 2: Verified progressive collage (no persistent full-span split lines)
+    isTrueProgressiveCollage = true;
+    detectedLayoutPattern = "collage";
+
+    for (let i = 0; i < progressivePanels.length; i++) {
+      const p = progressivePanels[i];
+      slots.push({
+        slotId: `slot-${i + 1}`,
+        slotIndex: p.slotIndex,
+        x: p.x,
+        y: p.y,
+        widthNorm: p.widthNorm,
+        heightNorm: p.heightNorm,
+        aspectRatio: Number((p.widthNorm / Math.max(0.01, p.heightNorm)).toFixed(3)),
+        rotationDeg: 0,
+        activeRange: {
+          startTimeSec: p.appearanceTimeSec,
+          endTimeSec: p.disappearanceTimeSec,
+        },
+        geometryKeyframes: [
+          {
+            timeSec: p.appearanceTimeSec,
+            x: p.x,
+            y: p.y,
+            widthNorm: p.widthNorm,
+            heightNorm: p.heightNorm,
+            rotationDeg: 0,
+            opacity: 0,
+            clipProgress: 1,
+            easing: "ease-out-cubic",
+          },
+          {
+            timeSec: Number(Math.min(p.disappearanceTimeSec, p.appearanceTimeSec + 0.35).toFixed(2)),
+            x: p.x,
+            y: p.y,
+            widthNorm: p.widthNorm,
+            heightNorm: p.heightNorm,
+            rotationDeg: 0,
+            opacity: p.opacity,
+            clipProgress: 1,
+            easing: "ease-out-cubic",
+          },
+        ],
+        mediaAssignments: [
+          {
+            timeSec: p.appearanceTimeSec,
+            endTimeSec: p.disappearanceTimeSec,
+            mediaIndex: p.slotIndex,
+            transitionIn: "fade-in",
+            confidence: 0.85,
+          },
+        ],
+        clippingMask: {
+          maskType: "rounded",
+          progression: [
+            {
+              timeSec: p.appearanceTimeSec,
+              widthNorm: p.widthNorm,
+              heightNorm: p.heightNorm,
+              clipProgress: 1,
+            },
+          ],
+        },
+        zIndex: p.zIndex,
+        parentCompositionId: "root",
+        motionTrajectory: {
+          tx: 0,
+          ty: 0,
+          scale: 1,
+          rotationDeg: 0,
+          easing: "ease-out-cubic",
+        },
+        transitionIn: "fade-in",
+        transitionOut: "fade-out",
+        preferredOrientation: orientationFromDims(p.widthNorm, p.heightNorm),
+        confidence: 0.85,
+      });
+    }
+  } else {
+    // Case 3: Scene-by-scene extracted layers (fullscreen, moving masks, overlapping frames)
+    const mediaLayers = extractedLayers.filter((l) => l.layerType === "media");
+    const sourceLayers: ExtractedLayer[] =
+      mediaLayers.length > 0
+        ? mediaLayers
+        : scenes.map((s, idx) => ({
+            id: `fallback-slot-${idx + 1}`,
+            slotIndex: idx,
+            layerType: "media" as const,
+            x: 0.5,
+            y: 0.5,
+            widthNorm: 1,
+            heightNorm: 1,
+            rotationDeg: 0,
+            opacity: 1,
+            zIndex: 2,
+            startTimeSec: s.startTimeSec,
+            endTimeSec: s.endTimeSec,
+            frameStyle: "none" as const,
+            mask: {
+              maskType: "none" as const,
+              progression: [{ timeSec: s.startTimeSec, widthNorm: 1, heightNorm: 1, clipProgress: 1 }],
+            },
+            keyframes: [],
+            confidence: 0.72,
+          }));
+
+    sourceLayers.forEach((l, idx) => {
+      const slotIdx = l.slotIndex ?? idx;
+      slots.push({
+        slotId: `slot-${idx + 1}`,
+        slotIndex: slotIdx,
+        x: l.x,
+        y: l.y,
+        widthNorm: l.widthNorm,
+        heightNorm: l.heightNorm,
+        aspectRatio: Number((l.widthNorm / Math.max(0.01, l.heightNorm)).toFixed(3)),
+        rotationDeg: l.rotationDeg,
+        activeRange: {
+          startTimeSec: l.startTimeSec,
+          endTimeSec: l.endTimeSec,
+        },
+        geometryKeyframes:
+          l.keyframes.length > 0
+            ? l.keyframes.map((k) => ({
+                timeSec: Number((l.startTimeSec + k.timeSec).toFixed(2)),
+                x: k.x,
+                y: k.y,
+                widthNorm: k.maskWidthNorm ?? l.widthNorm,
+                heightNorm: k.maskHeightNorm ?? l.heightNorm,
+                rotationDeg: k.rotationDeg,
+                opacity: k.opacity,
+                clipProgress: k.clipProgress,
+                easing: k.easing,
+              }))
+            : [
+                {
+                  timeSec: l.startTimeSec,
+                  x: l.x,
+                  y: l.y,
+                  widthNorm: l.widthNorm,
+                  heightNorm: l.heightNorm,
+                  rotationDeg: l.rotationDeg,
+                  opacity: l.opacity,
+                  clipProgress: 1,
+                  easing: "ease-out-cubic",
+                },
+              ],
+        mediaAssignments: [
+          {
+            timeSec: l.startTimeSec,
+            endTimeSec: l.endTimeSec,
+            mediaIndex: slotIdx,
+            transitionIn: "fade-in",
+            confidence: l.confidence,
+          },
+        ],
+        clippingMask: l.mask,
+        zIndex: l.zIndex,
+        parentCompositionId: "root",
+        motionTrajectory: {
+          tx: 0,
+          ty: 0,
+          scale: 1,
+          rotationDeg: l.rotationDeg,
+          easing: "ease-out-cubic",
+        },
+        transitionIn: "fade-in",
+        transitionOut: "fade-out",
+        preferredOrientation: orientationFromDims(l.widthNorm, l.heightNorm),
+        confidence: l.confidence,
+      });
+    });
+
+    if (slots.some((s) => s.clippingMask.maskType !== "none")) {
+      detectedLayoutPattern = "framed";
+    } else if (slots.some((s) => s.widthNorm < 0.92 && s.heightNorm < 0.92)) {
+      detectedLayoutPattern = "layered";
+    } else {
+      detectedLayoutPattern = "fullscreen";
+    }
+  }
+
+  // Build synchronized layoutTimelineSamples for structural fidelity verification
+  const sampleCount = Math.max(4, Math.min(12, Math.ceil(durationSec * 1.5)));
+  const layoutTimelineSamples: LayoutTimelineSample[] = [];
+  for (let i = 0; i < sampleCount; i++) {
+    const t = Number(((i / Math.max(1, sampleCount - 1)) * durationSec).toFixed(2));
+    const active = slots.filter(
+      (s) => t >= s.activeRange.startTimeSec - 0.05 && t <= s.activeRange.endTimeSec + 0.05
+    );
+    layoutTimelineSamples.push({
+      timeSec: t,
+      visibleSlotIds: active.map((s) => s.slotId),
+      regions: active.map((s) => ({
+        slotId: s.slotId,
+        x: s.x,
+        y: s.y,
+        widthNorm: s.widthNorm,
+        heightNorm: s.heightNorm,
+        zIndex: s.zIndex,
+      })),
+    });
+  }
+
+  const extractedTextOverlays = extractTextOverlays(frames, timestamps, durationSec);
+
+  const avgConf =
+    slots.length > 0
+      ? slots.reduce((a, s) => a + s.confidence, 0) / slots.length
+      : 0.5;
+  const isUncertain = avgConf < 0.58 || slots.length === 0;
+
+  return {
+    layoutLockedSlots: slots,
+    layoutTimelineSamples,
+    extractedTextOverlays,
+    detectedLayoutPattern,
+    isTrueProgressiveCollage,
+    uncertainExtraction: {
+      isUncertain,
+      reason: isUncertain
+        ? "Some complex optical transitions or overlapping regions had low boundary confidence; retained highest-confidence measured regions."
+        : "",
+      unsupportedEffects: isUncertain
+        ? ["Complex non-rectangular optical warps or particle overlays"]
+        : [],
+      allowManualBoundaryEdit: true,
+    },
+  };
+}

@@ -11,6 +11,7 @@ import {
   extractSceneLayers,
 } from "@/features/reference-recreation/layerExtractor";
 import { analyzePersistentLayersAndCollage } from "@/features/reference-recreation/persistentLayerTracker";
+import { extractLayoutLockedTemplate } from "@/features/reference-recreation/layoutExtractionEngine";
 import {
   cropImageDataToRegion,
   detectReferenceContentRegion,
@@ -113,6 +114,9 @@ function buildHumanSummary(bp: CreativeStyleBlueprint): string {
       ? ` (cropped cleanly to ${bp.aspectRatio} content)`
       : "";
     return `Matched progressive collage with persistent title and ${bp.progressivePanels.length} sequential photo panels${screenNote}. Let's add your memories.`;
+  }
+  if (bp.layoutLockedSlots && bp.layoutLockedSlots.length >= 2 && bp.layoutPatterns.includes("multi-panel")) {
+    return `Extracted ${bp.layoutLockedSlots.length} layout-locked media regions (${bp.referenceDurationSec.toFixed(1)}s) with a ${toneWord} look. Let's add your memories.`;
   }
   if (hasMask) {
     return `Matched ${bp.scenes.length} scenes (${layerCount} layers) with expanding strip reveals and a ${toneWord} look. Let's add your memories.`;
@@ -710,15 +714,29 @@ export class ReferenceAnalysisEngine {
     const beatMarkersSec = audioRes?.beatTimestampsSec ?? [];
 
     const avgSceneDur = refDuration / Math.max(1, scenes.length);
+    const durationExceedsLimit = refDuration > 30;
     const outputDuration = Math.max(5, Math.min(30, Number(refDuration.toFixed(2))));
+
+    const layoutResult = extractLayoutLockedTemplate({
+      frames: croppedFrames,
+      timestamps,
+      durationSec: refDuration,
+      scenes,
+      extractedLayers,
+      progressivePanels: collageAnalysis.panels,
+      isProgressiveCollageCandidate: collageAnalysis.isProgressiveCollage,
+    });
 
     const unsupportedCharacteristics: string[] = [];
     const recommendedApproximations: string[] = [];
-    if (refDuration > 30) {
+    if (durationExceedsLimit) {
       unsupportedCharacteristics.push(
-        `Reference is ${refDuration.toFixed(1)}s long; Apne Pal outputs 5–30s videos, so timing was scaled proportionally to 30s.`
+        `Reference is ${refDuration.toFixed(1)}s long (supported limit is 30s). Select a 5–30s segment or use proportional pacing.`
       );
-      recommendedApproximations.push("Proportional 30s timeline pacing");
+      recommendedApproximations.push("Segment selection or proportional 30s pacing");
+    }
+    if (layoutResult.uncertainExtraction.isUncertain) {
+      unsupportedCharacteristics.push(...layoutResult.uncertainExtraction.unsupportedEffects);
     }
     const unknownCount = scenes.filter((s) => s.transitionIn === "unknown").length;
     if (unknownCount > 0) {
@@ -758,17 +776,21 @@ export class ReferenceAnalysisEngine {
       ),
       stylePalette: effectiveStylePalette,
       scenes,
-      layoutPatterns: collageAnalysis.isProgressiveCollage
+      layoutPatterns: layoutResult.isTrueProgressiveCollage
         ? ["collage", "layered"]
-        : Array.from(new Set(scenes.map((s) => s.layoutPattern))),
+        : layoutResult.detectedLayoutPattern !== "fullscreen"
+          ? [layoutResult.detectedLayoutPattern]
+          : Array.from(new Set(scenes.map((s) => s.layoutPattern))),
       motionPrimitives: Array.from(new Set(scenes.map((s) => s.motionType))),
       transitionSequence: scenes.map((s) => mapTransitionToEngine(s.transitionIn)),
       beatMarkersSec,
       suggestedBpm,
       typography: {
-        hasOpeningTitle: true,
-        hasClosingMessage: !collageAnalysis.isProgressiveCollage,
-        position: collageAnalysis.isProgressiveCollage ? "center" : textPosition,
+        hasOpeningTitle: layoutResult.isTrueProgressiveCollage
+          ? true
+          : layoutResult.extractedTextOverlays.length > 0,
+        hasClosingMessage: false,
+        position: layoutResult.isTrueProgressiveCollage ? "center" : textPosition,
         fontCategory:
           effectiveStylePalette.isDarkCinematic || effectiveStylePalette.isVintage
             ? "serif"
@@ -776,27 +798,36 @@ export class ReferenceAnalysisEngine {
         textColor: effectiveStylePalette.textColor,
         entranceTimingSec: 0.35,
       },
-      openingStructure: collageAnalysis.isProgressiveCollage
+      openingStructure: layoutResult.isTrueProgressiveCollage
         ? "Dark editorial title reveal with persistent foreground typography"
-        : scenes[0]?.transitionIn === "flash"
-          ? "Dynamic flash opening"
-          : "Smooth title reveal",
+        : layoutResult.layoutLockedSlots.length >= 2
+          ? `Layout-locked ${layoutResult.layoutLockedSlots.length}-region structure`
+          : scenes[0]?.transitionIn === "flash"
+            ? "Dynamic flash opening"
+            : "Smooth reference opening",
       closingStructure: collageAnalysis.closingClipStartSec
         ? "Full-width highlight clip"
-        : "Personalized closing message",
-      recommendedMediaCount: collageAnalysis.isProgressiveCollage
+        : "Original reference ending",
+      recommendedMediaCount: layoutResult.isTrueProgressiveCollage
         ? Math.max(
             4,
             collageAnalysis.panels.length +
               (collageAnalysis.closingClipStartSec ? 1 : 0)
           )
-        : Math.max(3, mediaSlots.length || scenes.length),
+        : Math.max(
+            layoutResult.layoutLockedSlots.length,
+            layoutResult.layoutLockedSlots.reduce(
+              (acc, s) => acc + s.mediaAssignments.length,
+              0
+            ),
+            mediaSlots.length || scenes.length
+          ),
       compatibleMediaTypes: ["image", "video"],
       confidenceScores: {
         sceneDetection: 0.84,
         transitionClassification: Number(avgTransConf.toFixed(2)),
         motionAnalysis: 0.78,
-        layoutAnalysis: contentRegion.isScreenRecording ? 0.9 : 0.82,
+        layoutAnalysis: contentRegion.isScreenRecording ? 0.9 : 0.86,
         overall: Number(((0.84 + avgTransConf + 0.78 + 0.86) / 4).toFixed(2)),
       },
       unsupportedCharacteristics,
@@ -805,10 +836,20 @@ export class ReferenceAnalysisEngine {
       extractedLayers,
       mediaSlots,
       detectedContentRegion: contentRegion,
-      isProgressiveCollage: collageAnalysis.isProgressiveCollage,
-      persistentTitle: collageAnalysis.persistentTitle,
-      progressivePanels: collageAnalysis.panels,
+      isProgressiveCollage: layoutResult.isTrueProgressiveCollage,
+      persistentTitle: layoutResult.isTrueProgressiveCollage
+        ? collageAnalysis.persistentTitle
+        : undefined,
+      progressivePanels: layoutResult.isTrueProgressiveCollage
+        ? collageAnalysis.panels
+        : [],
       closingClipStartSec: collageAnalysis.closingClipStartSec,
+      layoutLockedSlots: layoutResult.layoutLockedSlots,
+      layoutTimelineSamples: layoutResult.layoutTimelineSamples,
+      extractedTextOverlays: layoutResult.extractedTextOverlays,
+      durationExceedsLimit,
+      supportedMaxDurationSec: 30,
+      uncertainExtraction: layoutResult.uncertainExtraction,
       summaryText: "",
     };
       bp.summaryText = buildHumanSummary(bp);

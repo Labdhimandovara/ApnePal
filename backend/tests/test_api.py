@@ -71,7 +71,7 @@ def test_get_single_template_and_404() -> None:
     response = _get("/api/v1/templates/beyond-the-frame")
     assert response.status_code == 200
     tpl = response.json()
-    assert tpl["name"] == "Beyond the Frame"
+    assert tpl["name"] == "Reelora"
     assert tpl["adaptive_behaviour"]["supports_fewer_photos"] is True
 
     missing = _get("/api/v1/templates/does-not-exist")

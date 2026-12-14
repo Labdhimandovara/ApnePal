@@ -10,17 +10,174 @@ export interface MosaicTileSlot {
   zIndex: number;
 }
 
+/**
+ * High-resolution 10x14 rounded typography masks for digits 0-9 & key letters
+ * so Milestory renders smooth, crisp milestone silhouettes instead of blocky 5x7 pixels.
+ */
+const FONT_HIGHRES: Record<string, string[]> = {
+  "0": [
+    "0011111100",
+    "0111111110",
+    "1110000111",
+    "1100000011",
+    "1100000011",
+    "1100000011",
+    "1100000011",
+    "1100000011",
+    "1100000011",
+    "1100000011",
+    "1100000011",
+    "1110000111",
+    "0111111110",
+    "0011111100",
+  ],
+  "1": [
+    "0000111000",
+    "0001111000",
+    "0011111000",
+    "0111011000",
+    "0000011000",
+    "0000011000",
+    "0000011000",
+    "0000011000",
+    "0000011000",
+    "0000011000",
+    "0000011000",
+    "0000011000",
+    "0111111110",
+    "0111111110",
+  ],
+  "2": [
+    "0111111100",
+    "1111111110",
+    "1100000111",
+    "0000000111",
+    "0000000110",
+    "0000001100",
+    "0000111000",
+    "0011110000",
+    "0111000000",
+    "1110000000",
+    "1100000000",
+    "1100000000",
+    "1111111111",
+    "1111111111",
+  ],
+  "3": [
+    "0111111100",
+    "1111111110",
+    "0000000111",
+    "0000000111",
+    "0000001110",
+    "0011111100",
+    "0011111100",
+    "0000001110",
+    "0000000111",
+    "0000000111",
+    "0000000111",
+    "1100000111",
+    "1111111110",
+    "0111111100",
+  ],
+  "4": [
+    "0000011100",
+    "0000111100",
+    "0001111100",
+    "0011101100",
+    "0111001100",
+    "1110001100",
+    "1100001100",
+    "1111111111",
+    "1111111111",
+    "0000001100",
+    "0000001100",
+    "0000001100",
+    "0000001100",
+    "0000001100",
+  ],
+  "5": [
+    "1111111110",
+    "1111111110",
+    "1100000000",
+    "1100000000",
+    "1111111000",
+    "1111111110",
+    "0000000111",
+    "0000000111",
+    "0000000111",
+    "0000000111",
+    "0000000111",
+    "1100000111",
+    "1111111110",
+    "0111111100",
+  ],
+  "6": [
+    "0011111100",
+    "0111111110",
+    "1110000000",
+    "1100000000",
+    "1100000000",
+    "1111111100",
+    "1111111110",
+    "1100000111",
+    "1100000111",
+    "1100000111",
+    "1100000111",
+    "1110000111",
+    "0111111110",
+    "0011111100",
+  ],
+  "7": [
+    "1111111111",
+    "1111111111",
+    "0000000111",
+    "0000001110",
+    "0000011100",
+    "0000111000",
+    "0000110000",
+    "0001110000",
+    "0001100000",
+    "0011100000",
+    "0011000000",
+    "0011000000",
+    "0011000000",
+    "0011000000",
+  ],
+  "8": [
+    "0011111100",
+    "0111111110",
+    "1100000111",
+    "1100000111",
+    "1110001110",
+    "0111111100",
+    "0111111100",
+    "1110001110",
+    "1100000111",
+    "1100000111",
+    "1100000111",
+    "1100000111",
+    "0111111110",
+    "0011111100",
+  ],
+  "9": [
+    "0011111100",
+    "0111111110",
+    "1110000111",
+    "1100000111",
+    "1100000111",
+    "1100000111",
+    "1111111111",
+    "0111111111",
+    "0000000111",
+    "0000000111",
+    "0000000111",
+    "0000001110",
+    "0111111100",
+    "0011111000",
+  ],
+};
+
 const FONT_5X7: Record<string, string[]> = {
-  "0": ["01110", "10001", "10011", "10101", "11001", "10001", "01110"],
-  "1": ["00100", "01100", "00100", "00100", "00100", "00100", "01110"],
-  "2": ["01110", "10001", "00001", "00110", "01000", "10000", "11111"],
-  "3": ["11110", "00001", "00001", "01110", "00001", "00001", "11110"],
-  "4": ["00010", "00110", "01010", "10010", "11111", "00010", "00010"],
-  "5": ["11111", "10000", "11110", "00001", "00001", "10001", "01110"],
-  "6": ["01110", "10000", "11110", "10001", "10001", "10001", "01110"],
-  "7": ["11111", "00001", "00010", "00100", "01000", "01000", "01000"],
-  "8": ["01110", "10001", "10001", "01110", "10001", "10001", "01110"],
-  "9": ["01110", "10001", "10001", "01111", "00001", "00001", "01110"],
   A: ["01110", "10001", "10001", "11111", "10001", "10001", "10001"],
   B: ["11110", "10001", "10001", "11110", "10001", "10001", "11110"],
   E: ["11111", "10000", "10000", "11110", "10000", "10000", "11111"],
@@ -69,14 +226,17 @@ export function computeNumberMosaicLayout(
 
   const raw = String(label).toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 4) || "25";
   const chars = raw.split("");
-  const glyphW = 5;
-  const glyphH = 7;
-  const gapCols = 1;
+  const useHighRes = chars.every((ch) => Boolean(FONT_HIGHRES[ch]));
+  const glyphW = useHighRes ? 10 : 5;
+  const glyphH = useHighRes ? 14 : 7;
+  const gapCols = useHighRes ? 2 : 1;
   const totalCols = chars.length * glyphW + Math.max(0, chars.length - 1) * gapCols;
 
   const activeCells: Array<{ cx: number; cy: number }> = [];
   chars.forEach((ch, cIdx) => {
-    const bm = FONT_5X7[ch] ?? FONT_5X7["0"];
+    const bm = useHighRes
+      ? FONT_HIGHRES[ch]
+      : (FONT_5X7[ch] ?? FONT_HIGHRES["0"]);
     const xOff = cIdx * (glyphW + gapCols);
     for (let r = 0; r < glyphH; r++) {
       for (let c = 0; c < glyphW; c++) {
@@ -87,11 +247,10 @@ export function computeNumberMosaicLayout(
     }
   });
 
-  // Adapt tile count to available photos (avoid excessive repetition when photos are 6..12,
-  // or fill dense mosaic when 20..50 photos are available)
+  // High tile density for smooth digit boundaries and rich photo diversity
   const targetTiles = Math.min(
     activeCells.length,
-    Math.max(14, Math.min(52, photoCount >= 18 ? activeCells.length : Math.max(18, photoCount * 2)))
+    Math.max(36, Math.min(72, Math.max(photoCount * 3, 48)))
   );
 
   // Uniformly stride-sample activeCells so the number silhouette stays intact
@@ -108,14 +267,14 @@ export function computeNumberMosaicLayout(
     }
   }
 
-  const areaW = 0.78;
-  const areaH = 0.44;
+  const areaW = 0.84;
+  const areaH = 0.46;
   const startX = (1 - areaW) * 0.5;
-  const startY = 0.27;
+  const startY = 0.26;
   const cellW = areaW / Math.max(1, totalCols);
   const cellH = areaH / glyphH;
-  const tileW = Number(Math.max(0.055, Math.min(0.11, cellW * 1.18)).toFixed(3));
-  const tileH = Number(Math.max(0.045, Math.min(0.085, cellH * 1.15)).toFixed(3));
+  const tileW = Number(Math.max(0.052, Math.min(0.105, cellW * 1.65)).toFixed(3));
+  const tileH = Number(Math.max(0.044, Math.min(0.085, cellH * 1.65)).toFixed(3));
 
   return {
     mode: "mosaic",
@@ -145,7 +304,7 @@ export function computeHeartMosaicLayout(
   photoCount: number,
   shape: MosaicShape = "heart"
 ): MosaicTileSlot[] {
-  const desiredCount = Math.max(18, Math.min(52, Math.max(photoCount, 24)));
+  const desiredCount = Math.max(36, Math.min(64, Math.max(photoCount * 2, 44)));
 
   if (shape === "circle") {
     const slots: MosaicTileSlot[] = [];
@@ -171,20 +330,20 @@ export function computeHeartMosaicLayout(
     return slots;
   }
 
-  // Sample symmetric grid inside implicit heart boundary: (hx^2 + hy^2 - 1)^3 - hx^2 * hy^3 <= 0
+  // Sample high-density symmetric grid inside implicit heart boundary: (hx^2 + hy^2 - 1)^3 - hx^2 * hy^3 <= 0
   const candidates: Array<{ x: number; y: number; distCenter: number }> = [];
-  const step = desiredCount >= 36 ? 0.22 : 0.26;
+  const step = 0.14;
   const xs: number[] = [0];
-  for (let kx = step; kx <= 1.2; kx += step) {
+  for (let kx = step; kx <= 1.25; kx += step) {
     xs.push(-kx, kx);
   }
-  for (let hy = -1.05; hy <= 1.25; hy += step) {
+  for (let hy = -1.15; hy <= 1.25; hy += step) {
     for (const hx of xs) {
       const a = hx * hx + hy * hy - 1;
       const val = a * a * a - hx * hx * hy * hy * hy;
-      if (val <= 0.02) {
-        const sx = 0.5 + hx * 0.305;
-        const sy = 0.49 - hy * 0.195;
+      if (val <= 0.12) {
+        const sx = 0.5 + hx * 0.36;
+        const sy = 0.49 - hy * 0.23;
         candidates.push({
           x: Number(sx.toFixed(3)),
           y: Number(sy.toFixed(3)),
@@ -196,17 +355,17 @@ export function computeHeartMosaicLayout(
 
   // Sort center-outward so symmetric pairs stay balanced regardless of count
   candidates.sort((a, b) => a.distCenter - b.distCenter);
-  const count = Math.min(candidates.length, Math.max(24, desiredCount));
+  const count = Math.min(candidates.length, Math.max(48, desiredCount + 16));
   const slots: MosaicTileSlot[] = [];
   for (let i = 0; i < count; i++) {
     const pt = candidates[i];
     const angle = Math.atan2(pt.y - 0.49, pt.x - 0.5);
-    const isHero = pt.distCenter < 0.3;
+    const isHero = pt.distCenter < 0.32;
     slots.push({
       x: pt.x,
       y: pt.y,
-      widthNorm: isHero ? 0.145 : count >= 34 ? 0.105 : 0.12,
-      heightNorm: isHero ? 0.105 : count >= 34 ? 0.078 : 0.09,
+      widthNorm: isHero ? 0.15 : 0.135,
+      heightNorm: isHero ? 0.115 : 0.105,
       entryFromX: Number((0.5 + Math.cos(angle) * 0.85).toFixed(3)),
       entryFromY: Number((0.49 + Math.sin(angle) * 0.85).toFixed(3)),
       zIndex: isHero ? 42 : 22 + Math.round((1.5 - pt.distCenter) * 10),

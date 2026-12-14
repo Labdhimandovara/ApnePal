@@ -1,7 +1,7 @@
 [
   {
     "id": "beyond-the-frame",
-    "name": "Beyond the Frame",
+    "name": "Reelora",
     "occasion": "family-memories",
     "mood": "Cinematic & Intimate",
     "description": "A narrow horizontal photograph window expands into full-screen cinema while warm handwritten typography stays visible above.",
@@ -22,7 +22,7 @@
         "duration_sec": 1.5,
         "transition": "fade",
         "animation": "letter-reveal",
-        "text_overlay_hint": "Beyond the Frame"
+        "text_overlay_hint": "Reelora"
       },
       {
         "id": "story",
@@ -83,7 +83,7 @@
   },
   {
     "id": "press-play",
-    "name": "Press Play",
+    "name": "Rewind",
     "occasion": "anniversary",
     "mood": "Retro Cassette Nostalgia",
     "description": "A personalized retro cassette slides into a metallic deck, depresses PLAY with an amber glow, and launches a nostalgic montage.",
@@ -104,7 +104,7 @@
         "duration_sec": 1.5,
         "transition": "fade",
         "animation": "letter-reveal",
-        "text_overlay_hint": "Press Play"
+        "text_overlay_hint": "Rewind"
       },
       {
         "id": "story",
@@ -165,7 +165,7 @@
   },
   {
     "id": "counting-memories",
-    "name": "Counting Memories",
+    "name": "Milestory",
     "occasion": "anniversary",
     "mood": "Milestone Typography",
     "description": "Oversized milestone typography surrounded by an expanding photo wall that shifts from monochrome to colour on music beats.",
@@ -186,7 +186,7 @@
         "duration_sec": 1.5,
         "transition": "fade",
         "animation": "letter-reveal",
-        "text_overlay_hint": "Counting Memories"
+        "text_overlay_hint": "Milestory"
       },
       {
         "id": "story",
@@ -247,7 +247,7 @@
   },
   {
     "id": "a-letter-for-you",
-    "name": "A Letter for You",
+    "name": "Dearly",
     "occasion": "pre-wedding",
     "mood": "Luxury Stationery",
     "description": "A textured stationery envelope breaks its wax seal, unfolds its flap, and slides out a personalized letter before revealing your photos.",
@@ -268,7 +268,7 @@
         "duration_sec": 1.5,
         "transition": "fade",
         "animation": "letter-reveal",
-        "text_overlay_hint": "A Letter for You"
+        "text_overlay_hint": "Dearly"
       },
       {
         "id": "story",
@@ -329,7 +329,7 @@
   },
   {
     "id": "heart-full-of-memories",
-    "name": "Heart Full of Memories",
+    "name": "Heartscape",
     "occasion": "pre-wedding",
     "mood": "Photographic Mosaic",
     "description": "Your favourite main photograph anchors smaller memories flying in from every direction to form a heart, circle, or star mosaic.",
@@ -350,7 +350,7 @@
         "duration_sec": 1.5,
         "transition": "fade",
         "animation": "letter-reveal",
-        "text_overlay_hint": "Heart Full of Memories"
+        "text_overlay_hint": "Heartscape"
       },
       {
         "id": "story",
@@ -411,7 +411,7 @@
   },
   {
     "id": "fast-film-roll",
-    "name": "Fast Film Roll",
+    "name": "Filmorae",
     "occasion": "friendship",
     "mood": "Fast Retro Cinema",
     "description": "A rapid 35mm film strip with realistic perforations accelerates through candid frames before expanding into full-screen highlights.",
@@ -432,7 +432,7 @@
         "duration_sec": 1.5,
         "transition": "fade",
         "animation": "letter-reveal",
-        "text_overlay_hint": "Fast Film Roll"
+        "text_overlay_hint": "Filmorae"
       },
       {
         "id": "story",
@@ -493,7 +493,7 @@
   },
   {
     "id": "digital-camera",
-    "name": "Digital Camera",
+    "name": "Snapstory",
     "occasion": "lifestyle",
     "mood": "Viewfinder & Direct Flash",
     "description": "An original camera viewfinder with animated focus brackets, exposure readout, date stamp, and rapid direct-flash captures.",
@@ -514,7 +514,7 @@
         "duration_sec": 1.5,
         "transition": "fade",
         "animation": "letter-reveal",
-        "text_overlay_hint": "Digital Camera"
+        "text_overlay_hint": "Snapstory"
       },
       {
         "id": "story",
@@ -575,7 +575,7 @@
   },
   {
     "id": "torn-memories",
-    "name": "Torn Memories",
+    "name": "Paperverse",
     "occasion": "family-memories",
     "mood": "Tactile Paper Collage",
     "description": "Organic irregular torn-paper masks peel back textured layers to reveal overlapping family photographs and warm notes.",
@@ -596,7 +596,7 @@
         "duration_sec": 1.5,
         "transition": "fade",
         "animation": "letter-reveal",
-        "text_overlay_hint": "Torn Memories"
+        "text_overlay_hint": "Paperverse"
       },
       {
         "id": "story",
@@ -657,7 +657,7 @@
   },
   {
     "id": "breaking-news",
-    "name": "Breaking News",
+    "name": "Chronicle",
     "occasion": "graduation-farewell",
     "mood": "Editorial Newspaper",
     "description": "The Apne Pal Chronicle unfolds with a personalized front-page headline, editorial columns, and monochrome-to-colour highlights.",
@@ -678,7 +678,7 @@
         "duration_sec": 1.5,
         "transition": "fade",
         "animation": "letter-reveal",
-        "text_overlay_hint": "Breaking News"
+        "text_overlay_hint": "Chronicle"
       },
       {
         "id": "story",
@@ -739,7 +739,7 @@
   },
   {
     "id": "memory-carousel",
-    "name": "Memory Carousel",
+    "name": "Orbit",
     "occasion": "wedding",
     "mood": "3D Perspective Motion",
     "description": "Three-dimensional rotating photographic panels glide smoothly with perspective depth and soft shadows.",
@@ -760,7 +760,7 @@
         "duration_sec": 1.5,
         "transition": "fade",
         "animation": "letter-reveal",
-        "text_overlay_hint": "Memory Carousel"
+        "text_overlay_hint": "Orbit"
       },
       {
         "id": "story",
@@ -821,7 +821,7 @@
   },
   {
     "id": "polaroid-memories",
-    "name": "Polaroid Memories",
+    "name": "Nostalgia",
     "occasion": "birthday",
     "mood": "Candid Celebration",
     "description": "Candid celebration Polaroids drop, rotate, and stack naturally with warm borders and handwritten closing wishes.",
@@ -842,7 +842,7 @@
         "duration_sec": 1.5,
         "transition": "fade",
         "animation": "letter-reveal",
-        "text_overlay_hint": "Polaroid Memories"
+        "text_overlay_hint": "Nostalgia"
       },
       {
         "id": "story",
@@ -903,7 +903,7 @@
   },
   {
     "id": "birthday-collage-reveal",
-    "name": "Editorial Collage",
+    "name": "Mosaic Muse",
     "occasion": "birthday",
     "mood": "Fashion Editorial Collage",
     "description": "Oversized serif typography above progressive layered photographs with beat-synced rearrangements and monochrome-to-colour shifts.",
@@ -924,7 +924,7 @@
         "duration_sec": 1.5,
         "transition": "fade",
         "animation": "letter-reveal",
-        "text_overlay_hint": "Editorial Collage"
+        "text_overlay_hint": "Mosaic Muse"
       },
       {
         "id": "story",

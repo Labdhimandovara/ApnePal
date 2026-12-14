@@ -118,7 +118,7 @@ function makeAnalysis(
 
 const MOCK_TEMPLATE: Template = {
   id: "counting-memories",
-  name: "Counting Memories",
+  name: "Milestory",
   occasion: "anniversary",
   mood: "Emotional",
   description: "Milestone film.",

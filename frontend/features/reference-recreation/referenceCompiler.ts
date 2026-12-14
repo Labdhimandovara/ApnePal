@@ -5,6 +5,7 @@ import { getOccasionPreset } from "@/features/templates/occasions";
 import type { MediaAnalysisResult } from "@/types/mediaAnalysis";
 import type {
   CreativeStyleBlueprint,
+  LayoutLockedSlot,
   RecreationPreferences,
   ReferenceLayoutPattern,
   ReferenceTransitionType,
@@ -134,6 +135,130 @@ function buildHeartMosaicLayers(
       ],
     };
   });
+}
+
+/**
+ * Compiles extracted LayoutLockedSlot[] into CompositionLayer[] while strictly
+ * preserving slot coordinates, aspect ratios, layer order, clipping masks,
+ * and independent media replacement events inside each fixed slot.
+ */
+function buildLayoutLockedCompositionLayers(params: {
+  slots: LayoutLockedSlot[];
+  safeMediaIds: string[];
+  mediaAnalyses: Record<string, MediaAnalysisResult>;
+  durationScale: number;
+  totalDur: number;
+  filterPreset: FilterPreset;
+  customSlotBounds?: RecreationPreferences["customSlotBounds"];
+}): CompositionLayer[] {
+  const {
+    slots,
+    safeMediaIds,
+    mediaAnalyses,
+    durationScale,
+    totalDur,
+    filterPreset,
+    customSlotBounds,
+  } = params;
+
+  const layers: CompositionLayer[] = [];
+
+  for (const slot of slots) {
+    const override = customSlotBounds?.[slot.slotId];
+    const cx = override ? Number((override.xNorm + override.widthNorm / 2).toFixed(3)) : slot.x;
+    const cy = override ? Number((override.yNorm + override.heightNorm / 2).toFixed(3)) : slot.y;
+    const widthNorm = override ? override.widthNorm : slot.widthNorm;
+    const heightNorm = override ? override.heightNorm : slot.heightNorm;
+
+    const assignments =
+      slot.mediaAssignments.length > 0
+        ? slot.mediaAssignments
+        : [
+            {
+              timeSec: slot.activeRange.startTimeSec,
+              endTimeSec: slot.activeRange.endTimeSec,
+              mediaIndex: slot.slotIndex,
+              transitionIn: slot.transitionIn,
+              confidence: slot.confidence,
+            },
+          ];
+
+    assignments.forEach((ev, aIdx) => {
+      const sTime = Number(Math.max(0, ev.timeSec * durationScale).toFixed(2));
+      const eTime = Number(
+        Math.min(totalDur, Math.max(sTime + 0.25, ev.endTimeSec * durationScale)).toFixed(2)
+      );
+      const dur = Math.max(0.25, eTime - sTime);
+      const mediaId = safeMediaIds[ev.mediaIndex % safeMediaIds.length];
+      const analysis = mediaAnalyses[mediaId];
+
+      const kfs: CompositionKeyframe[] =
+        slot.geometryKeyframes.length >= 2 && assignments.length === 1
+          ? slot.geometryKeyframes.map((gk) => ({
+              timeOffsetSec: Number(
+                Math.max(0, Math.min(dur, gk.timeSec * durationScale - sTime)).toFixed(2)
+              ),
+              x: cx,
+              y: cy,
+              scale: 1,
+              rotationDeg: gk.rotationDeg,
+              opacity: gk.opacity,
+              clipProgress: gk.clipProgress,
+              maskWidthNorm: gk.widthNorm,
+              maskHeightNorm: gk.heightNorm,
+              easing: gk.easing,
+            }))
+          : [
+              {
+                timeOffsetSec: 0,
+                x: cx,
+                y: cy,
+                scale: 1,
+                rotationDeg: slot.rotationDeg,
+                opacity: aIdx === 0 ? 1 : 0.92,
+                clipProgress: 1,
+                easing: "ease-out-cubic",
+              },
+              {
+                timeOffsetSec: Number(dur.toFixed(2)),
+                x: cx,
+                y: cy,
+                scale: 1,
+                rotationDeg: slot.rotationDeg,
+                opacity: 1,
+                clipProgress: 1,
+                easing: "linear",
+              },
+            ];
+
+      layers.push({
+        id: `locked-${slot.slotId}-m${aIdx + 1}`,
+        kind: "media",
+        zIndex: slot.zIndex,
+        startTimeSec: sTime,
+        endTimeSec: eTime,
+        widthNorm,
+        heightNorm,
+        mediaId,
+        crop: {
+          mode:
+            analysis?.recommendedCrop?.mode === "contain-blur"
+              ? "contain"
+              : "cover",
+          focalX: analysis?.recommendedCrop?.focalX ?? 0.5,
+          focalY: analysis?.recommendedCrop?.focalY ?? 0.4,
+          scale: 1,
+        },
+        frameStyle: "none",
+        mask: slot.clippingMask.maskType,
+        filterPreset,
+        filterIntensity: 0.88,
+        keyframes: kfs,
+      });
+    });
+  }
+
+  return layers;
 }
 
 /**
@@ -626,8 +751,12 @@ export function compileBlueprintToTimeline(params: {
     });
   }
 
-  // Heart Mosaic or Progressive Collage Assembly if detected
-  if (objects.includes("heart_mosaic")) {
+  const isMatchReference =
+    (prefs.recreationMode ?? blueprint.recreationMode ?? "match_reference") ===
+    "match_reference";
+
+  // Heart Mosaic, Layout-Locked Slots, Progressive Collage, or Extracted Layers
+  if (objects.includes("heart_mosaic") && !isMatchReference) {
     compositionLayers.push(
       ...buildHeartMosaicLayers(safeMediaIds, 0.3, totalDur - 1.5, filterPreset)
     );
@@ -644,6 +773,22 @@ export function compileBlueprintToTimeline(params: {
         durationScale,
         totalDur,
         filterPreset,
+      })
+    );
+  } else if (
+    blueprint.layoutLockedSlots &&
+    blueprint.layoutLockedSlots.length > 0 &&
+    (isMatchReference || prefs.keepLayout)
+  ) {
+    compositionLayers.push(
+      ...buildLayoutLockedCompositionLayers({
+        slots: blueprint.layoutLockedSlots,
+        safeMediaIds,
+        mediaAnalyses,
+        durationScale,
+        totalDur,
+        filterPreset,
+        customSlotBounds: prefs.customSlotBounds,
       })
     );
   } else if (blueprint.extractedLayers && blueprint.extractedLayers.length > 0) {
@@ -801,7 +946,42 @@ export function compileBlueprintToTimeline(params: {
         },
       ],
     });
-  } else if (blueprint.typography.hasOpeningTitle) {
+  } else if (
+    blueprint.extractedTextOverlays &&
+    blueprint.extractedTextOverlays.length > 0 &&
+    (videoTitle?.trim() || !isMatchReference)
+  ) {
+    const extText = blueprint.extractedTextOverlays[0];
+    compositionLayers.push({
+      id: "ref-text-extracted",
+      kind: "text",
+      zIndex: 20,
+      startTimeSec: Number((extText.startTimeSec * durationScale).toFixed(2)),
+      endTimeSec: Number(Math.min(totalDur, extText.endTimeSec * durationScale).toFixed(2)),
+      widthNorm: extText.widthNorm,
+      heightNorm: extText.heightNorm,
+      text: videoTitle?.trim() || extText.text || titleText,
+      textStyle: {
+        fontFamily: extText.fontCategory === "sans" ? "sans" : "serif",
+        color: prefs.keepColors ? extText.color : "#FAF6EF",
+        position: extText.yNorm < 0.35 ? "top" : extText.yNorm > 0.65 ? "bottom" : "center",
+        animation: "fade-in",
+        sizeScale: 1.0,
+      },
+      keyframes: [
+        {
+          timeOffsetSec: 0,
+          x: extText.xNorm,
+          y: extText.yNorm,
+          scale: 1,
+          rotationDeg: 0,
+          opacity: 1,
+          clipProgress: 1,
+          easing: "ease-out-cubic",
+        },
+      ],
+    });
+  } else if (blueprint.typography.hasOpeningTitle && (!isMatchReference || Boolean(videoTitle?.trim()))) {
     compositionLayers.push({
       id: "ref-text-open",
       kind: "text",
