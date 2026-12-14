@@ -633,7 +633,7 @@ export function buildAdaptiveTimeline(
   return {
     projectId: `apne-pal-${Date.now()}`,
     templateId: template.id,
-    occasion: template.occasion,
+    occasion: activeOccasionId,
     videoTitle: titleText,
     mood: inferMoodFromTemplate(template),
     aspectRatio: chosenRatio,

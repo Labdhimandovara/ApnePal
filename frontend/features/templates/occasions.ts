@@ -151,6 +151,20 @@ export const OCCASION_PRESETS: OccasionPreset[] = [
     ],
   },
   {
+    id: "travel",
+    name: "Travel",
+    suggestedTitle: "Places We Loved",
+    closingMessage: "Every mile was a memory",
+    suggestedCaptions: ["Golden horizons", "Wandering together", "Wish we were back"],
+    recommendedMusicMood: "Nostalgic Acoustic",
+    recommendedColor: "#CBD8EE",
+    guidedShots: [
+      "A wide scenic view or landmark together",
+      "Candid street or café moment",
+      "Sunset or golden-hour portrait",
+    ],
+  },
+  {
     id: "custom",
     name: "Custom Occasion",
     suggestedTitle: "Special Memories",
@@ -171,4 +185,66 @@ export function getOccasionPreset(occasionId: string): OccasionPreset {
     OCCASION_PRESETS.find((o) => o.id === occasionId) ??
     OCCASION_PRESETS[OCCASION_PRESETS.length - 1]
   );
+}
+
+export interface PersonalizedOccasionContext {
+  occasionId: string;
+  occasionLabel: string;
+  titleText: string;
+  closingText: string;
+  recommendedMusicMood: string;
+  recommendedColor: string;
+  recipientName?: string;
+  milestoneNumber?: number;
+}
+
+/**
+ * Dynamically personalizes opening/closing messages, music mood, and color
+ * treatment for any occasion without altering the underlying animation style.
+ */
+export function personalizeOccasionContext(params: {
+  occasionId?: string;
+  recipientName?: string;
+  milestoneNumber?: number;
+  customOpening?: string;
+  customClosing?: string;
+}): PersonalizedOccasionContext {
+  const occasionId = params.occasionId?.trim() || "custom";
+  const preset = getOccasionPreset(occasionId);
+  const milestone =
+    typeof params.milestoneNumber === "number" && params.milestoneNumber > 0
+      ? params.milestoneNumber
+      : undefined;
+  const recipient = params.recipientName?.trim() || undefined;
+
+  let titleText = params.customOpening?.trim() || preset.suggestedTitle;
+  if (!params.customOpening?.trim()) {
+    if (occasionId === "anniversary" && milestone) {
+      titleText = `${milestone} Years Together`;
+    } else if (occasionId === "birthday" && milestone) {
+      titleText = `${milestone} Wonderful Years`;
+    } else if (recipient && occasionId === "birthday") {
+      titleText = `Happy Birthday, ${recipient}`;
+    } else if (recipient && occasionId === "anniversary") {
+      titleText = `Celebrating ${recipient}`;
+    } else if (recipient) {
+      titleText = `${preset.suggestedTitle} · ${recipient}`;
+    }
+  }
+
+  let closingText = params.customClosing?.trim() || preset.closingMessage;
+  if (!params.customClosing?.trim() && recipient) {
+    closingText = `Made with love for ${recipient}`;
+  }
+
+  return {
+    occasionId,
+    occasionLabel: preset.name,
+    titleText,
+    closingText,
+    recommendedMusicMood: preset.recommendedMusicMood,
+    recommendedColor: preset.recommendedColor,
+    recipientName: recipient,
+    milestoneNumber: milestone,
+  };
 }

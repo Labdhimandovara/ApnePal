@@ -237,12 +237,12 @@ export function drawLuxuryEnvelopeLayer(
     ctx.fillText(
       recipientName ? `Dear ${recipientName},` : titleText,
       width * 0.5,
-      cardY + cardH * 0.38
+      cardY + cardH * 0.24
     );
     if (recipientName) {
       ctx.fillStyle = "#692D50";
       ctx.font = `500 ${Math.round(width * 0.032)}px "DM Sans", sans-serif`;
-      ctx.fillText(titleText, width * 0.5, cardY + cardH * 0.56);
+      ctx.fillText(titleText, width * 0.5, cardY + cardH * 0.39);
     }
   }
 

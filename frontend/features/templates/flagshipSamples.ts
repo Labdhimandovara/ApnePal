@@ -79,9 +79,9 @@ export const FLAGSHIP_SAMPLE_MEDIA: Record<string, FlagshipSampleSet> = {
   "memory-carousel": {
     templateId: "memory-carousel",
     photos: [
-      { id: "mc-1", url: "/templates/memory-carousel/assets/love-portrait.jpg", label: "Couple" },
-      { id: "mc-2", url: "/templates/memory-carousel/assets/life-portrait.jpg", label: "Elders" },
-      { id: "mc-3", url: "/templates/memory-carousel/assets/love-hands.jpg", label: "Hands" },
+      { id: "mc-1", url: "/templates/memory-carousel/assets/life-portrait.jpg", label: "Elders" },
+      { id: "mc-2", url: "/templates/memory-carousel/assets/love-hands.jpg", label: "Hands" },
+      { id: "mc-3", url: "/templates/memory-carousel/assets/love-portrait.jpg", label: "Couple" },
     ],
   },
   "polaroid-memories": {

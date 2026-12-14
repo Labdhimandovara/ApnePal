@@ -18,21 +18,33 @@ import { VideoPreviewPlayer } from "@/features/editor/VideoPreviewPlayer";
 import { buildAdaptiveTimeline } from "@/features/timeline/adaptiveEngine";
 import { findMusicTrackByMood } from "@/features/music/tracks";
 import { getSampleMediaForTemplate } from "@/features/templates/flagshipSamples";
-import { OCCASION_PRESETS } from "@/features/templates/occasions";
+import {
+  OCCASION_PRESETS,
+  personalizeOccasionContext,
+} from "@/features/templates/occasions";
 import { DynamicStyleRegistry } from "@/features/trend-discovery/dynamicStyleRegistry";
+import {
+  buildCoverTimelineForStyle,
+  generateCoverDataUrlFromTimeline,
+} from "@/features/video-engine/coverGenerationEngine";
 import type { DiscoveryCollectionId } from "@/types/trendDiscovery";
 
 const SAVED_STORAGE_KEY = "apne_pal_saved_template_ids";
 
-const BASE_COLLECTION_TABS: Array<{ id: DiscoveryCollectionId; label: string }> = [
+type GalleryFilterId =
+  | DiscoveryCollectionId
+  | "creative-collages"
+  | "minimal";
+
+const BASE_COLLECTION_TABS: Array<{ id: GalleryFilterId; label: string }> = [
   { id: "all", label: "All Styles" },
-  { id: "fresh-finds", label: "Fresh Finds" },
-  { id: "cinematic-memories", label: "Cinematic Memories" },
-  { id: "retro-nostalgic", label: "Retro & Nostalgic" },
-  { id: "scrapbook-stories", label: "Scrapbook Stories" },
-  { id: "celebrations", label: "Made for Celebrations" },
-  { id: "soft-emotional", label: "Soft & Emotional" },
-  { id: "playful-moments", label: "Playful Moments" },
+  { id: "cinematic-memories", label: "Cinematic" },
+  { id: "retro-nostalgic", label: "Retro" },
+  { id: "scrapbook-stories", label: "Scrapbook" },
+  { id: "creative-collages", label: "Creative Collages" },
+  { id: "playful-moments", label: "Playful" },
+  { id: "minimal", label: "Minimal" },
+  { id: "fresh-finds", label: "Newly Added" },
 ];
 
 const DURATION_FILTERS = [
@@ -51,10 +63,14 @@ export function DiscoveryBoard({ templates }: DiscoveryBoardProps) {
   const [searchQuery, setSearchQuery] = useState("");
   const [durationFilter, setDurationFilter] = useState("all");
   const [collectionFilter, setCollectionFilter] =
-    useState<DiscoveryCollectionId>("all");
-  const [selectedOccasionId, setSelectedOccasionId] = useState("birthday");
+    useState<GalleryFilterId>("all");
+  const [selectedOccasionId, setSelectedOccasionId] = useState("custom");
   const [savedIds, setSavedIds] = useState<string[]>([]);
   const [viewerTemplateId, setViewerTemplateId] = useState<string | null>(null);
+  const [hoveredPreviewId, setHoveredPreviewId] = useState<string | null>(null);
+  const [personalizedCovers, setPersonalizedCovers] = useState<
+    Record<string, string>
+  >({});
 
   const registry = useMemo(
     () => new DynamicStyleRegistry(templates),
@@ -79,6 +95,47 @@ export function DiscoveryBoard({ templates }: DiscoveryBoardProps) {
         : BASE_COLLECTION_TABS,
     [hasVerifiedTrending]
   );
+
+  // Dynamically personalize covers when user picks a specific occasion
+  useEffect(() => {
+    if (selectedOccasionId === "custom") {
+      setPersonalizedCovers({});
+      return;
+    }
+    let cancelled = false;
+    const ctx = personalizeOccasionContext({ occasionId: selectedOccasionId });
+    (async () => {
+      const next: Record<string, string> = {};
+      for (const tpl of templates) {
+        if (cancelled) return;
+        const { items, imageSources } = getSampleMediaForTemplate(
+          tpl.id,
+          tpl.preview_asset
+        );
+        const timeline = buildCoverTimelineForStyle({
+          template: tpl,
+          mediaItems: items,
+          occasionId: selectedOccasionId,
+          titleText: ctx.titleText,
+          closingText: ctx.closingText,
+        });
+        const res = await generateCoverDataUrlFromTimeline({
+          timeline,
+          imageSources,
+          styleId: tpl.id,
+        });
+        if (res.dataUrl) {
+          next[tpl.id] = res.dataUrl;
+        }
+      }
+      if (!cancelled) {
+        setPersonalizedCovers(next);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedOccasionId, templates]);
 
   useEffect(() => {
     try {
@@ -115,6 +172,28 @@ export function DiscoveryBoard({ templates }: DiscoveryBoardProps) {
         const st = publishedStyles.find((s) => s.id === tpl.id);
         if (collectionFilter === "trending") {
           if (!st?.trendEvidence?.hasVerifiedPopularitySignal) return false;
+        } else if (collectionFilter === "creative-collages") {
+          const isCollage =
+            st?.compositionPatterns.some((p) =>
+              ["layered", "photo-grid", "heart-mosaic", "split-screen"].includes(p)
+            ) ||
+            tpl.id.includes("collage") ||
+            tpl.id.includes("heart") ||
+            tpl.id.includes("torn");
+          if (!isCollage) return false;
+        } else if (collectionFilter === "minimal") {
+          const isMin =
+            st?.collectionId === "soft-emotional" ||
+            st?.visualAesthetics.includes("minimal") ||
+            tpl.id === "beyond-the-frame" ||
+            tpl.id === "counting-memories";
+          if (!isMin) return false;
+        } else if (collectionFilter === "playful-moments") {
+          const isPlayful =
+            st?.collectionId === "playful-moments" ||
+            st?.collectionId === "celebrations" ||
+            st?.visualAesthetics.includes("playful");
+          if (!isPlayful) return false;
         } else if (st && st.collectionId !== collectionFilter) {
           return false;
         }
@@ -309,21 +388,42 @@ export function DiscoveryBoard({ templates }: DiscoveryBoardProps) {
           </button>
         </div>
       ) : (
-        <div className="mt-8 columns-1 gap-6 space-y-6 sm:columns-2 lg:columns-3">
+        <div className="mt-8 grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
           {filtered.map((tpl) => {
             const isSaved = savedIds.includes(tpl.id);
+            const isHoverPlaying = hoveredPreviewId === tpl.id && Boolean(tpl.preview_video_url);
+            const coverSrc = personalizedCovers[tpl.id] ?? tpl.preview_asset;
             return (
               <article
                 key={tpl.id}
-                className="break-inside-avoid overflow-hidden rounded-3xl border border-[#E6DDD0] bg-white shadow-xs transition-shadow hover:shadow-md"
+                className="group overflow-hidden rounded-3xl border border-[#E6DDD0] bg-white shadow-xs transition-shadow hover:shadow-md"
               >
-                <div className="relative aspect-[3/4] w-full overflow-hidden bg-[#FAF6EF]">
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img
-                    src={tpl.preview_asset}
-                    alt={`${tpl.name} cover`}
-                    className="h-full w-full object-cover"
-                  />
+                <div
+                  className="relative aspect-[9/16] w-full overflow-hidden bg-[#1B1420]"
+                  onMouseEnter={() => {
+                    if (tpl.preview_video_url) setHoveredPreviewId(tpl.id);
+                  }}
+                  onMouseLeave={() => {
+                    if (hoveredPreviewId === tpl.id) setHoveredPreviewId(null);
+                  }}
+                >
+                  {isHoverPlaying && tpl.preview_video_url ? (
+                    <video
+                      src={tpl.preview_video_url}
+                      autoPlay
+                      muted
+                      loop
+                      playsInline
+                      className="h-full w-full object-cover"
+                    />
+                  ) : (
+                    /* eslint-disable-next-line @next/next/no-img-element */
+                    <img
+                      src={coverSrc}
+                      alt={`${tpl.name} cover`}
+                      className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.02]"
+                    />
+                  )}
 
                   <div className="absolute top-3 right-3 left-3 flex items-center justify-between gap-2">
                     <span className="inline-flex items-center gap-1 rounded-full bg-[#302536]/80 px-3 py-1 text-xs font-semibold text-white">
@@ -356,7 +456,7 @@ export function DiscoveryBoard({ templates }: DiscoveryBoardProps) {
                     type="button"
                     onClick={() => setViewerTemplateId(tpl.id)}
                     aria-label={`Play preview of ${tpl.name}`}
-                    className="absolute inset-0 flex items-center justify-center bg-black/10 opacity-100 transition-opacity sm:opacity-0 sm:hover:opacity-100 focus-visible:opacity-100"
+                    className="absolute inset-0 flex items-center justify-center bg-black/10 opacity-100 transition-opacity sm:opacity-0 sm:group-hover:opacity-100 focus-visible:opacity-100"
                   >
                     <span className="flex h-14 w-14 items-center justify-center rounded-full bg-white/95 text-[#692D50] shadow-lg">
                       <Play className="ml-0.5 h-6 w-6 fill-current" />
@@ -364,44 +464,22 @@ export function DiscoveryBoard({ templates }: DiscoveryBoardProps) {
                   </button>
                 </div>
 
-                <div className="p-5">
-                  <div className="flex items-center justify-between gap-2">
-                    <span
-                      className="rounded-full px-3 py-0.5 text-xs font-semibold text-[#302536]"
-                      style={{ backgroundColor: tpl.accent_color }}
-                    >
-                      {tpl.mood}
-                    </span>
-                    <span className="text-xs font-medium text-[#5B4B63]">
-                      {tpl.recommended_photos} photos ideal
-                    </span>
-                  </div>
-
-                  <h2 className="font-editorial mt-3 text-2xl font-semibold text-[#302536]">
+                <div className="flex items-center justify-between gap-3 p-4">
+                  <h2 className="font-editorial text-xl font-semibold text-[#302536]">
                     {tpl.name}
                   </h2>
-                  <p className="mt-1.5 text-sm leading-relaxed text-[#5B4B63]">
-                    {tpl.description}
-                  </p>
 
-                  <div className="mt-5 flex flex-wrap gap-2">
-                    <button
-                      type="button"
-                      onClick={() => setViewerTemplateId(tpl.id)}
-                      className="inline-flex min-h-[48px] items-center justify-center gap-1.5 rounded-2xl border border-[#E6DDD0] bg-[#FAF6EF] px-4 text-sm font-semibold text-[#302536] hover:border-[#692D50]"
-                    >
-                      <Play className="h-4 w-4 text-[#692D50]" />
-                      <span>Watch</span>
-                    </button>
-
-                    <Link
-                      href={`/create?method=template&occasion=${encodeURIComponent(selectedOccasionId)}&template=${encodeURIComponent(tpl.id)}`}
-                      className="inline-flex min-h-[48px] flex-1 items-center justify-center gap-1.5 rounded-2xl bg-[#692D50] px-4 text-sm font-semibold text-white hover:bg-[#53223F]"
-                    >
-                      <span>Use for {activeOccasionName}</span>
-                      <ArrowRight className="h-4 w-4" aria-hidden="true" />
-                    </Link>
-                  </div>
+                  <Link
+                    href={`/create?method=template&occasion=${encodeURIComponent(selectedOccasionId)}&template=${encodeURIComponent(tpl.id)}`}
+                    className="inline-flex min-h-[44px] shrink-0 items-center justify-center gap-1.5 rounded-2xl bg-[#692D50] px-4 text-sm font-semibold text-white hover:bg-[#53223F]"
+                  >
+                    <span>
+                      {selectedOccasionId === "custom"
+                        ? "Use Style"
+                        : `Use · ${activeOccasionName}`}
+                    </span>
+                    <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                  </Link>
                 </div>
               </article>
             );

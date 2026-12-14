@@ -37,8 +37,14 @@ import {
   type ReferenceAttachment,
 } from "@/features/reference-recreation/referenceValidation";
 import { getSampleMediaForTemplate } from "@/features/templates/flagshipSamples";
+import { personalizeOccasionContext } from "@/features/templates/occasions";
 import { DynamicStyleRegistry } from "@/features/trend-discovery/dynamicStyleRegistry";
 import { recommendDynamicStyles } from "@/features/trend-discovery/styleRecommender";
+import {
+  buildCoverTimelineForStyle,
+  generateCoverDataUrlFromTimeline,
+  generateReferenceCoverDataUrl,
+} from "@/features/video-engine/coverGenerationEngine";
 import { matchNavigationCommand } from "@/features/voice/navigationCommands";
 import type { VoiceLanguage } from "@/features/voice/types";
 import { useVoiceSession } from "@/hooks/useVoiceSession";
@@ -114,6 +120,10 @@ export function HomeVoiceExperience({ templates }: HomeVoiceExperienceProps) {
   const [syncPlaying, setSyncPlaying] = useState<boolean>(false);
   const [refOccasionId, setRefOccasionId] = useState<string>("custom");
   const [refTitle, setRefTitle] = useState<string>("");
+  const [refLocalCoverUrl, setRefLocalCoverUrl] = useState<string | null>(null);
+  const [personalizedRecCovers, setPersonalizedRecCovers] = useState<
+    Record<string, string>
+  >({});
 
   // Sync voice transcript into visible input when user speaks
   const inputValue = voice.transcript || promptText;
@@ -171,6 +181,51 @@ export function HomeVoiceExperience({ templates }: HomeVoiceExperienceProps) {
     ];
     return rotated.slice(0, 3);
   }, [plan, templates, styleOffset, styleRegistry, combinedPrompt]);
+
+  // Dynamically personalize recommended style covers based on the user's occasion/milestone
+  React.useEffect(() => {
+    if (!plan || recommendedTemplates.length === 0) {
+      setPersonalizedRecCovers({});
+      return;
+    }
+    let cancelled = false;
+    const ctx = personalizeOccasionContext({
+      occasionId: plan.intent.occasion,
+      recipientName: plan.intent.recipient ?? undefined,
+      milestoneNumber: plan.intent.milestone_years ?? undefined,
+      customOpening: plan.suggested_opening_message,
+      customClosing: plan.suggested_closing_message,
+    });
+    (async () => {
+      const next: Record<string, string> = {};
+      for (const tpl of recommendedTemplates) {
+        if (cancelled) return;
+        const { items, imageSources } = getSampleMediaForTemplate(
+          tpl.id,
+          tpl.preview_asset
+        );
+        const timeline = buildCoverTimelineForStyle({
+          template: tpl,
+          mediaItems: items,
+          occasionId: ctx.occasionId,
+          titleText: ctx.titleText,
+          closingText: ctx.closingText,
+          recipientName: ctx.recipientName,
+          milestoneNumber: ctx.milestoneNumber,
+        });
+        const res = await generateCoverDataUrlFromTimeline({
+          timeline,
+          imageSources,
+          styleId: tpl.id,
+        });
+        if (res.dataUrl) next[tpl.id] = res.dataUrl;
+      }
+      if (!cancelled) setPersonalizedRecCovers(next);
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [plan, recommendedTemplates]);
 
   const runReferenceAnalysis = async (
     attachment: ReferenceAttachment,
@@ -311,6 +366,27 @@ export function HomeVoiceExperience({ templates }: HomeVoiceExperienceProps) {
       preferences: refPrefs,
     });
   }, [refBlueprint, samplePreviewBundle.ids, refOccasionId, refTitle, refPrefs]);
+
+  // Session-local cover generation for reference-derived compositions (never uploaded/published)
+  React.useEffect(() => {
+    if (!refBlueprint || !compiledReferencePreview) {
+      setRefLocalCoverUrl(null);
+      return;
+    }
+    let cancelled = false;
+    void generateReferenceCoverDataUrl({
+      blueprint: refBlueprint,
+      timeline: compiledReferencePreview,
+      imageSources: samplePreviewBundle.imageSources,
+    }).then((res) => {
+      if (!cancelled && res.dataUrl) {
+        setRefLocalCoverUrl(res.dataUrl);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [refBlueprint, compiledReferencePreview, samplePreviewBundle.imageSources]);
 
   const commitReferenceToSession = () => {
     if (!refBlueprint) return;
@@ -890,6 +966,11 @@ export function HomeVoiceExperience({ templates }: HomeVoiceExperienceProps) {
                 <p className="mt-1 text-base text-[#5B4B63]">
                   {refBlueprint.summaryText}
                 </p>
+                {refLocalCoverUrl && (
+                  <p className="mt-1 text-xs font-medium text-[#692D50]">
+                    Representative cover generated locally · stays on your device
+                  </p>
+                )}
               </div>
               <button
                 type="button"
@@ -1137,7 +1218,7 @@ export function HomeVoiceExperience({ templates }: HomeVoiceExperienceProps) {
                       ) : (
                         /* eslint-disable-next-line @next/next/no-img-element */
                         <img
-                          src={tpl.preview_asset}
+                          src={personalizedRecCovers[tpl.id] ?? tpl.preview_asset}
                           alt={tpl.name}
                           className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.03]"
                         />
@@ -1268,7 +1349,7 @@ export function HomeVoiceExperience({ templates }: HomeVoiceExperienceProps) {
                       ) : (
                         /* eslint-disable-next-line @next/next/no-img-element */
                         <img
-                          src={tpl.preview_asset}
+                          src={personalizedRecCovers[tpl.id] ?? tpl.preview_asset}
                           alt={tpl.name}
                           className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.03]"
                         />
