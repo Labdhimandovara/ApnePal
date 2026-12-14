@@ -11,6 +11,7 @@ import {
 import { buildLayerKeyframes } from "@/features/reference-recreation/referenceAnalysisEngine";
 import type {
   CreativeStyleBlueprint,
+  MotionKeyframe,
   ProceduralObjectType,
 } from "@/types/referenceBlueprint";
 import type { LayerFrameStyle, LayerMaskType, PhotoAnimationType } from "@/types/timeline";
@@ -163,7 +164,7 @@ describe("Phase 7.5 High-Fidelity Reference Recreation & 13-Benchmark Suite", ()
             { timeSec: 4, widthNorm: 1, heightNorm: 1, clipProgress: 1 },
           ],
         },
-        keyframes: [],
+        keyframes: [] as MotionKeyframe[],
         confidence: 0.85,
       };
       layerBase.keyframes = buildLayerKeyframes(layerBase, 0.05, 0, 1.08, 0, "ease-out-cubic");
