@@ -2,7 +2,10 @@ import type {
   PersistentTitleSpec,
   ProgressiveCollagePanel,
 } from "@/types/referenceBlueprint";
-import { detectPersistentSplitBoundaries } from "@/features/reference-recreation/layoutExtractionEngine";
+import {
+  detectContinuousVerticalScroll,
+  detectPersistentSplitBoundaries,
+} from "@/features/reference-recreation/layoutExtractionEngine";
 
 export interface PersistentCollageAnalysis {
   isProgressiveCollage: boolean;
@@ -47,10 +50,15 @@ export function analyzePersistentLayersAndCollage(
   const w = frames[0].width;
   const h = frames[0].height;
 
-  // Guard: if persistent structural split boundaries exist (e.g. 2/3 stacked panels,
-  // vertical split screens, 2x2 grids), this is a fixed multi-panel layout, NOT a progressive collage.
+  // Guard: if persistent structural split boundaries OR continuous vertical scroll stack
+  // exist, this is a multi-panel layout, NOT a progressive collage.
   const { horizontalSplits, verticalSplits } = detectPersistentSplitBoundaries(frames);
-  if (horizontalSplits.length > 0 || verticalSplits.length > 0) {
+  const verticalScroll = detectContinuousVerticalScroll(frames, timestamps);
+  if (
+    horizontalSplits.length > 0 ||
+    verticalSplits.length > 0 ||
+    verticalScroll.isVerticalScroll
+  ) {
     return {
       isProgressiveCollage: false,
       isDarkOpening: false,

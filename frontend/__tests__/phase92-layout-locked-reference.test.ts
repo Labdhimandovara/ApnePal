@@ -420,4 +420,61 @@ describe("Phase 9.2 Layout-Locked Reference Recreation & Template Renames", () =
     expect(layout.layoutLockedSlots[1].y).toBeLessThan(0.62);
     expect(layout.layoutLockedSlots[2].y).toBeGreaterThan(0.75);
   });
+
+  it("detects continuous upward-scrolling 3-panel stack and generates multiple continuing frames", () => {
+    const w = 90;
+    const h = 160;
+    const timestamps = [0, 1, 2, 3, 4, 5, 6, 7];
+    const panelH = 54; // ~0.3375
+    const speedPx = 20; // 20px/sec upward = 0.125 norm/sec
+    const palette: Array<[number, number, number]> = [
+      [180, 90, 75],
+      [75, 155, 110],
+      [120, 90, 175],
+      [205, 155, 70],
+      [70, 130, 190],
+      [195, 100, 135],
+    ];
+    const frames = timestamps.map((t) =>
+      makeFrame(w, h, (_x, y) => {
+        const virtualY = y + t * speedPx;
+        const pIdx = Math.floor(virtualY / panelH) % palette.length;
+        const base = palette[pIdx];
+        const localY = virtualY % panelH;
+        // Subtle gradient inside each panel so 1D profile is rich
+        const shade = Math.round((localY / panelH) * 28 - 14);
+        return [
+          Math.max(0, Math.min(255, base[0] + shade)),
+          Math.max(0, Math.min(255, base[1] + shade)),
+          Math.max(0, Math.min(255, base[2] + shade)),
+        ];
+      })
+    );
+
+    const layout = extractLayoutLockedTemplate({
+      frames,
+      timestamps,
+      durationSec: 8,
+      scenes: DEFAULT_SCENES,
+      extractedLayers: [],
+    });
+
+    expect(layout.isTrueProgressiveCollage).toBe(false);
+    expect(layout.layoutLockedSlots.length).toBeGreaterThanOrEqual(6);
+    expect(layout.layoutLockedSlots[0].scrollDirection).toBe("up");
+
+    const bp = makeBaseBlueprint({
+      layoutLockedSlots: layout.layoutLockedSlots,
+      layoutTimelineSamples: layout.layoutTimelineSamples,
+      isProgressiveCollage: false,
+    });
+    const timeline = compileBlueprintToTimeline({
+      blueprint: bp,
+      mediaIds: ["m1", "m2", "m3", "m4", "m5", "m6"],
+    });
+    const mediaLayers = (timeline.compositionLayers ?? []).filter((l) => l.kind === "media");
+    expect(mediaLayers.length).toBeGreaterThanOrEqual(6);
+    // Verify upward motion in keyframes (end y < start y)
+    expect(mediaLayers[0].keyframes[1].y).toBeLessThan(mediaLayers[0].keyframes[0].y);
+  });
 });

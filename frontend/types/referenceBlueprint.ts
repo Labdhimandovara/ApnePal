@@ -147,6 +147,8 @@ export interface LayoutLockedSlot {
   transitionOut: ReferenceTransitionType;
   preferredOrientation: "portrait" | "landscape" | "square" | "any";
   confidence: number;
+  /** Continuous scrolling conveyor keyframes (optional) */
+  scrollDirection?: "up" | "down" | "left" | "right";
 }
 
 export interface ExtractedTextOverlay {

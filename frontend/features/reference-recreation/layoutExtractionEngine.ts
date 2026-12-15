@@ -575,6 +575,196 @@ export function extractTextOverlays(
 }
 
 /**
+ * Detects whether the reference is a continuous vertical scrolling stack
+ * (e.g. 3 stacked horizontal panels scrolling upward continuously while new
+ * panels enter from the bottom and old panels exit the top).
+ * Uses 1D row-profile cross-correlation + per-frame horizontal seam spacing.
+ */
+export function detectContinuousVerticalScroll(
+  frames: ImageData[],
+  timestamps: number[]
+): {
+  isVerticalScroll: boolean;
+  direction: "up" | "down";
+  speedNormPerSec: number;
+  panelHeightNorm: number;
+  activeStartIdx: number;
+} {
+  if (frames.length < 4) {
+    return {
+      isVerticalScroll: false,
+      direction: "up",
+      speedNormPerSec: 0,
+      panelHeightNorm: 0.34,
+      activeStartIdx: 0,
+    };
+  }
+
+  const w = frames[0].width;
+  const h = frames[0].height;
+  if (w < 16 || h < 32) {
+    return {
+      isVerticalScroll: false,
+      direction: "up",
+      speedNormPerSec: 0,
+      panelHeightNorm: 0.34,
+      activeStartIdx: 0,
+    };
+  }
+
+  // Compute 1D horizontal-mean RGB profile per frame (excluding far-right 14% social icons)
+  const xLimit = Math.max(8, Math.floor(w * 0.85));
+  const profiles: Float32Array[] = frames.map((frame) => {
+    const prof = new Float32Array(h * 3);
+    for (let y = 0; y < h; y++) {
+      let r = 0, g = 0, b = 0;
+      for (let x = 0; x < xLimit; x++) {
+        const i = (y * w + x) * 4;
+        r += frame.data[i];
+        g += frame.data[i + 1];
+        b += frame.data[i + 2];
+      }
+      prof[y * 3] = r / xLimit;
+      prof[y * 3 + 1] = g / xLimit;
+      prof[y * 3 + 2] = b / xLimit;
+    }
+    return prof;
+  });
+
+  // Skip an opening UI-navigation cut (e.g. tapping from Search into Reel in first 25% of frames)
+  let activeStartIdx = 0;
+  const maxEarlyCutIdx = Math.floor(frames.length * 0.3);
+  for (let f = 1; f <= maxEarlyCutIdx; f++) {
+    let diff = 0;
+    for (let y = Math.floor(h * 0.15); y < Math.floor(h * 0.85); y++) {
+      diff +=
+        Math.abs(profiles[f][y * 3] - profiles[f - 1][y * 3]) +
+        Math.abs(profiles[f][y * 3 + 1] - profiles[f - 1][y * 3 + 1]) +
+        Math.abs(profiles[f][y * 3 + 2] - profiles[f - 1][y * 3 + 2]);
+    }
+    const meanDiff = diff / (Math.max(1, Math.floor(h * 0.7)) * 3);
+    if (meanDiff > 28) {
+      activeStartIdx = f;
+    }
+  }
+
+  // Measure vertical shift dy between consecutive active frames using 1D row-profile matching
+  const maxShift = Math.max(6, Math.floor(h * 0.32));
+  const yMin = Math.floor(h * 0.14);
+  const yMax = Math.floor(h * 0.84);
+  const velocities: number[] = [];
+
+  for (let f = activeStartIdx + 1; f < frames.length; f++) {
+    const dt = Math.max(0.1, (timestamps[f] ?? f) - (timestamps[f - 1] ?? f - 1));
+    const p1 = profiles[f - 1];
+    const p2 = profiles[f];
+
+    let bestDy = 0;
+    let bestErr = Infinity;
+    let zeroErr = 0;
+
+    for (let dy = -maxShift; dy <= maxShift; dy++) {
+      let err = 0;
+      let cnt = 0;
+      for (let y = yMin; y < yMax; y++) {
+        const y2 = y + dy;
+        if (y2 < 0 || y2 >= h) continue;
+        err +=
+          Math.abs(p1[y * 3] - p2[y2 * 3]) +
+          Math.abs(p1[y * 3 + 1] - p2[y2 * 3 + 1]) +
+          Math.abs(p1[y * 3 + 2] - p2[y2 * 3 + 2]);
+        cnt++;
+      }
+      const meanErr = cnt > 0 ? err / (cnt * 3) : Infinity;
+      if (dy === 0) zeroErr = meanErr;
+      if (meanErr < bestErr) {
+        bestErr = meanErr;
+        bestDy = dy;
+      }
+    }
+
+    // Only accept shift if it meaningfully improves over static (dy=0)
+    if (Math.abs(bestDy) >= 2 && bestErr < zeroErr * 0.82) {
+      velocities.push((bestDy / h) / dt);
+    }
+  }
+
+  if (velocities.length < Math.max(2, Math.floor((frames.length - activeStartIdx) * 0.4))) {
+    return {
+      isVerticalScroll: false,
+      direction: "up",
+      speedNormPerSec: 0,
+      panelHeightNorm: 0.34,
+      activeStartIdx,
+    };
+  }
+
+  const upCount = velocities.filter((v) => v < -0.025).length;
+  const downCount = velocities.filter((v) => v > 0.025).length;
+  const isUp = upCount >= downCount && upCount >= Math.max(2, Math.floor(velocities.length * 0.6));
+  const isDown = downCount > upCount && downCount >= Math.max(2, Math.floor(velocities.length * 0.6));
+
+  if (!isUp && !isDown) {
+    return {
+      isVerticalScroll: false,
+      direction: "up",
+      speedNormPerSec: 0,
+      panelHeightNorm: 0.34,
+      activeStartIdx,
+    };
+  }
+
+  const dirVels = velocities.filter((v) => (isUp ? v < -0.025 : v > 0.025)).sort((a, b) => a - b);
+  const medianVel = dirVels[Math.floor(dirVels.length / 2)];
+  const speedNormPerSec = Number(Math.max(0.08, Math.min(0.45, Math.abs(medianVel))).toFixed(3));
+
+  // Estimate panel height from per-frame horizontal seam spacing in active frames
+  const spacings: number[] = [];
+  for (let f = activeStartIdx; f < frames.length; f++) {
+    const data = frames[f].data;
+    const seamRows: number[] = [];
+    for (let y = Math.floor(h * 0.08); y < Math.floor(h * 0.92); y++) {
+      let hits = 0;
+      let tot = 0;
+      for (let x = 0; x < xLimit; x += 2) {
+        const i = (y * w + x) * 4;
+        const up = ((y - 2) * w + x) * 4;
+        const g =
+          (Math.abs(data[i] - data[up]) +
+            Math.abs(data[i + 1] - data[up + 1]) +
+            Math.abs(data[i + 2] - data[up + 2])) /
+          3;
+        if (g > 18) hits++;
+        tot++;
+      }
+      if (hits / Math.max(1, tot) >= 0.48) {
+        if (seamRows.length === 0 || (y - seamRows[seamRows.length - 1]) / h >= 0.16) {
+          seamRows.push(y);
+        }
+      }
+    }
+    for (let k = 1; k < seamRows.length; k++) {
+      const sp = (seamRows[k] - seamRows[k - 1]) / h;
+      if (sp >= 0.2 && sp <= 0.55) spacings.push(sp);
+    }
+  }
+
+  spacings.sort((a, b) => a - b);
+  const panelHeightNorm =
+    spacings.length > 0
+      ? Number(spacings[Math.floor(spacings.length / 2)].toFixed(3))
+      : 0.34;
+
+  return {
+    isVerticalScroll: true,
+    direction: isUp ? "up" : "down",
+    speedNormPerSec,
+    panelHeightNorm,
+    activeStartIdx,
+  };
+}
+
+/**
  * Main Layout-Locked Reference Template Extraction Engine.
  * Converts sampled frames + scene boundaries into an editable LayoutLockedSlot[]
  * template that exists independently of user replacement media.
@@ -600,6 +790,8 @@ export function extractLayoutLockedTemplate(params: {
 
   const { horizontalSplits, verticalSplits, boundaryConfidence } =
     detectPersistentSplitBoundaries(frames);
+
+  const verticalScroll = detectContinuousVerticalScroll(frames, timestamps);
 
   // Measure overall frame-to-frame optical flow trajectory (e.g. upward scroll ty < 0)
   const motionVectors: MotionVectorEstimate[] = [];
@@ -635,9 +827,115 @@ export function extractLayoutLockedTemplate(params: {
   let detectedLayoutPattern: ReferenceLayoutPattern = "fullscreen";
   let isTrueProgressiveCollage = false;
 
-  // Case 1: Persistent structural grid/split boundaries detected (e.g. 3 stacked horizontal,
-  // 2 stacked, vertical split screen, 2x2 grid, asymmetric splits, nested splits)
-  if (horizontalSplits.length > 0 || verticalSplits.length > 0) {
+  // Case 0: Continuous Vertical Scrolling Multi-Frame Stack (e.g. 3+ stacked panels
+  // scrolling continuously upward as new frames enter from the bottom)
+  if (verticalScroll.isVerticalScroll && verticalSplits.length === 0) {
+    detectedLayoutPattern = "multi-panel";
+    const panelH = verticalScroll.panelHeightNorm;
+    const speed = verticalScroll.speedNormPerSec;
+    const isUp = verticalScroll.direction === "up";
+    const slotInterval = Number((panelH / Math.max(0.08, speed)).toFixed(2));
+
+    // Start with 3 visible panels at t=0 (centered at panelH*0.5, panelH*1.5, panelH*2.5)
+    // and continue spawning new frames seamlessly edge-to-edge through durationSec
+    const initialCount = Math.ceil(1 / panelH);
+    const futureCount = Math.ceil(durationSec / Math.max(0.4, slotInterval)) + 1;
+    const totalScrollSlots = Math.max(6, Math.min(18, initialCount + futureCount));
+
+    for (let i = 0; i < totalScrollSlots; i++) {
+      const yAtZero = isUp
+        ? panelH * (i + 0.5)
+        : 1 - panelH * (i + 0.5);
+      const yExit = isUp ? -panelH * 0.55 : 1 + panelH * 0.55;
+      const yEnter = isUp ? 1 + panelH * 0.55 : -panelH * 0.55;
+
+      let startTimeSec = 0;
+      let startY = yAtZero;
+      if (isUp && yAtZero > yEnter) {
+        startTimeSec = Number(((yAtZero - yEnter) / speed).toFixed(2));
+        startY = yEnter;
+      } else if (!isUp && yAtZero < yEnter) {
+        startTimeSec = Number(((yEnter - yAtZero) / speed).toFixed(2));
+        startY = yEnter;
+      }
+
+      if (startTimeSec >= durationSec - 0.1) break;
+
+      const distToExit = Math.abs(startY - yExit);
+      const endTimeSec = Number(
+        Math.min(durationSec, startTimeSec + distToExit / speed).toFixed(2)
+      );
+      const actualEndY = isUp
+        ? Number((startY - (endTimeSec - startTimeSec) * speed).toFixed(3))
+        : Number((startY + (endTimeSec - startTimeSec) * speed).toFixed(3));
+
+      slots.push({
+        slotId: `scroll-slot-${i + 1}`,
+        slotIndex: i,
+        x: 0.5,
+        y: Number(((startY + actualEndY) / 2).toFixed(3)),
+        widthNorm: 1,
+        heightNorm: panelH,
+        aspectRatio: Number((1 / Math.max(0.05, panelH)).toFixed(3)),
+        rotationDeg: 0,
+        activeRange: {
+          startTimeSec,
+          endTimeSec,
+        },
+        geometryKeyframes: [
+          {
+            timeSec: startTimeSec,
+            x: 0.5,
+            y: Number(startY.toFixed(3)),
+            widthNorm: 1,
+            heightNorm: panelH,
+            rotationDeg: 0,
+            opacity: 1,
+            clipProgress: 1,
+            easing: "linear",
+          },
+          {
+            timeSec: endTimeSec,
+            x: 0.5,
+            y: actualEndY,
+            widthNorm: 1,
+            heightNorm: panelH,
+            rotationDeg: 0,
+            opacity: 1,
+            clipProgress: 1,
+            easing: "linear",
+          },
+        ],
+        mediaAssignments: [
+          {
+            timeSec: startTimeSec,
+            endTimeSec,
+            mediaIndex: i,
+            transitionIn: "fade-in",
+            confidence: 0.92,
+          },
+        ],
+        clippingMask: {
+          maskType: "none",
+          progression: [{ timeSec: startTimeSec, widthNorm: 1, heightNorm: panelH, clipProgress: 1 }],
+        },
+        zIndex: 2 + (i % 4),
+        parentCompositionId: "root",
+        motionTrajectory: {
+          tx: 0,
+          ty: Number((actualEndY - startY).toFixed(3)),
+          scale: 1,
+          rotationDeg: 0,
+          easing: "linear",
+        },
+        transitionIn: "fade-in",
+        transitionOut: "fade-out",
+        preferredOrientation: "landscape",
+        confidence: 0.9,
+        scrollDirection: verticalScroll.direction,
+      });
+    }
+  } else if (horizontalSplits.length > 0 || verticalSplits.length > 0) {
     const yEdges = [0, ...horizontalSplits.map((s) => s.centerNorm), 1];
     const xEdges = [0, ...verticalSplits.map((s) => s.centerNorm), 1];
 

@@ -192,10 +192,16 @@ function buildLayoutLockedCompositionLayers(params: {
       const mediaId = safeMediaIds[ev.mediaIndex % safeMediaIds.length];
       const analysis = mediaAnalyses[mediaId];
 
+      const hasScrollKeyframes =
+        Boolean(slot.scrollDirection) &&
+        slot.geometryKeyframes.length >= 2 &&
+        assignments.length === 1;
+
       const hasMeasuredMotion =
-        Math.abs(slot.motionTrajectory.tx) > 0.01 ||
-        Math.abs(slot.motionTrajectory.ty) > 0.01 ||
-        Math.abs(slot.motionTrajectory.scale - 1) > 0.01;
+        !hasScrollKeyframes &&
+        (Math.abs(slot.motionTrajectory.tx) > 0.01 ||
+          Math.abs(slot.motionTrajectory.ty) > 0.01 ||
+          Math.abs(slot.motionTrajectory.scale - 1) > 0.01);
 
       const startX = Number((cx - slot.motionTrajectory.tx * 0.5).toFixed(3));
       const endX = Number((cx + slot.motionTrajectory.tx * 0.5).toFixed(3));
@@ -203,7 +209,20 @@ function buildLayoutLockedCompositionLayers(params: {
       const endY = Number((cy + slot.motionTrajectory.ty * 0.5).toFixed(3));
 
       const kfs: CompositionKeyframe[] =
-        !hasMeasuredMotion && slot.geometryKeyframes.length >= 2 && assignments.length === 1
+        hasScrollKeyframes
+          ? slot.geometryKeyframes.map((gk) => ({
+              timeOffsetSec: Number(
+                Math.max(0, Math.min(dur, gk.timeSec * durationScale - sTime)).toFixed(2)
+              ),
+              x: gk.x,
+              y: gk.y,
+              scale: 1,
+              rotationDeg: gk.rotationDeg,
+              opacity: gk.opacity,
+              clipProgress: gk.clipProgress,
+              easing: "linear",
+            }))
+          : !hasMeasuredMotion && slot.geometryKeyframes.length >= 2 && assignments.length === 1
           ? slot.geometryKeyframes.map((gk) => ({
               timeOffsetSec: Number(
                 Math.max(0, Math.min(dur, gk.timeSec * durationScale - sTime)).toFixed(2)
