@@ -120,6 +120,9 @@ export function HomeVoiceExperience({ templates }: HomeVoiceExperienceProps) {
   const [syncPlaying, setSyncPlaying] = useState<boolean>(false);
   const [refOccasionId, setRefOccasionId] = useState<string>("custom");
   const [refTitle, setRefTitle] = useState<string>("");
+  const [showTemplateCode, setShowTemplateCode] = useState<boolean>(false);
+  const [templateCodeDraft, setTemplateCodeDraft] = useState<string>("");
+  const [templateCodeError, setTemplateCodeError] = useState<string | null>(null);
   const [refLocalCoverUrl, setRefLocalCoverUrl] = useState<string | null>(null);
   const [personalizedRecCovers, setPersonalizedRecCovers] = useState<
     Record<string, string>
@@ -1096,7 +1099,7 @@ export function HomeVoiceExperience({ templates }: HomeVoiceExperienceProps) {
                 }
                 className={`min-h-[44px] rounded-xl border px-4 text-sm font-semibold transition-colors ${
                   refBlueprint.recreationMode !== "inspired_by_reference"
-                    ? "border-[#692D50] bg-[#EBC6D4]/30 text-[#692D50]"
+                    ? "border-[#5B3E96] bg-[#EDE8F8] text-[#5B3E96]"
                     : "border-[#E6DDD0] bg-[#FAF6EF] text-[#302536]"
                 }`}
               >
@@ -1111,7 +1114,7 @@ export function HomeVoiceExperience({ templates }: HomeVoiceExperienceProps) {
                 }
                 className={`min-h-[44px] rounded-xl border px-4 text-sm font-semibold transition-colors ${
                   refPrefs.simplerMode
-                    ? "border-[#692D50] bg-[#EBC6D4]/30 text-[#692D50]"
+                    ? "border-[#5B3E96] bg-[#EDE8F8] text-[#5B3E96]"
                     : "border-[#E6DDD0] bg-[#FAF6EF] text-[#302536]"
                 }`}
               >
@@ -1129,7 +1132,7 @@ export function HomeVoiceExperience({ templates }: HomeVoiceExperienceProps) {
                         : 20,
                   }))
                 }
-                className="min-h-[44px] rounded-xl border border-[#E6DDD0] bg-[#FAF6EF] px-4 text-sm font-semibold text-[#302536] hover:border-[#692D50]"
+                className="min-h-[44px] rounded-xl border border-[#E6DDD0] bg-[#FAF6EF] px-4 text-sm font-semibold text-[#302536] hover:border-[#5B3E96]"
               >
                 Change the pacing
               </button>
@@ -1146,9 +1149,38 @@ export function HomeVoiceExperience({ templates }: HomeVoiceExperienceProps) {
                     };
                   })
                 }
-                className="min-h-[44px] rounded-xl border border-[#E6DDD0] bg-[#FAF6EF] px-4 text-sm font-semibold text-[#302536] hover:border-[#692D50]"
+                className="min-h-[44px] rounded-xl border border-[#E6DDD0] bg-[#FAF6EF] px-4 text-sm font-semibold text-[#302536] hover:border-[#5B3E96]"
               >
                 Format: {refPrefs.aspectRatioOverride ?? refBlueprint.aspectRatio}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const next = !showTemplateCode;
+                  setShowTemplateCode(next);
+                  if (next) {
+                    setTemplateCodeDraft(
+                      JSON.stringify(
+                        {
+                          layoutLockedSlots: refBlueprint.layoutLockedSlots ?? [],
+                          extractedTextOverlays: refBlueprint.extractedTextOverlays ?? [],
+                          recommendedOutputDurationSec:
+                            refBlueprint.recommendedOutputDurationSec,
+                        },
+                        null,
+                        2
+                      )
+                    );
+                    setTemplateCodeError(null);
+                  }
+                }}
+                className={`min-h-[44px] rounded-xl border px-4 text-sm font-semibold transition-colors ${
+                  showTemplateCode
+                    ? "border-[#5B3E96] bg-[#EDE8F8] text-[#5B3E96]"
+                    : "border-[#E6DDD0] bg-[#FAF6EF] text-[#302536] hover:border-[#5B3E96]"
+                }`}
+              >
+                {showTemplateCode ? "Hide Template Code" : "Edit Template Code"}
               </button>
               <button
                 type="button"
@@ -1160,6 +1192,173 @@ export function HomeVoiceExperience({ templates }: HomeVoiceExperienceProps) {
               >
                 Choose another style
               </button>
+            </div>
+
+            {/* Editable Reference Template & Overlay Text Controls */}
+            <div className="mt-4 rounded-2xl border border-[#E6DDD0] bg-[#FAF6EF]/70 p-4">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <p className="text-xs font-semibold uppercase tracking-wide text-[#5B3E96]">
+                    Extracted Reference Template ({refBlueprint.layoutLockedSlots?.length ?? 0} Regions)
+                  </p>
+                  <p className="text-xs text-[#5B4B63]">
+                    Customize overlay text, snap region layout, or edit the generated template code directly.
+                  </p>
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {(
+                    [
+                      { id: "3-stacked", label: "3 Stacked", count: 3, vertical: false },
+                      { id: "2-stacked", label: "2 Stacked", count: 2, vertical: false },
+                      { id: "2-split", label: "2 Split", count: 2, vertical: true },
+                    ] as const
+                  ).map((preset) => (
+                    <button
+                      key={preset.id}
+                      type="button"
+                      onClick={() => {
+                        const dur = refBlueprint.referenceDurationSec || 10;
+                        const slots = Array.from({ length: preset.count }, (_, idx) => {
+                          const span = Number((1 / preset.count).toFixed(3));
+                          const pos = Number(((idx + 0.5) / preset.count).toFixed(3));
+                          const x = preset.vertical ? pos : 0.5;
+                          const y = preset.vertical ? 0.5 : pos;
+                          const w = preset.vertical ? span : 1;
+                          const h = preset.vertical ? 1 : span;
+                          return {
+                            slotId: `slot-${idx + 1}`,
+                            slotIndex: idx,
+                            x,
+                            y,
+                            widthNorm: w,
+                            heightNorm: h,
+                            aspectRatio: Number((w / h).toFixed(3)),
+                            rotationDeg: 0,
+                            activeRange: { startTimeSec: 0, endTimeSec: dur },
+                            geometryKeyframes: [
+                              {
+                                timeSec: 0,
+                                x,
+                                y,
+                                widthNorm: w,
+                                heightNorm: h,
+                                rotationDeg: 0,
+                                opacity: 1,
+                                clipProgress: 1,
+                                easing: "linear" as const,
+                              },
+                            ],
+                            mediaAssignments: [
+                              {
+                                timeSec: 0,
+                                endTimeSec: dur,
+                                mediaIndex: idx,
+                                transitionIn: "fade-in" as const,
+                                confidence: 1,
+                              },
+                            ],
+                            clippingMask: { maskType: "none" as const, progression: [] },
+                            zIndex: 2 + idx,
+                            parentCompositionId: "root",
+                            motionTrajectory: {
+                              tx: 0,
+                              ty: 0,
+                              scale: 1,
+                              rotationDeg: 0,
+                              easing: "linear" as const,
+                            },
+                            transitionIn: "fade-in" as const,
+                            transitionOut: "fade-out" as const,
+                            preferredOrientation: preset.vertical
+                              ? ("portrait" as const)
+                              : ("landscape" as const),
+                            confidence: 1,
+                          };
+                        });
+                        setRefBlueprint((prev) => {
+                          if (!prev) return prev;
+                          const updated = {
+                            ...prev,
+                            isProgressiveCollage: false,
+                            layoutPatterns: [
+                              preset.vertical ? ("split-screen" as const) : ("multi-panel" as const),
+                            ],
+                            layoutLockedSlots: slots,
+                          };
+                          session?.setReferenceBlueprint(updated);
+                          return updated;
+                        });
+                      }}
+                      className="rounded-lg border border-[#E6DDD0] bg-white px-2.5 py-1 text-xs font-medium text-[#302536] hover:border-[#5B3E96] hover:text-[#5B3E96]"
+                    >
+                      {preset.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="mt-3 flex flex-col gap-2 sm:flex-row sm:items-center">
+                <label className="text-xs font-medium text-[#302536]">
+                  Overlay Text:
+                </label>
+                <input
+                  type="text"
+                  value={refTitle}
+                  onChange={(e) => setRefTitle(e.target.value)}
+                  placeholder="Optional title at extracted placement (e.g. Happy Birthday)"
+                  className="flex-1 rounded-xl border border-[#E6DDD0] bg-white px-3 py-1.5 text-xs text-[#302536] focus:border-[#5B3E96] focus:outline-none"
+                />
+              </div>
+
+              {showTemplateCode && (
+                <div className="mt-3 space-y-2">
+                  <textarea
+                    value={templateCodeDraft}
+                    onChange={(e) => setTemplateCodeDraft(e.target.value)}
+                    rows={8}
+                    className="w-full rounded-xl border border-[#E6DDD0] bg-white p-3 font-mono text-[11px] text-[#302536] focus:border-[#5B3E96] focus:outline-none"
+                  />
+                  {templateCodeError && (
+                    <p className="text-xs text-red-600">{templateCodeError}</p>
+                  )}
+                  <div className="flex justify-end gap-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        try {
+                          const parsed = JSON.parse(templateCodeDraft);
+                          setRefBlueprint((prev) => {
+                            if (!prev) return prev;
+                            const updated = {
+                              ...prev,
+                              layoutLockedSlots: Array.isArray(parsed.layoutLockedSlots)
+                                ? parsed.layoutLockedSlots
+                                : prev.layoutLockedSlots,
+                              extractedTextOverlays: Array.isArray(parsed.extractedTextOverlays)
+                                ? parsed.extractedTextOverlays
+                                : prev.extractedTextOverlays,
+                              recommendedOutputDurationSec:
+                                typeof parsed.recommendedOutputDurationSec === "number"
+                                  ? parsed.recommendedOutputDurationSec
+                                  : prev.recommendedOutputDurationSec,
+                            };
+                            session?.setReferenceBlueprint(updated);
+                            return updated;
+                          });
+                          setTemplateCodeError(null);
+                        } catch (err) {
+                          setTemplateCodeError(
+                            err instanceof Error ? err.message : "Invalid JSON"
+                          );
+                        }
+                      }}
+                      className="rounded-xl bg-[#5B3E96] px-4 py-1.5 text-xs font-semibold text-white hover:bg-[#4A307D]"
+                    >
+                      Apply Template Code
+                    </button>
+                  </div>
+                </div>
+              )}
             </div>
           </div>
         )}

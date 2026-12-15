@@ -374,4 +374,50 @@ describe("Phase 9.2 Layout-Locked Reference Recreation & Template Renames", () =
     const content = detectReferenceContentRegion(srFrames, w, h);
     expect(content.contentBox.heightNorm).toBeLessThanOrEqual(0.95);
   });
+
+  it("extracts 3 stacked horizontal panels even with H.264-feathered seams and centered text overlay", () => {
+    const w = 108;
+    const h = 192;
+    const timestamps = [0, 1, 2, 3, 4];
+    // Simulate textured photos + 2px feathered seams at y=62 and y=128 + centered text overlay
+    const frames = timestamps.map((t) =>
+      makeFrame(w, h, (x, y) => {
+        // Textured panel 1 (0..61), panel 2 (63..127), panel 3 (129..191)
+        const noise = ((x * 13 + y * 7) % 18) - 9;
+        let base: [number, number, number];
+        if (y < 61) {
+          base = [145 + noise, 105 + noise, 85 + noise];
+        } else if (y === 61 || y === 62) {
+          // 2px feathered seam
+          base = [115, 95, 85];
+        } else if (y < 127) {
+          base = t >= 2 ? [75 + noise, 125 + noise, 165 + noise] : [85 + noise, 95 + noise, 105 + noise];
+        } else if (y === 127 || y === 128) {
+          base = [125, 110, 95];
+        } else {
+          base = [175 + noise, 130 + noise, 80 + noise];
+        }
+        // Centered golden text strokes around y=88..104
+        if (y >= 88 && y <= 104 && x >= 24 && x <= 84 && (x + y) % 5 === 0) {
+          return [240, 200, 95];
+        }
+        return base;
+      })
+    );
+
+    const layout = extractLayoutLockedTemplate({
+      frames,
+      timestamps,
+      durationSec: 5,
+      scenes: DEFAULT_SCENES,
+      extractedLayers: [],
+    });
+
+    expect(layout.isTrueProgressiveCollage).toBe(false);
+    expect(layout.layoutLockedSlots).toHaveLength(3);
+    expect(layout.layoutLockedSlots[0].y).toBeLessThan(0.25);
+    expect(layout.layoutLockedSlots[1].y).toBeGreaterThan(0.38);
+    expect(layout.layoutLockedSlots[1].y).toBeLessThan(0.62);
+    expect(layout.layoutLockedSlots[2].y).toBeGreaterThan(0.75);
+  });
 });

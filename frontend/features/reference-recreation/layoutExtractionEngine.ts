@@ -86,25 +86,29 @@ export function detectPersistentSplitBoundaries(
   const rw = Math.max(8, rx1 - rx0);
   const rh = Math.max(8, ry1 - ry0);
 
-  const rowScores = new Float32Array(rh);
+  const rowEdge = new Float32Array(rh);
+  const rowContrast = new Float32Array(rh);
   const rowUniform = new Float32Array(rh);
-  const colScores = new Float32Array(rw);
+  const colEdge = new Float32Array(rw);
+  const colContrast = new Float32Array(rw);
   const colUniform = new Float32Array(rw);
 
-  const sampleStepX = Math.max(1, Math.floor(rw / 64));
-  const sampleStepY = Math.max(1, Math.floor(rh / 64));
+  const sampleStepX = Math.max(1, Math.floor(rw / 72));
+  const sampleStepY = Math.max(1, Math.floor(rh / 72));
 
   for (let f = 0; f < frames.length; f++) {
     const data = frames[f].data;
     const prevData = f > 0 ? frames[f - 1].data : null;
 
-    // Row analysis
-    for (let ry = 1; ry < rh - 1; ry++) {
+    // Row analysis (uses 1px & 2px vertical span to catch H.264-feathered seams)
+    for (let ry = 2; ry < rh - 2; ry++) {
       const y = ry0 + ry;
       let edgeHits = 0;
       let edgeTotal = 0;
       let uniformHits = 0;
       let tempJumpHits = 0;
+      let aboveR = 0, aboveG = 0, aboveB = 0;
+      let belowR = 0, belowG = 0, belowB = 0;
 
       const refIdx = (y * w + rx0 + Math.floor(rw * 0.1)) * 4;
       const refR = data[refIdx];
@@ -114,14 +118,29 @@ export function detectPersistentSplitBoundaries(
       for (let rx = 0; rx < rw; rx += sampleStepX) {
         const x = rx0 + rx;
         const idx = (y * w + x) * 4;
-        const upIdx = ((y - 1) * w + x) * 4;
+        const up1 = ((y - 1) * w + x) * 4;
+        const up2 = ((y - 2) * w + x) * 4;
+        const dn1 = ((y + 1) * w + x) * 4;
+        const dn2 = ((y + 2) * w + x) * 4;
 
-        const grad =
-          (Math.abs(data[idx] - data[upIdx]) +
-            Math.abs(data[idx + 1] - data[upIdx + 1]) +
-            Math.abs(data[idx + 2] - data[upIdx + 2])) /
+        const g1 =
+          (Math.abs(data[idx] - data[up1]) +
+            Math.abs(data[idx + 1] - data[up1 + 1]) +
+            Math.abs(data[idx + 2] - data[up1 + 2])) /
           3;
-        if (grad > 20) edgeHits++;
+        const g2 =
+          (Math.abs(data[dn1] - data[up1]) +
+            Math.abs(data[dn1 + 1] - data[up1 + 1]) +
+            Math.abs(data[dn1 + 2] - data[up1 + 2])) /
+          3;
+        if (Math.max(g1, g2 * 0.9) > 14) edgeHits++;
+
+        aboveR += data[up2];
+        aboveG += data[up2 + 1];
+        aboveB += data[up2 + 2];
+        belowR += data[dn2];
+        belowG += data[dn2 + 1];
+        belowB += data[dn2 + 2];
 
         const uDiff =
           (Math.abs(data[idx] - refR) +
@@ -137,11 +156,11 @@ export function detectPersistentSplitBoundaries(
               Math.abs(data[idx + 2] - prevData[idx + 2])) /
             3;
           const dtUp =
-            (Math.abs(data[upIdx] - prevData[upIdx]) +
-              Math.abs(data[upIdx + 1] - prevData[upIdx + 1]) +
-              Math.abs(data[upIdx + 2] - prevData[upIdx + 2])) /
+            (Math.abs(data[up2] - prevData[up2]) +
+              Math.abs(data[up2 + 1] - prevData[up2 + 1]) +
+              Math.abs(data[up2 + 2] - prevData[up2 + 2])) /
             3;
-          if (Math.abs(dtCurr - dtUp) > 16) tempJumpHits++;
+          if (Math.abs(dtCurr - dtUp) > 14) tempJumpHits++;
         }
 
         edgeTotal++;
@@ -150,24 +169,26 @@ export function detectPersistentSplitBoundaries(
       const edgeRatio = edgeHits / Math.max(1, edgeTotal);
       const uRatio = uniformHits / Math.max(1, edgeTotal);
       const tRatio = prevData ? tempJumpHits / Math.max(1, edgeTotal) : 0;
+      const bandColorDiff =
+        (Math.abs(aboveR - belowR) +
+          Math.abs(aboveG - belowG) +
+          Math.abs(aboveB - belowB)) /
+        Math.max(1, edgeTotal * 3);
 
       rowUniform[ry] += uRatio;
-      // A structural horizontal seam has either high full-span edge or temporal discontinuity
-      // (uniformity alone is only used to measure thin gutter width around a detected seam)
-      const score = Math.max(
-        edgeRatio > 0.65 ? edgeRatio : 0,
-        tRatio > 0.55 ? tRatio * 0.92 : 0
-      );
-      rowScores[ry] += score;
+      rowContrast[ry] += Math.min(1, bandColorDiff / 36);
+      rowEdge[ry] += Math.max(edgeRatio, tRatio * 0.95);
     }
 
-    // Column analysis
-    for (let rx = 1; rx < rw - 1; rx++) {
+    // Column analysis (uses 1px & 2px horizontal span)
+    for (let rx = 2; rx < rw - 2; rx++) {
       const x = rx0 + rx;
       let edgeHits = 0;
       let edgeTotal = 0;
       let uniformHits = 0;
       let tempJumpHits = 0;
+      let leftR = 0, leftG = 0, leftB = 0;
+      let rightR = 0, rightG = 0, rightB = 0;
 
       const refIdx = ((ry0 + Math.floor(rh * 0.1)) * w + x) * 4;
       const refR = data[refIdx];
@@ -177,14 +198,29 @@ export function detectPersistentSplitBoundaries(
       for (let ry = 0; ry < rh; ry += sampleStepY) {
         const y = ry0 + ry;
         const idx = (y * w + x) * 4;
-        const leftIdx = (y * w + (x - 1)) * 4;
+        const lf1 = (y * w + (x - 1)) * 4;
+        const lf2 = (y * w + (x - 2)) * 4;
+        const rt1 = (y * w + (x + 1)) * 4;
+        const rt2 = (y * w + (x + 2)) * 4;
 
-        const grad =
-          (Math.abs(data[idx] - data[leftIdx]) +
-            Math.abs(data[idx + 1] - data[leftIdx + 1]) +
-            Math.abs(data[idx + 2] - data[leftIdx + 2])) /
+        const g1 =
+          (Math.abs(data[idx] - data[lf1]) +
+            Math.abs(data[idx + 1] - data[lf1 + 1]) +
+            Math.abs(data[idx + 2] - data[lf1 + 2])) /
           3;
-        if (grad > 20) edgeHits++;
+        const g2 =
+          (Math.abs(data[rt1] - data[lf1]) +
+            Math.abs(data[rt1 + 1] - data[lf1 + 1]) +
+            Math.abs(data[rt1 + 2] - data[lf1 + 2])) /
+          3;
+        if (Math.max(g1, g2 * 0.9) > 14) edgeHits++;
+
+        leftR += data[lf2];
+        leftG += data[lf2 + 1];
+        leftB += data[lf2 + 2];
+        rightR += data[rt2];
+        rightG += data[rt2 + 1];
+        rightB += data[rt2 + 2];
 
         const uDiff =
           (Math.abs(data[idx] - refR) +
@@ -200,11 +236,11 @@ export function detectPersistentSplitBoundaries(
               Math.abs(data[idx + 2] - prevData[idx + 2])) /
             3;
           const dtLeft =
-            (Math.abs(data[leftIdx] - prevData[leftIdx]) +
-              Math.abs(data[leftIdx + 1] - prevData[leftIdx + 1]) +
-              Math.abs(data[leftIdx + 2] - prevData[leftIdx + 2])) /
+            (Math.abs(data[lf2] - prevData[lf2]) +
+              Math.abs(data[lf2 + 1] - prevData[lf2 + 1]) +
+              Math.abs(data[lf2 + 2] - prevData[lf2 + 2])) /
             3;
-          if (Math.abs(dtCurr - dtLeft) > 16) tempJumpHits++;
+          if (Math.abs(dtCurr - dtLeft) > 14) tempJumpHits++;
         }
 
         edgeTotal++;
@@ -213,17 +249,55 @@ export function detectPersistentSplitBoundaries(
       const edgeRatio = edgeHits / Math.max(1, edgeTotal);
       const uRatio = uniformHits / Math.max(1, edgeTotal);
       const tRatio = prevData ? tempJumpHits / Math.max(1, edgeTotal) : 0;
+      const bandColorDiff =
+        (Math.abs(leftR - rightR) +
+          Math.abs(leftG - rightG) +
+          Math.abs(leftB - rightB)) /
+        Math.max(1, edgeTotal * 3);
 
       colUniform[rx] += uRatio;
-      const score = Math.max(
-        edgeRatio > 0.65 ? edgeRatio : 0,
-        tRatio > 0.55 ? tRatio * 0.92 : 0
-      );
-      colScores[rx] += score;
+      colContrast[rx] += Math.min(1, bandColorDiff / 36);
+      colEdge[rx] += Math.max(edgeRatio, tRatio * 0.95);
     }
   }
 
   const nFrames = frames.length;
+  // Compute prominence-based split scores: a real panel seam is a sharp spike above
+  // the surrounding ±6px photographic texture baseline.
+  const buildProminence = (
+    edges: Float32Array,
+    contrasts: Float32Array,
+    uniforms: Float32Array,
+    len: number
+  ) => {
+    const out = new Float32Array(len);
+    for (let i = 4; i < len - 4; i++) {
+      const meanE = edges[i] / nFrames;
+      const meanC = contrasts[i] / nFrames;
+      let bgSum = 0;
+      let bgCnt = 0;
+      for (let d = 3; d <= 8; d++) {
+        if (i - d >= 0) { bgSum += edges[i - d] / nFrames; bgCnt++; }
+        if (i + d < len) { bgSum += edges[i + d] / nFrames; bgCnt++; }
+      }
+      const bg = bgCnt > 0 ? bgSum / bgCnt : 0;
+      const prominence = Math.max(0, meanE - bg);
+      const sideTextured =
+        uniforms[i - 4] / nFrames < 0.8 && uniforms[i + 4] / nFrames < 0.8;
+      // Full-span seam (>= 62% width/height) OR textured-photo feathered seam (>= 40% with prominence)
+      if (
+        meanE >= 0.62 ||
+        (sideTextured && meanE >= 0.4 && prominence >= 0.16) ||
+        (sideTextured && meanE >= 0.34 && meanC >= 0.32 && prominence >= 0.12)
+      ) {
+        out[i] = Math.min(1, Math.max(meanE, prominence * 1.6 + meanC * 0.35)) * nFrames;
+      }
+    }
+    return out;
+  };
+
+  const rowScores = buildProminence(rowEdge, rowContrast, rowUniform, rh);
+  const colScores = buildProminence(colEdge, colContrast, colUniform, rw);
   const extractPeaks = (
     scores: Float32Array,
     uniforms: Float32Array,
@@ -435,9 +509,10 @@ export function extractTextOverlays(
   const h = f.height;
   if (w < 24 || h < 24) return [];
 
-  // Check top and bottom caption bands (avoiding platform UI already cropped out)
+  // Check top, center, and bottom bands (avoiding platform UI already cropped out)
   const bands = [
     { id: "text-top", y0: 0.04, y1: 0.16, yNorm: 0.1 },
+    { id: "text-center", y0: 0.42, y1: 0.58, yNorm: 0.5 },
     { id: "text-bottom", y0: 0.84, y1: 0.96, yNorm: 0.9 },
   ];
 
