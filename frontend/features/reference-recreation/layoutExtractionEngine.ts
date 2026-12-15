@@ -1,3 +1,8 @@
+import {
+  summarizeSegmentTrajectory,
+  trackBlockMotion,
+  type MotionVectorEstimate,
+} from "@/features/reference-recreation/motionTracker";
 import type {
   ExtractedLayer,
   ExtractedMaskGeometry,
@@ -596,6 +601,36 @@ export function extractLayoutLockedTemplate(params: {
   const { horizontalSplits, verticalSplits, boundaryConfidence } =
     detectPersistentSplitBoundaries(frames);
 
+  // Measure overall frame-to-frame optical flow trajectory (e.g. upward scroll ty < 0)
+  const motionVectors: MotionVectorEstimate[] = [];
+  for (let f = 1; f < frames.length; f++) {
+    motionVectors.push(
+      trackBlockMotion(frames[f - 1], frames[f], timestamps[f] ?? f * 0.5)
+    );
+  }
+  const globalTraj = summarizeSegmentTrajectory(motionVectors);
+  const avgMotionConf =
+    motionVectors.length > 0
+      ? motionVectors.reduce((a, v) => a + v.confidence, 0) / motionVectors.length
+      : 0;
+  const hasUpwardScene = scenes.some((s) => s.motionType === "pan-up");
+  const highConfVectors = motionVectors.filter((v) => v.confidence >= 0.72).length;
+  const hasRealMotion = avgMotionConf >= 0.7 && highConfVectors >= 2;
+  const measuredTy =
+    hasRealMotion && Math.abs(globalTraj.totalTy) > 0.06
+      ? Number(Math.max(-0.55, Math.min(0.55, globalTraj.totalTy * 1.8)).toFixed(3))
+      : hasUpwardScene
+        ? -0.22
+        : 0;
+  const measuredTx =
+    hasRealMotion && Math.abs(globalTraj.totalTx) > 0.06
+      ? Number(Math.max(-0.45, Math.min(0.45, globalTraj.totalTx * 1.8)).toFixed(3))
+      : 0;
+  const measuredScale =
+    hasRealMotion && Math.abs(globalTraj.netScale - 1) > 0.04
+      ? Number(Math.max(0.9, Math.min(1.18, globalTraj.netScale)).toFixed(3))
+      : 1;
+
   const slots: LayoutLockedSlot[] = [];
   let detectedLayoutPattern: ReferenceLayoutPattern = "fullscreen";
   let isTrueProgressiveCollage = false;
@@ -703,9 +738,9 @@ export function extractLayoutLockedTemplate(params: {
           zIndex: 2 + slotIdx,
           parentCompositionId: "root",
           motionTrajectory: {
-            tx: 0,
-            ty: 0,
-            scale: 1,
+            tx: measuredTx,
+            ty: measuredTy,
+            scale: measuredScale,
             rotationDeg: 0,
             easing: "linear",
           },

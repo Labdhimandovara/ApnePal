@@ -1297,6 +1297,47 @@ export function HomeVoiceExperience({ templates }: HomeVoiceExperienceProps) {
                 </div>
               </div>
 
+              <div className="mt-3 flex flex-wrap items-center gap-2">
+                <span className="text-xs font-medium text-[#302536]">
+                  Motion:
+                </span>
+                {(
+                  [
+                    { id: "scroll-up", label: "Scroll Up ↑", ty: -0.42, scale: 1 },
+                    { id: "glide-up", label: "Glide Up ↑", ty: -0.18, scale: 1 },
+                    { id: "zoom-in", label: "Zoom In", ty: 0, scale: 1.08 },
+                    { id: "static", label: "Static", ty: 0, scale: 1 },
+                  ] as const
+                ).map((m) => (
+                  <button
+                    key={m.id}
+                    type="button"
+                    onClick={() => {
+                      setRefBlueprint((prev) => {
+                        if (!prev || !prev.layoutLockedSlots) return prev;
+                        const updated = {
+                          ...prev,
+                          layoutLockedSlots: prev.layoutLockedSlots.map((slot) => ({
+                            ...slot,
+                            motionTrajectory: {
+                              ...slot.motionTrajectory,
+                              ty: m.ty,
+                              scale: m.scale,
+                              easing: "linear" as const,
+                            },
+                          })),
+                        };
+                        session?.setReferenceBlueprint(updated);
+                        return updated;
+                      });
+                    }}
+                    className="rounded-lg border border-[#E6DDD0] bg-white px-2.5 py-1 text-xs font-medium text-[#302536] hover:border-[#5B3E96] hover:text-[#5B3E96]"
+                  >
+                    {m.label}
+                  </button>
+                ))}
+              </div>
+
               <div className="mt-3 flex flex-col gap-2 sm:flex-row sm:items-center">
                 <label className="text-xs font-medium text-[#302536]">
                   Overlay Text:

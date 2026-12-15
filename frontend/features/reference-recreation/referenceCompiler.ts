@@ -192,8 +192,18 @@ function buildLayoutLockedCompositionLayers(params: {
       const mediaId = safeMediaIds[ev.mediaIndex % safeMediaIds.length];
       const analysis = mediaAnalyses[mediaId];
 
+      const hasMeasuredMotion =
+        Math.abs(slot.motionTrajectory.tx) > 0.01 ||
+        Math.abs(slot.motionTrajectory.ty) > 0.01 ||
+        Math.abs(slot.motionTrajectory.scale - 1) > 0.01;
+
+      const startX = Number((cx - slot.motionTrajectory.tx * 0.5).toFixed(3));
+      const endX = Number((cx + slot.motionTrajectory.tx * 0.5).toFixed(3));
+      const startY = Number((cy - slot.motionTrajectory.ty * 0.5).toFixed(3));
+      const endY = Number((cy + slot.motionTrajectory.ty * 0.5).toFixed(3));
+
       const kfs: CompositionKeyframe[] =
-        slot.geometryKeyframes.length >= 2 && assignments.length === 1
+        !hasMeasuredMotion && slot.geometryKeyframes.length >= 2 && assignments.length === 1
           ? slot.geometryKeyframes.map((gk) => ({
               timeOffsetSec: Number(
                 Math.max(0, Math.min(dur, gk.timeSec * durationScale - sTime)).toFixed(2)
@@ -211,23 +221,23 @@ function buildLayoutLockedCompositionLayers(params: {
           : [
               {
                 timeOffsetSec: 0,
-                x: cx,
-                y: cy,
+                x: startX,
+                y: startY,
                 scale: 1,
                 rotationDeg: slot.rotationDeg,
                 opacity: aIdx === 0 ? 1 : 0.92,
                 clipProgress: 1,
-                easing: "ease-out-cubic",
+                easing: slot.motionTrajectory.easing ?? "linear",
               },
               {
                 timeOffsetSec: Number(dur.toFixed(2)),
-                x: cx,
-                y: cy,
-                scale: 1,
-                rotationDeg: slot.rotationDeg,
+                x: endX,
+                y: endY,
+                scale: slot.motionTrajectory.scale || 1,
+                rotationDeg: slot.rotationDeg + (slot.motionTrajectory.rotationDeg || 0),
                 opacity: 1,
                 clipProgress: 1,
-                easing: "linear",
+                easing: slot.motionTrajectory.easing ?? "linear",
               },
             ];
 
