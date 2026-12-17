@@ -127,6 +127,12 @@ async function main() {
   const targetIds = [
     "flash-recap",
     "sunlit-days",
+    "rolling-stack",
+    "nocturne-collage",
+    "storybook-scrapbook",
+    "beige-grid",
+    "noir-editorial",
+    "polaroid-dump",
   ];
 
   const width = 540;
@@ -145,23 +151,8 @@ async function main() {
     const timeline = buildAdaptiveTimeline({
       template: tpl,
       mediaItems,
-      videoTitle:
-        tid === "flash-recap"
-          ? "BIRTHDAY PARTY"
-          : tid === "sunlit-days"
-            ? "SUMMER days"
-            : tid === "beige-grid"
-              ? "Minimalist Lookbook"
-          : tid === "noir-editorial"
-            ? "CHEERS TO 30"
-            : tid === "polaroid-dump"
-              ? "TRAVEL DUMP"
-              : tid === "storybook-scrapbook"
-                ? "Our Chapter"
-                : tid === "nocturne-collage"
-                  ? "After Hours"
-                  : "Rolling Memories",
-      closingText: "Made with अपने Pal",
+      videoTitle: "",
+      closingText: "",
       mediaAnalyses,
       occasionId: tpl.occasion,
     });

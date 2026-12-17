@@ -355,11 +355,19 @@ export function HomeVoiceExperience({ templates }: HomeVoiceExperienceProps) {
   };
 
   const samplePreviewBundle = React.useMemo(() => {
-    const { items, imageSources } = getSampleMediaForTemplate(
-      "counting-memories",
-      "/templates/counting-memories/cover.jpg"
+    const travel = getSampleMediaForTemplate(
+      "polaroid-dump",
+      "/samples/themes/travel-dump/travel-dump-01.jpg"
     );
-    return { ids: items.map((a) => a.id), imageSources };
+    const sunlit = getSampleMediaForTemplate(
+      "sunlit-days",
+      "/samples/themes/sunlit-days/sunlit-days-01.jpg"
+    );
+    const items = [...travel.items, ...sunlit.items];
+    return {
+      ids: items.map((a) => a.id),
+      imageSources: { ...travel.imageSources, ...sunlit.imageSources },
+    };
   }, []);
 
   const [showMusicPicker, setShowMusicPicker] = useState(false);

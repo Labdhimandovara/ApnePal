@@ -6,6 +6,70 @@ export interface FlagshipSampleSet {
 }
 
 export const FLAGSHIP_SAMPLE_MEDIA: Record<string, FlagshipSampleSet> = {
+  "flash-recap": {
+    templateId: "flash-recap",
+    photos: [
+      { id: "fr-1", url: "/samples/themes/flash-recap/flash-recap-01.jpg", label: "Dinner Flash" },
+      { id: "fr-2", url: "/samples/themes/flash-recap/flash-recap-02.jpg", label: "Champagne" },
+      { id: "fr-3", url: "/samples/themes/flash-recap/flash-recap-03.jpg", label: "Beach Bonfire" },
+    ],
+  },
+  "sunlit-days": {
+    templateId: "sunlit-days",
+    photos: [
+      { id: "sd-1", url: "/samples/themes/sunlit-days/sunlit-days-01.jpg", label: "Linen Morning" },
+      { id: "sd-2", url: "/samples/themes/sunlit-days/sunlit-days-02.jpg", label: "Coastal Cliff" },
+      { id: "sd-3", url: "/samples/themes/sunlit-days/sunlit-days-03.jpg", label: "Palm Shadows" },
+      { id: "sd-4", url: "/samples/themes/sunlit-days/sunlit-days-04.jpg", label: "Ocean Table" },
+    ],
+  },
+  "polaroid-dump": {
+    templateId: "polaroid-dump",
+    photos: [
+      { id: "pd-1", url: "/samples/themes/travel-dump/travel-dump-01.jpg", label: "Beach Sunset" },
+      { id: "pd-2", url: "/samples/themes/travel-dump/travel-dump-02.jpg", label: "Alpine Lake" },
+      { id: "pd-3", url: "/samples/themes/travel-dump/travel-dump-03.jpg", label: "Garden Arch" },
+    ],
+  },
+  "beige-grid": {
+    templateId: "beige-grid",
+    photos: [
+      { id: "bg-1", url: "/samples/themes/beige-minimal/beige-minimal-01.jpg", label: "Linen Cafe" },
+      { id: "bg-2", url: "/samples/themes/beige-minimal/beige-minimal-02.jpg", label: "Analog Flatlay" },
+    ],
+  },
+  "nocturne-collage": {
+    templateId: "nocturne-collage",
+    photos: [
+      { id: "nc-1", url: "/samples/themes/nocturne/nocturne-01.jpg", label: "Rainy Neon" },
+      { id: "nc-2", url: "/samples/themes/nocturne/nocturne-02.jpg", label: "Sparklers" },
+      { id: "nc-3", url: "/samples/themes/nocturne/nocturne-03.jpg", label: "Vintage Dusk" },
+    ],
+  },
+  "rolling-stack": {
+    templateId: "rolling-stack",
+    photos: [
+      { id: "rs-1", url: "/samples/themes/rolling-stack/rolling-stack-01.jpg", label: "Milestone" },
+      { id: "rs-2", url: "/samples/themes/rolling-stack/rolling-stack-02.jpg", label: "Friends" },
+      { id: "rs-3", url: "/samples/themes/rolling-stack/rolling-stack-03.jpg", label: "Everyday" },
+    ],
+  },
+  "storybook-scrapbook": {
+    templateId: "storybook-scrapbook",
+    photos: [
+      { id: "sb-1", url: "/samples/themes/storybook/storybook-01.jpg", label: "Hands" },
+      { id: "sb-2", url: "/samples/themes/storybook/storybook-02.jpg", label: "Golden Hour" },
+      { id: "sb-3", url: "/samples/themes/storybook/storybook-03.jpg", label: "Chapter" },
+    ],
+  },
+  "noir-editorial": {
+    templateId: "noir-editorial",
+    photos: [
+      { id: "ne-1", url: "/samples/themes/noir-editorial/noir-editorial-01.jpg", label: "Portrait" },
+      { id: "ne-2", url: "/samples/themes/noir-editorial/noir-editorial-02.jpg", label: "Celebration" },
+      { id: "ne-3", url: "/samples/themes/noir-editorial/noir-editorial-03.jpg", label: "Gathering" },
+    ],
+  },
   "beyond-the-frame": {
     templateId: "beyond-the-frame",
     photos: [

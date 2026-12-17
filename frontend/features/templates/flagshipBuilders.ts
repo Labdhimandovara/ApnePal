@@ -95,6 +95,8 @@ function titleLayer(
   zIndex = 70
 ): CompositionLayer {
   const span = Math.max(0.4, end - start);
+  const hasText = Boolean(text && text.trim().length > 0);
+  const peakOpacity = hasText ? 1 : 0;
   return {
     id,
     kind: "text",
@@ -113,8 +115,8 @@ function titleLayer(
     },
     keyframes: [
       { timeOffsetSec: 0, x: 0.5, y: y + 0.02, scale: 0.94, rotationDeg: 0, opacity: 0, clipProgress: 1, easing: "linear" },
-      { timeOffsetSec: Math.min(0.35, span * 0.3), x: 0.5, y, scale: 1, rotationDeg: 0, opacity: 1, clipProgress: 1, easing: "ease-out-cubic" },
-      { timeOffsetSec: Math.max(0.38, span - 0.18), x: 0.5, y, scale: 1, rotationDeg: 0, opacity: 1, clipProgress: 1, easing: "linear" },
+      { timeOffsetSec: Math.min(0.35, span * 0.3), x: 0.5, y, scale: 1, rotationDeg: 0, opacity: peakOpacity, clipProgress: 1, easing: "ease-out-cubic" },
+      { timeOffsetSec: Math.max(0.38, span - 0.18), x: 0.5, y, scale: 1, rotationDeg: 0, opacity: peakOpacity, clipProgress: 1, easing: "linear" },
       { timeOffsetSec: span, x: 0.5, y: y - 0.015, scale: 0.98, rotationDeg: 0, opacity: 0, clipProgress: 1, easing: "ease-out-cubic" },
     ],
   };
@@ -838,26 +840,28 @@ export function buildFlagshipTemplate(params: FlagshipBuildParams): FlagshipBuil
         { timeOffsetSec: 0, x: 0.75, y: 0.5, scale: 1, rotationDeg: 0, opacity: 1, clipProgress: 1, easing: "linear" },
       ],
     });
-    layers.push({
-      id: "ne-typo-text",
-      kind: "text",
-      zIndex: 32,
-      startTimeSec: openEnd + 0.1,
-      endTimeSec: gridEnd,
-      widthNorm: 0.44,
-      heightNorm: 0.28,
-      text: `CHEERS TO ${milestoneNumber}`,
-      textStyle: {
-        fontFamily: "serif",
-        color: "#EAE2D3",
-        position: "center",
-        animation: "fade-in",
-        sizeScale: 1.05,
-      },
-      keyframes: [
-        { timeOffsetSec: 0, x: 0.75, y: 0.5, scale: 1, rotationDeg: 0, opacity: 1, clipProgress: 1, easing: "linear" },
-      ],
-    });
+    if (titleText.trim()) {
+      layers.push({
+        id: "ne-typo-text",
+        kind: "text",
+        zIndex: 32,
+        startTimeSec: openEnd + 0.1,
+        endTimeSec: gridEnd,
+        widthNorm: 0.44,
+        heightNorm: 0.28,
+        text: titleText.trim(),
+        textStyle: {
+          fontFamily: "serif",
+          color: "#EAE2D3",
+          position: "center",
+          animation: "fade-in",
+          sizeScale: 1.05,
+        },
+        keyframes: [
+          { timeOffsetSec: 0, x: 0.75, y: 0.5, scale: 1, rotationDeg: 0, opacity: 1, clipProgress: 1, easing: "linear" },
+        ],
+      });
+    }
 
     // Closing monochrome full-screen highlight
     const closeItem = nextMediaItem(cursor) ?? openItem;
@@ -1014,29 +1018,17 @@ export function buildFlagshipTemplate(params: FlagshipBuildParams): FlagshipBuil
         });
       });
 
-      if (cyc.showTitle) {
+      if (cyc.showTitle && titleText.trim()) {
         layers.push(
           titleLayer(
             `fr-title-${cIdx}`,
-            titleText || "BIRTHDAY PARTY",
+            titleText,
             cyc.start + 0.15,
             cyc.end - 0.5,
             "#F4EFE6",
             0.5,
             1.15,
             40
-          )
-        );
-        layers.push(
-          titleLayer(
-            `fr-sub-${cIdx}`,
-            "PHOTO RECAP",
-            cyc.start + 0.25,
-            cyc.end - 0.5,
-            "#F4EFE6",
-            0.84,
-            0.72,
-            42
           )
         );
       }
@@ -1158,9 +1150,11 @@ export function buildFlagshipTemplate(params: FlagshipBuildParams): FlagshipBuil
       });
     }
 
-    layers.push(
-      titleLayer("sd-title", titleText || "SUMMER days", 0.2, dur - 0.2, "#FAF8F4", 0.5, 1.1, 45)
-    );
+    if (titleText.trim()) {
+      layers.push(
+        titleLayer("sd-title", titleText, 0.2, dur - 0.2, "#FAF8F4", 0.5, 1.1, 45)
+      );
+    }
     return {
       compositionLayers: layers,
       scenes: companionScenes(mediaItems, dur, titleText, sliceDur),
@@ -1926,7 +1920,7 @@ export function buildFlagshipTemplate(params: FlagshipBuildParams): FlagshipBuil
     globalSpeedMultiplier,
   });
   const layers = res.compositionLayers.map((l) =>
-    l.id === "closing-text" ? { ...l, text: closingText || "Made with love" } : l
+    l.id === "closing-text" ? { ...l, text: closingText || "" } : l
   );
   return {
     compositionLayers: layers,

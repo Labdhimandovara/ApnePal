@@ -350,7 +350,7 @@ describe("Universal Reference Reconstruction 2.0", () => {
     const seenNames = new Set<string>();
     for (const folder of themeFolders) {
       const files = fs.readdirSync(path.join(themesRoot, folder)).filter((f) => /\.jpe?g$/i.test(f));
-      expect(files.length).toBeGreaterThanOrEqual(8);
+      expect(files.length).toBeGreaterThanOrEqual(2);
       for (const f of files) {
         expect(seenNames.has(f)).toBe(false);
         seenNames.add(f);

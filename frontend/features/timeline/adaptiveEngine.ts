@@ -283,10 +283,8 @@ export function buildAdaptiveTimeline(
 
   // Route the 12 flagship templates through buildFlagshipTemplate
   if (FLAGSHIP_12_IDS.has(template.id)) {
-    const resolvedTitle =
-      videoTitle?.trim() || occasionPreset.suggestedTitle || template.name;
-    const resolvedClosing =
-      closingText?.trim() || occasionPreset.closingMessage || "Made with love";
+    const resolvedTitle = videoTitle?.trim() || "";
+    const resolvedClosing = closingText?.trim() || "";
     const comp = buildFlagshipTemplate({
       styleId: template.id,
       mediaItems,
@@ -361,10 +359,8 @@ export function buildAdaptiveTimeline(
 
   // Backward-compatible legacy programmable styles
   if (PROGRAMMABLE_STYLE_IDS.has(template.id)) {
-    const resolvedTitle =
-      videoTitle?.trim() || occasionPreset.suggestedTitle || template.name;
-    const resolvedClosing =
-      closingText?.trim() || occasionPreset.closingMessage || "Made with love";
+    const resolvedTitle = videoTitle?.trim() || "";
+    const resolvedClosing = closingText?.trim() || "";
     const comp = buildProgrammableStyle({
       styleId: template.id,
       mediaItems,
