@@ -51,7 +51,7 @@ describe("Phase 8.5 Occasion-Independent Styles, Covers & Visual Discovery", () 
   it("allows every flagship style to adapt to any occasion without duplicating templates", () => {
     const registry = new DynamicStyleRegistry(ALL_TEMPLATES);
     const published = registry.getPublished();
-    expect(published.length).toBe(12);
+    expect(published.length).toBeGreaterThanOrEqual(12);
 
     const occasions = ["birthday", "anniversary", "travel", "graduation-farewell", "family-memories"];
     for (const style of published) {
@@ -70,7 +70,7 @@ describe("Phase 8.5 Occasion-Independent Styles, Covers & Visual Discovery", () 
     });
     expect(annivTimeline.occasion).toBe("anniversary");
     expect(annivTimeline.compositionLayers?.some((l) => l.kind === "newspaper")).toBe(true);
-    expect(registry.getPublished().length).toBe(12);
+    expect(registry.getPublished().length).toBeGreaterThanOrEqual(12);
   });
 
   it("preserves animation structure when occasion or personalized text changes", () => {

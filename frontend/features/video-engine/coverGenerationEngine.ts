@@ -36,12 +36,13 @@ export interface CoverGenerationResult {
  * best showcases the signature animation mechanism.
  */
 export const DEVELOPER_COVER_TIMESTAMP_OVERRIDES: Record<string, number> = {
-  "beyond-the-frame": 3.2,
+  "beyond-the-frame": 3.8,
+  "memoir": 2.4,
   "press-play": 3.05,
   "counting-memories": 8.6,
   "a-letter-for-you": 3.65,
   "heart-full-of-memories": 7.2,
-  "fast-film-roll": 3.6,
+  "fast-film-roll": 6.5,
   "digital-camera": 2.2,
   "torn-memories": 2.6,
   "breaking-news": 2.8,

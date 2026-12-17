@@ -17,9 +17,12 @@ import {
   drawCassettePlayerLayer,
   drawFilmStripSprockets,
   drawInstantCameraLayer,
+  drawJournalPageLayer,
+  drawLightLeakLayer,
   drawLuxuryEnvelopeLayer,
   drawNewspaperMastheadLayer,
   drawViewfinderLayer,
+  drawWashiTapeLayer,
 } from "@/features/video-engine/proceduralOverlays";
 
 function clamp01(v: number): number {
@@ -500,7 +503,39 @@ function renderCompositionLayers(
       continue;
     }
 
-    if (layer.kind === "media" && layer.mediaId) {
+    if (layer.kind === "light-leak") {
+      drawLightLeakLayer(ctx, width, height, localTime);
+      ctx.restore();
+      continue;
+    }
+
+    if (layer.kind === "journal-page") {
+      drawJournalPageLayer(ctx, width, height, layer.text || timeline.videoTitle);
+      ctx.restore();
+      continue;
+    }
+
+    if (layer.kind === "washi-tape") {
+      drawWashiTapeLayer(
+        ctx,
+        width,
+        height,
+        kf.x,
+        kf.y,
+        layer.widthNorm,
+        layer.heightNorm,
+        kf.rotationDeg,
+        layer.backgroundColor || "#D8C9ED"
+      );
+      ctx.restore();
+      continue;
+    }
+
+    if ((layer.kind === "media" || layer.kind === "double-exposure") && layer.mediaId) {
+      if (layer.kind === "double-exposure" && layer.blendMode) {
+        ctx.globalCompositeOperation =
+          layer.blendMode === "normal" ? "source-over" : layer.blendMode;
+      }
       const el = images.get(layer.mediaId);
       if (!el) {
         ctx.restore();

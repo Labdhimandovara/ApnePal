@@ -13,6 +13,17 @@ import {
   computeHeartMosaicLayout,
   computeNumberMosaicLayout,
 } from "@/features/templates/mosaicEngine";
+import {
+  buildAsymmetricEditorialGrid,
+  buildContinuousFilmStrip,
+  buildExpandingFrameReveal,
+  buildFullscreenHighlight,
+  buildLightLeakOverlay,
+  buildRhythmicMontage,
+  buildStackedMultiPanelSequence,
+  createMediaCursor,
+  nextMediaItem,
+} from "@/features/templates/editingMechanisms";
 
 export interface FlagshipBuildParams {
   styleId: string;
@@ -180,92 +191,266 @@ export function buildFlagshipTemplate(params: FlagshipBuildParams): FlagshipBuil
   const count = mediaItems.length;
   const pick = (i: number) => (count > 0 ? mediaItems[i % count].id : undefined);
 
-  // 01. Beyond the Frame — Expanding panoramic cinema strip + connected camera pan
+  // 01. Reelora (beyond-the-frame) — Phase 10 Multi-Scene Cinematic Montage
   if (styleId === "beyond-the-frame") {
     const activeFilter = filterPreset ?? "warm-editorial";
     const layers: CompositionLayer[] = [bg("#0B090D", dur)];
-    const openEnd = sc(4.8, 12);
-    layers.push(titleLayer("text-main-title", titleText, 0, openEnd, "#FAF6EF", 0.14, 1.05, 72));
+    const cursor = createMediaCursor(mediaItems, mediaAnalyses);
 
-    // Narrow horizontal strip expanding progressively into full-frame panorama
-    const stripSlots = Math.max(3, Math.min(8, Math.max(count, 3)));
-    const winStep = openEnd / stripSlots;
-    for (let i = 0; i < stripSlots; i++) {
-      const mId = pick(i);
-      if (!mId) continue;
-      const s = i * winStep;
-      const hStart = 0.16 + (i / stripSlots) * 0.64;
-      const hEnd = Math.min(1.0, 0.28 + ((i + 1) / stripSlots) * 0.72);
-      layers.push({
-        id: `btf-win-${i}`,
-        kind: "media",
-        zIndex: 15 + i,
-        startTimeSec: s,
-        endTimeSec: s + winStep,
-        widthNorm: 1.08,
-        heightNorm: 1,
-        mediaId: mId,
-        mask: "horizontal-window",
+    // 0-2s: Expanding cinematic frame + script title
+    const openEnd = sc(2.2, 20);
+    const openItem = nextMediaItem(cursor);
+    if (openItem) {
+      layers.push(
+        buildExpandingFrameReveal({
+          id: "reelora-open-frame",
+          mediaItem: openItem,
+          startTimeSec: 0,
+          endTimeSec: openEnd,
+          filterPreset: activeFilter,
+          orientation: "horizontal",
+          zIndex: 18,
+        })
+      );
+    }
+    layers.push(
+      titleLayer("text-main-title", titleText, 0.15, openEnd + 0.5, "#FAF6EF", 0.22, 1.12, 72)
+    );
+
+    // 2-5s: Three stacked/angled photographic panels with independent media changes
+    const panelsEnd = sc(5.2, 20);
+    const changesPerPanel = count >= 14 ? 2 : 1;
+    layers.push(
+      ...buildStackedMultiPanelSequence({
+        idPrefix: "reelora-panels",
+        cursor,
+        startTimeSec: openEnd,
+        endTimeSec: panelsEnd,
+        panelCount: 3,
+        changesPerPanel,
         filterPreset: activeFilter,
-        filterIntensity,
-        keyframes: [
-          { timeOffsetSec: 0, x: 0.54, y: 0.5, scale: 1.06, rotationDeg: 0, opacity: 1, clipProgress: 1, maskWidthNorm: 1, maskHeightNorm: hStart, easing: "linear" },
-          { timeOffsetSec: winStep, x: 0.46, y: 0.5, scale: 1.01, rotationDeg: 0, opacity: 1, clipProgress: 1, maskWidthNorm: 1, maskHeightNorm: hEnd, easing: "ease-out-cubic" },
-        ],
-      });
+        diagonalAngleDeg: -2.2,
+        zIndexBase: 22,
+      })
+    );
+
+    // 5-8s: Full-screen video or hero highlight
+    const hlEnd = sc(8.2, 20);
+    const videoOrHero = nextMediaItem(cursor, "video") ?? nextMediaItem(cursor);
+    if (videoOrHero) {
+      layers.push(
+        buildFullscreenHighlight({
+          id: "reelora-hero-hl",
+          mediaItem: videoOrHero,
+          startTimeSec: panelsEnd,
+          endTimeSec: hlEnd,
+          filterPreset: activeFilter,
+          zIndex: 26,
+        })
+      );
     }
 
-    // Connected panoramic side-by-side sweep across all remaining photos
-    const bodyEnd = sc(10.6, 12);
-    const bodyCount = Math.max(3, Math.min(18, count));
-    const bodyStep = (bodyEnd - openEnd) / bodyCount;
-    for (let i = 0; i < bodyCount; i++) {
-      const mId = pick(stripSlots + i);
-      if (!mId) continue;
-      const s = openEnd + i * bodyStep;
-      const panDir = i % 2 === 0 ? 1 : -1;
-      layers.push({
-        id: `btf-pano-${i}`,
-        kind: "media",
-        zIndex: 30 + i,
-        startTimeSec: s,
-        endTimeSec: Math.min(bodyEnd, s + bodyStep * 1.15),
-        widthNorm: 1.12,
-        heightNorm: 1,
-        mediaId: mId,
-        mask: "none",
+    // 8-12s: Rhythmic photographic montage scaled to available media (1..100)
+    const montageEnd = sc(12.2, 20);
+    const remainingUnused = Math.max(4, cursor.items.length - cursor.usedIds.size);
+    const cutCount = Math.max(4, Math.min(14, Math.min(remainingUnused, Math.max(5, Math.floor(count * 0.35)))));
+    layers.push(
+      ...buildRhythmicMontage({
+        idPrefix: "reelora-montage",
+        cursor,
+        startTimeSec: hlEnd,
+        endTimeSec: montageEnd,
+        cutCount,
         filterPreset: activeFilter,
-        filterIntensity,
-        keyframes: [
-          { timeOffsetSec: 0, x: 0.5 + panDir * 0.04, y: 0.5, scale: 1.05, rotationDeg: 0, opacity: 0.85, clipProgress: 1, easing: "linear" },
-          { timeOffsetSec: bodyStep, x: 0.5 - panDir * 0.04, y: 0.5, scale: 1.08, rotationDeg: 0, opacity: 1, clipProgress: 1, easing: "ease-in-out-sine" },
-        ],
-      });
+        zIndex: 28,
+      })
+    );
+    layers.push(buildLightLeakOverlay("reelora-leak-1", hlEnd, montageEnd, 64));
+
+    // 12-15s: Asymmetric editorial composition
+    const editorialEnd = sc(15.2, 20);
+    layers.push(
+      ...buildAsymmetricEditorialGrid({
+        idPrefix: "reelora-editorial",
+        cursor,
+        startTimeSec: montageEnd,
+        endTimeSec: editorialEnd,
+        filterPreset: activeFilter,
+        zIndexBase: 32,
+      })
+    );
+
+    // 15-18s: Emotional slow-moving highlight
+    const slowEnd = sc(18.0, 20);
+    const slowItem = nextMediaItem(cursor, "video") ?? nextMediaItem(cursor);
+    if (slowItem) {
+      layers.push(
+        buildFullscreenHighlight({
+          id: "reelora-slow-hl",
+          mediaItem: slowItem,
+          startTimeSec: editorialEnd,
+          endTimeSec: slowEnd,
+          filterPreset: activeFilter,
+          slowMotion: true,
+          zIndex: 38,
+        })
+      );
     }
 
-    const lastId = pick(Math.max(0, count - 1));
-    if (lastId) {
-      layers.push({
-        id: "btf-final",
-        kind: "media",
-        zIndex: 50,
-        startTimeSec: bodyEnd,
-        endTimeSec: dur,
-        widthNorm: 1,
-        heightNorm: 0.52,
-        mediaId: lastId,
-        mask: "horizontal-window",
-        filterPreset: activeFilter,
-        filterIntensity,
-        keyframes: [
-          { timeOffsetSec: 0, x: 0.5, y: 0.5, scale: 1.04, rotationDeg: 0, opacity: 0.9, clipProgress: 1, maskWidthNorm: 1, maskHeightNorm: 1, easing: "linear" },
-          { timeOffsetSec: dur - bodyEnd, x: 0.5, y: 0.5, scale: 1.0, rotationDeg: 0, opacity: 0.4, clipProgress: 1, maskWidthNorm: 1, maskHeightNorm: 0.26, easing: "ease-out-cubic" },
-        ],
-      });
+    // 18-20s: Memorable closing composition
+    const closeItem = nextMediaItem(cursor) ?? openItem;
+    if (closeItem) {
+      layers.push(
+        buildFullscreenHighlight({
+          id: "reelora-close",
+          mediaItem: closeItem,
+          startTimeSec: slowEnd,
+          endTimeSec: dur,
+          filterPreset: activeFilter,
+          zIndex: 42,
+        })
+      );
     }
-    layers.push(titleLayer("closing-text", closingText, bodyEnd - 0.1, dur, "#FAF6EF", 0.5, 1.08, 75));
+    layers.push(
+      titleLayer("closing-text", closingText, slowEnd + 0.15, dur, "#FAF6EF", 0.5, 1.08, 75)
+    );
     layers.push(grain(dur));
-    return { compositionLayers: layers, scenes: companionScenes(mediaItems, dur, titleText, sc(2.8, 12)), totalDurationSec: dur, defaultFilter: activeFilter, flashTimesSec: [] };
+    return {
+      compositionLayers: layers,
+      scenes: companionScenes(mediaItems, dur, titleText, openEnd),
+      totalDurationSec: dur,
+      defaultFilter: activeFilter,
+      flashTimesSec: [],
+    };
+  }
+
+  // 01B. Memoir — Visual Diary (Spiral Journal, Washi Tape, Page Turns & Layered Memories)
+  if (styleId === "memoir") {
+    const activeFilter = filterPreset ?? "soft-pastel";
+    const layers: CompositionLayer[] = [bg("#EFE8DC", dur)];
+    const cursor = createMediaCursor(mediaItems, mediaAnalyses);
+
+    // 0-3s: Textured journal page opening + torn-paper title
+    const openEnd = sc(3.2, 22);
+    layers.push({
+      id: "memoir-journal-open",
+      kind: "journal-page",
+      zIndex: 12,
+      startTimeSec: 0,
+      endTimeSec: sc(18.5, 22),
+      widthNorm: 1,
+      heightNorm: 1,
+      text: titleText,
+      secondaryText: occasionLabel,
+      keyframes: [
+        { timeOffsetSec: 0, x: 0.5, y: 0.5, scale: 1, rotationDeg: 0, opacity: 1, clipProgress: 1, easing: "linear" },
+      ],
+    });
+    const hero1 = nextMediaItem(cursor);
+    if (hero1) {
+      layers.push({
+        id: "memoir-open-photo",
+        kind: "media",
+        zIndex: 24,
+        startTimeSec: 0.35,
+        endTimeSec: openEnd,
+        widthNorm: 0.72,
+        heightNorm: 0.44,
+        mediaId: hero1.id,
+        frameStyle: "polaroid",
+        mask: "rounded",
+        filterPreset: activeFilter,
+        filterIntensity,
+        keyframes: [
+          { timeOffsetSec: 0, x: 0.5, y: 0.58, scale: 0.92, rotationDeg: -3, opacity: 0, clipProgress: 1, easing: "ease-out-cubic" },
+          { timeOffsetSec: 0.55, x: 0.5, y: 0.55, scale: 1, rotationDeg: -2, opacity: 1, clipProgress: 1, easing: "ease-out-cubic" },
+        ],
+      });
+      layers.push({
+        id: "memoir-washi-1",
+        kind: "washi-tape",
+        zIndex: 35,
+        startTimeSec: 0.4,
+        endTimeSec: openEnd,
+        widthNorm: 0.18,
+        heightNorm: 0.04,
+        backgroundColor: "#D8C9ED",
+        keyframes: [
+          { timeOffsetSec: 0, x: 0.28, y: 0.34, scale: 1, rotationDeg: -28, opacity: 0.9, clipProgress: 1, easing: "linear" },
+        ],
+      });
+    }
+
+    // 3-8s: Page turn into layered editorial memories
+    const turnEnd = sc(8.2, 22);
+    layers.push(
+      ...buildAsymmetricEditorialGrid({
+        idPrefix: "memoir-turn",
+        cursor,
+        startTimeSec: openEnd,
+        endTimeSec: turnEnd,
+        filterPreset: activeFilter,
+        frameStyle: "polaroid",
+        zIndexBase: 26,
+      })
+    );
+
+    // 8-13s: Full-screen & expanding journal story sequence
+    const storyEnd = sc(13.2, 22);
+    const storyItem = nextMediaItem(cursor, "video") ?? nextMediaItem(cursor);
+    if (storyItem) {
+      layers.push(
+        buildFullscreenHighlight({
+          id: "memoir-story-hl",
+          mediaItem: storyItem,
+          startTimeSec: turnEnd,
+          endTimeSec: storyEnd,
+          filterPreset: activeFilter,
+          zIndex: 34,
+        })
+      );
+    }
+
+    // 13-18s: Layered memory spread with rhythmic swaps
+    const collageEnd = sc(18.2, 22);
+    layers.push(
+      ...buildStackedMultiPanelSequence({
+        idPrefix: "memoir-spread",
+        cursor,
+        startTimeSec: storyEnd,
+        endTimeSec: collageEnd,
+        panelCount: 2,
+        changesPerPanel: count >= 12 ? 2 : 1,
+        filterPreset: activeFilter,
+        diagonalAngleDeg: 1.5,
+        zIndexBase: 36,
+      })
+    );
+
+    // 18-22s: Closure note & wax-sealed stationery
+    layers.push({
+      id: "memoir-close-env",
+      kind: "envelope",
+      zIndex: 48,
+      startTimeSec: collageEnd,
+      endTimeSec: dur,
+      widthNorm: 1,
+      heightNorm: 1,
+      stationeryTheme: "ivory",
+      text: closingText,
+      secondaryText: recipientName,
+      keyframes: [
+        { timeOffsetSec: 0, x: 0.5, y: 0.5, scale: 0.96, rotationDeg: 0, opacity: 0, clipProgress: 1, easing: "ease-out-cubic" },
+        { timeOffsetSec: 0.45, x: 0.5, y: 0.5, scale: 1, rotationDeg: 0, opacity: 1, clipProgress: 1, easing: "ease-out-cubic" },
+      ],
+    });
+    return {
+      compositionLayers: layers,
+      scenes: companionScenes(mediaItems, dur, titleText, openEnd),
+      totalDurationSec: dur,
+      defaultFilter: activeFilter,
+      flashTimesSec: [],
+    };
   }
 
   // 02. Press Play — Realistic cassette + magnetic tape unspooling into a photo tape strip
@@ -509,75 +694,171 @@ export function buildFlagshipTemplate(params: FlagshipBuildParams): FlagshipBuil
     return { compositionLayers: layers, scenes: companionScenes(mediaItems, dur, titleText, 1.0), totalDurationSec: dur, defaultFilter: activeFilter, flashTimesSec: [] };
   }
 
-  // 06. Fast Film Roll — Connected continuous 35mm film strip with variable speed & pauses
+  // 06. Filmorae (fast-film-roll) — Phase 10 Multi-Scene Analog Film Montage
   if (styleId === "fast-film-roll") {
     const activeFilter = filterPreset ?? "vintage-film";
-    const layers: CompositionLayer[] = [bg("#120F15", dur)];
+    const layers: CompositionLayer[] = [bg("#120D14", dur)];
+    const cursor = createMediaCursor(mediaItems, mediaAnalyses);
+
+    // 0-4s: Film intro with glowing amber light leaks & expanding analog frame
+    const introEnd = sc(4.0, 25);
+    const introItem = nextMediaItem(cursor);
+    if (introItem) {
+      layers.push(
+        buildExpandingFrameReveal({
+          id: "filmorae-intro-frame",
+          mediaItem: introItem,
+          startTimeSec: 0,
+          endTimeSec: introEnd,
+          filterPreset: activeFilter,
+          orientation: "vertical",
+          zIndex: 18,
+        })
+      );
+    }
+    layers.push(titleLayer("text-main-title", titleText, 0.2, introEnd, "#FAF6EF", 0.14, 1.02, 75));
+    layers.push(buildLightLeakOverlay("filmorae-leak-intro", 0.3, introEnd, 66));
+
+    // 4-10s: Rolling vertical 35mm film strip frames + sprocket rails
+    const vStripEnd = sc(10.2, 25);
+    layers.push({
+      id: "film-celluloid-v-band",
+      kind: "shape",
+      zIndex: 12,
+      startTimeSec: introEnd,
+      endTimeSec: vStripEnd,
+      widthNorm: 0.74,
+      heightNorm: 1,
+      backgroundColor: "#0B080D",
+      keyframes: [{ timeOffsetSec: 0, x: 0.5, y: 0.5, scale: 1, rotationDeg: 0, opacity: 1, clipProgress: 1, easing: "linear" }],
+    });
+    const vCount = Math.max(5, Math.min(12, Math.max(6, Math.floor(count * 0.35))));
+    layers.push(
+      ...buildContinuousFilmStrip({
+        idPrefix: "filmorae-vstrip",
+        cursor,
+        startTimeSec: introEnd,
+        endTimeSec: vStripEnd,
+        direction: "vertical",
+        frameCount: vCount,
+        filterPreset: activeFilter,
+        zIndexBase: 22,
+      })
+    );
+    layers.push(buildLightLeakOverlay("filmorae-leak-v", introEnd, vStripEnd, 66));
+
+    // 10-17s: Horizontal 35mm sprocket film strip + rapid photographic cut montage
+    const hStripEnd = sc(17.2, 25);
     layers.push({
       id: "film-sprockets",
       kind: "film-strip-frame",
-      zIndex: 60,
-      startTimeSec: 0,
-      endTimeSec: dur,
+      zIndex: 62,
+      startTimeSec: vStripEnd,
+      endTimeSec: hStripEnd,
       widthNorm: 1,
       heightNorm: 1,
       keyframes: [{ timeOffsetSec: 0, x: 0.5, y: 0.5, scale: 1, rotationDeg: 0, opacity: 1, clipProgress: 1, easing: "linear" }],
     });
-
-    // Dark continuous celluloid backing band behind connected frames
     layers.push({
       id: "film-celluloid-band",
       kind: "shape",
       zIndex: 10,
-      startTimeSec: 0,
-      endTimeSec: dur - 1.0,
+      startTimeSec: vStripEnd,
+      endTimeSec: hStripEnd,
       widthNorm: 1,
       heightNorm: 0.58,
       backgroundColor: "#0F0C12",
       keyframes: [{ timeOffsetSec: 0, x: 0.5, y: 0.5, scale: 1, rotationDeg: 0, opacity: 1, clipProgress: 1, easing: "linear" }],
     });
+    const hCount = Math.max(5, Math.min(16, Math.max(6, Math.floor(count * 0.4))));
+    layers.push(
+      ...buildContinuousFilmStrip({
+        idPrefix: "filmorae-hstrip",
+        cursor,
+        startTimeSec: vStripEnd,
+        endTimeSec: hStripEnd,
+        direction: "horizontal",
+        frameCount: hCount,
+        filterPreset: activeFilter,
+        zIndexBase: 24,
+      })
+    );
 
-    layers.push(titleLayer("text-main-title", titleText, 0, sc(1.6, 10), "#FAF6EF", 0.1, 0.95, 75));
-
-    const stripEnd = sc(8.8, 10);
-    const total = Math.max(6, Math.min(28, count));
-    const travelDur = Math.max(1.8, stripEnd * 0.34);
-    const stagger = (stripEnd - 0.3) / total;
-    for (let i = 0; i < total; i++) {
-      const mId = pick(i);
-      if (!mId) continue;
-      const s = 0.2 + i * stagger;
-      const isPauseFrame = i === Math.floor(total * 0.5);
+    // 17-22s: Full-screen highlight moment with subtle double exposure & light leak
+    const hlEnd = sc(22.0, 25);
+    const hlItem = nextMediaItem(cursor, "video") ?? nextMediaItem(cursor);
+    const dblItem = nextMediaItem(cursor);
+    if (hlItem) {
+      layers.push(
+        buildFullscreenHighlight({
+          id: "filmorae-hl",
+          mediaItem: hlItem,
+          startTimeSec: hStripEnd,
+          endTimeSec: hlEnd,
+          filterPreset: activeFilter,
+          zIndex: 30,
+        })
+      );
+    }
+    if (dblItem) {
       layers.push({
-        id: `ffr-cell-${i}`,
-        kind: "media",
-        zIndex: 20 + (i % 15),
-        startTimeSec: s,
-        endTimeSec: Math.min(stripEnd, s + travelDur),
-        widthNorm: 0.72,
-        heightNorm: 0.5,
-        mediaId: mId,
-        frameStyle: "none",
-        mask: "none",
-        filterPreset: i % 4 === 0 ? "monochrome" : activeFilter,
-        filterIntensity,
-        keyframes: isPauseFrame
-          ? [
-              { timeOffsetSec: 0, x: 1.4, y: 0.5, scale: 1, rotationDeg: 0, opacity: 1, clipProgress: 1, easing: "linear" },
-              { timeOffsetSec: travelDur * 0.35, x: 0.5, y: 0.5, scale: 1.02, rotationDeg: 0, opacity: 1, clipProgress: 1, easing: "ease-out-cubic" },
-              { timeOffsetSec: travelDur * 0.65, x: 0.5, y: 0.5, scale: 1.02, rotationDeg: 0, opacity: 1, clipProgress: 1, easing: "linear" },
-              { timeOffsetSec: travelDur, x: -0.4, y: 0.5, scale: 1, rotationDeg: 0, opacity: 1, clipProgress: 1, easing: "ease-in-out-sine" },
-            ]
-          : [
-              { timeOffsetSec: 0, x: 1.4, y: 0.5, scale: 1, rotationDeg: 0, opacity: 1, clipProgress: 1, easing: "linear" },
-              { timeOffsetSec: travelDur, x: -0.4, y: 0.5, scale: 1, rotationDeg: 0, opacity: 1, clipProgress: 1, easing: "linear" },
-            ],
+        id: "filmorae-double-exp",
+        kind: "double-exposure",
+        zIndex: 34,
+        startTimeSec: hStripEnd + 0.4,
+        endTimeSec: hlEnd,
+        widthNorm: 1,
+        heightNorm: 1,
+        mediaId: dblItem.id,
+        blendMode: "screen",
+        filterPreset: "golden-glow",
+        filterIntensity: 0.8,
+        keyframes: [
+          { timeOffsetSec: 0, x: 0.5, y: 0.5, scale: 1.08, rotationDeg: 0, opacity: 0, clipProgress: 1, easing: "ease-out-cubic" },
+          { timeOffsetSec: 1.2, x: 0.5, y: 0.5, scale: 1.02, rotationDeg: 0, opacity: 0.36, clipProgress: 1, easing: "ease-in-out-sine" },
+          { timeOffsetSec: Math.max(1.5, hlEnd - hStripEnd - 0.4), x: 0.5, y: 0.5, scale: 1.0, rotationDeg: 0, opacity: 0, clipProgress: 1, easing: "linear" },
+        ],
       });
     }
+    layers.push(buildLightLeakOverlay("filmorae-leak-hl", hStripEnd, hlEnd, 66));
 
-    layers.push(titleLayer("closing-text", closingText, stripEnd - 0.1, dur, "#FAF6EF", 0.5, 1.1, 75));
+    // 22-25s: Analog camera & scattered print outro
+    layers.push({
+      id: "filmorae-outro-cam",
+      kind: "instant-camera",
+      zIndex: 55,
+      startTimeSec: hlEnd,
+      endTimeSec: dur,
+      widthNorm: 1,
+      heightNorm: 1,
+      keyframes: [
+        { timeOffsetSec: 0, x: 0.5, y: 0.5, scale: 1, rotationDeg: 0, opacity: 1, clipProgress: 1, easing: "linear" },
+      ],
+    });
+    const outroPrint = nextMediaItem(cursor) ?? introItem;
+    if (outroPrint) {
+      layers.push({
+        id: "filmorae-outro-print",
+        kind: "media",
+        zIndex: 50,
+        startTimeSec: hlEnd,
+        endTimeSec: dur,
+        widthNorm: 0.64,
+        heightNorm: 0.44,
+        mediaId: outroPrint.id,
+        frameStyle: "editorial-border",
+        mask: "rounded",
+        filterPreset: activeFilter,
+        filterIntensity,
+        keyframes: [
+          { timeOffsetSec: 0, x: 0.5, y: 0.35, scale: 0.85, rotationDeg: -2, opacity: 0.2, clipProgress: 1, easing: "ease-out-cubic" },
+          { timeOffsetSec: 0.7, x: 0.5, y: 0.55, scale: 1, rotationDeg: 2, opacity: 1, clipProgress: 1, easing: "ease-out-cubic" },
+        ],
+      });
+    }
+    layers.push(titleLayer("closing-text", closingText, hlEnd + 0.1, dur, "#FAF6EF", 0.86, 1.05, 75));
     layers.push(grain(dur));
-    return { compositionLayers: layers, scenes: companionScenes(mediaItems, dur, titleText, 1.0), totalDurationSec: dur, defaultFilter: activeFilter, flashTimesSec: [] };
+    return { compositionLayers: layers, scenes: companionScenes(mediaItems, dur, titleText, introEnd), totalDurationSec: dur, defaultFilter: activeFilter, flashTimesSec: [] };
   }
 
   // 07. Digital Camera — Camera startup, AF lock, shutter capture, and 2x2 gallery playback

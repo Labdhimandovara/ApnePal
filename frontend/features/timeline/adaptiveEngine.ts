@@ -5,6 +5,7 @@ import { buildFlagshipTemplate } from "@/features/templates/flagshipBuilders";
 import { buildProgrammableStyle } from "@/features/templates/styleBuilders";
 import { getOccasionPreset } from "@/features/templates/occasions";
 import { selectIntelligentMusic } from "@/features/music/musicDirector";
+import { computeAudioDuckingEnvelope } from "@/features/media-analysis/videoIntelligenceEngine";
 import type {
   AdaptationMode,
   AspectRatio,
@@ -188,6 +189,7 @@ export function recalculateSceneTimings(
 
 export const FLAGSHIP_12_IDS = new Set([
   "beyond-the-frame",
+  "memoir",
   "press-play",
   "counting-memories",
   "a-letter-for-you",
@@ -330,14 +332,20 @@ export function buildAdaptiveTimeline(
           occasionId: activeOccasionId,
           moodHint: template.music_metadata.mood,
         });
+        const duckWindows = computeAudioDuckingEnvelope(fittedLayers, 0.72);
+        const hasOrigAudio = mediaItems.some(
+          (m) => m.mediaType === "video" && !m.muteOriginalAudio
+        );
         return {
           trackId: autoTrack.id,
           trackTitle: autoTrack.title,
           sourceUrl: autoTrack.fileUrl,
           isCustomUpload: false,
-          volume: 0.72,
+          volume: hasOrigAudio ? 0.55 : 0.72,
           fadeOutSec: 1.8,
           beatMarkersSec: autoTrack.beatMarkersSec,
+          audioDuckingApplied: duckWindows.length > 0 && hasOrigAudio,
+          originalAudioPreserved: hasOrigAudio,
         };
       })(),
     };
@@ -384,14 +392,20 @@ export function buildAdaptiveTimeline(
           occasionId: activeOccasionId,
           moodHint: template.music_metadata.mood,
         });
+        const duckWindows = computeAudioDuckingEnvelope(comp.compositionLayers, 0.72);
+        const hasOrigAudio = mediaItems.some(
+          (m) => m.mediaType === "video" && !m.muteOriginalAudio
+        );
         return {
           trackId: autoTrack.id,
           trackTitle: autoTrack.title,
           sourceUrl: autoTrack.fileUrl,
           isCustomUpload: false,
-          volume: 0.72,
+          volume: hasOrigAudio ? 0.55 : 0.72,
           fadeOutSec: 1.8,
           beatMarkersSec: autoTrack.beatMarkersSec,
+          audioDuckingApplied: duckWindows.length > 0 && hasOrigAudio,
+          originalAudioPreserved: hasOrigAudio,
         };
       })(),
     };

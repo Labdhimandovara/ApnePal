@@ -131,6 +131,16 @@ export const BUNDLED_MUSIC_TRACKS: MusicTrackOption[] = [
     licenseNote: "Original Apne Pal composition · CC0 / Royalty-Free",
     beatMarkersSec: computePhraseMarkers(76, 24),
   },
+  {
+    id: "gentle-indian",
+    title: "Gentle Indian Instrumental",
+    mood: "Indian Instrumental",
+    durationSec: 24,
+    tempoBpm: 74,
+    fileUrl: "/audio/family-warmth.wav",
+    licenseNote: "Original Apne Pal composition · CC0 / Royalty-Free",
+    beatMarkersSec: computePhraseMarkers(74, 24),
+  },
 ];
 
 export function findMusicTrackById(id: string): MusicTrackOption | undefined {
@@ -162,6 +172,9 @@ export function findMusicTrackByMood(moodText: string): MusicTrackOption {
   }
   if (m.includes("ambient") || m.includes("dreamy")) {
     return findMusicTrackById("dreamy-ambient")!;
+  }
+  if (m.includes("indian") || m.includes("flute") || m.includes("sitar")) {
+    return findMusicTrackById("gentle-indian")!;
   }
   if (m.includes("family")) {
     return findMusicTrackById("family-warmth")!;

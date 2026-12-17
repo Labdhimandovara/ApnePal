@@ -143,13 +143,22 @@ export interface CompositionLayer {
     | "viewfinder"
     | "newspaper"
     | "film-strip-frame"
-    | "instant-camera";
+    | "instant-camera"
+    | "light-leak"
+    | "journal-page"
+    | "washi-tape"
+    | "double-exposure";
   zIndex: number;
   startTimeSec: number;
   endTimeSec: number;
   widthNorm: number;
   heightNorm: number;
   mediaId?: string;
+  sourceTrimStartSec?: number;
+  sourceTrimEndSec?: number;
+  playbackRate?: number;
+  originalAudioGain?: number; // 0..1
+  blendMode?: "normal" | "screen" | "overlay" | "multiply";
   crop?: SceneCrop;
   frameStyle?: LayerFrameStyle;
   mask?: LayerMaskType;
@@ -254,6 +263,8 @@ export interface TimelineMusic {
   isCustomUpload: boolean;
   volume: number; // 0..1
   fadeOutSec: number;
+  audioDuckingApplied?: boolean;
+  originalAudioPreserved?: boolean;
   beatMarkersSec: number[];
 }
 

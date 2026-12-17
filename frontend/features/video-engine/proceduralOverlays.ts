@@ -687,3 +687,147 @@ export function drawInstantCameraLayer(
 
   ctx.restore();
 }
+
+export function drawLightLeakLayer(
+  ctx: CanvasRenderingContext2D,
+  width: number,
+  height: number,
+  localTime: number
+): void {
+  ctx.save();
+  ctx.globalCompositeOperation = "screen";
+  const pulse = 0.72 + 0.28 * Math.sin(localTime * 2.4);
+
+  // Left warm amber/orange film burn
+  const gLeft = ctx.createRadialGradient(
+    width * 0.04,
+    height * (0.42 + 0.08 * Math.sin(localTime * 1.5)),
+    width * 0.02,
+    width * 0.08,
+    height * 0.45,
+    width * 0.46
+  );
+  gLeft.addColorStop(0, `rgba(255, 162, 68, ${(0.42 * pulse).toFixed(3)})`);
+  gLeft.addColorStop(0.5, `rgba(255, 108, 42, ${(0.18 * pulse).toFixed(3)})`);
+  gLeft.addColorStop(1, "rgba(255, 108, 42, 0)");
+  ctx.fillStyle = gLeft;
+  ctx.fillRect(0, 0, width, height);
+
+  // Right golden flare
+  const gRight = ctx.createRadialGradient(
+    width * 0.96,
+    height * (0.58 - 0.07 * Math.cos(localTime * 1.7)),
+    width * 0.02,
+    width * 0.92,
+    height * 0.56,
+    width * 0.42
+  );
+  gRight.addColorStop(0, `rgba(255, 198, 105, ${(0.36 * pulse).toFixed(3)})`);
+  gRight.addColorStop(0.55, `rgba(236, 120, 56, ${(0.14 * pulse).toFixed(3)})`);
+  gRight.addColorStop(1, "rgba(236, 120, 56, 0)");
+  ctx.fillStyle = gRight;
+  ctx.fillRect(0, 0, width, height);
+
+  ctx.restore();
+}
+
+export function drawJournalPageLayer(
+  ctx: CanvasRenderingContext2D,
+  width: number,
+  height: number,
+  titleText = "A Little Memory Diary"
+): void {
+  ctx.save();
+
+  // Warm textured cream/ivory diary page
+  ctx.fillStyle = "#F5EFE4";
+  ctx.fillRect(0, 0, width, height);
+
+  // Subtle ruled journal lines
+  ctx.strokeStyle = "rgba(124, 92, 191, 0.12)";
+  ctx.lineWidth = 1;
+  for (let y = height * 0.18; y < height * 0.92; y += height * 0.042) {
+    ctx.beginPath();
+    ctx.moveTo(width * 0.11, y);
+    ctx.lineTo(width * 0.94, y);
+    ctx.stroke();
+  }
+
+  // Torn-paper top header strip
+  ctx.fillStyle = "#EBE1D0";
+  buildTornPaperPath(ctx, width * 0.08, height * 0.04, width * 0.86, height * 0.16, 11, 1);
+  ctx.fill();
+
+  // Spiral binding rings along the left edge
+  const ringCount = 12;
+  for (let i = 0; i < ringCount; i++) {
+    const ry = height * (0.08 + i * 0.076);
+    ctx.fillStyle = "#4A3F55";
+    ctx.beginPath();
+    ctx.arc(width * 0.065, ry, width * 0.015, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = "#8C7D9B";
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.arc(width * 0.036, ry, width * 0.028, -0.7, 0.7);
+    ctx.stroke();
+  }
+
+  // Pressed lavender sprig on upper-left
+  ctx.save();
+  ctx.translate(width * 0.18, height * 0.12);
+  ctx.rotate(-0.35);
+  ctx.strokeStyle = "#6F7D5C";
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(0, height * 0.05);
+  ctx.lineTo(0, -height * 0.04);
+  ctx.stroke();
+  for (let b = 0; b < 5; b++) {
+    ctx.fillStyle = b % 2 === 0 ? "#8E6FD4" : "#B79CED";
+    ctx.beginPath();
+    ctx.ellipse((b % 2 === 0 ? -1 : 1) * 5, -height * 0.035 + b * 9, 5, 3, 0.4, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
+
+  // Handwritten-style journal title
+  ctx.fillStyle = "#302536";
+  ctx.font = `italic 600 ${Math.round(width * 0.054)}px "Playfair Display", Georgia, serif`;
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillText(titleText, width * 0.54, height * 0.12, width * 0.68);
+
+  // Bottom airmail postage strip detail
+  ctx.strokeStyle = "rgba(91, 62, 150, 0.28)";
+  ctx.lineWidth = 1.5;
+  ctx.strokeRect(width * 0.68, height * 0.85, width * 0.22, height * 0.075);
+  ctx.fillStyle = "rgba(91, 62, 150, 0.55)";
+  ctx.font = `600 ${Math.round(width * 0.022)}px "DM Sans", sans-serif`;
+  ctx.fillText("MEMORIES · 2026", width * 0.79, height * 0.888);
+
+  ctx.restore();
+}
+
+export function drawWashiTapeLayer(
+  ctx: CanvasRenderingContext2D,
+  width: number,
+  height: number,
+  cx: number,
+  cy: number,
+  w: number,
+  h: number,
+  rotDeg: number,
+  color = "#D8C9ED"
+): void {
+  ctx.save();
+  ctx.translate(cx * width, cy * height);
+  ctx.rotate((rotDeg * Math.PI) / 180);
+  ctx.globalAlpha = 0.82;
+  ctx.fillStyle = color;
+  ctx.fillRect(-w * width * 0.5, -h * height * 0.5, w * width, h * height);
+  ctx.strokeStyle = "rgba(255,255,255,0.45)";
+  ctx.lineWidth = 1;
+  ctx.strokeRect(-w * width * 0.5, -h * height * 0.5, w * width, h * height);
+  ctx.restore();
+}
