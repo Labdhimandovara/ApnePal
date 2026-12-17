@@ -136,6 +136,74 @@
     }
   },
   {
+    "id": "vows-trio",
+    "name": "Vows & Trio",
+    "occasion": "wedding",
+    "mood": "Warm Scrapbook Romance",
+    "description": "Cream paper & crimson scrapbook story featuring Groom, Bride, and Together moments with customizable names and vows.",
+    "preview_asset": "/templates/vows-trio/cover.webp",
+    "preview_video_url": "/templates/vows-trio/preview.mp4",
+    "accent_color": "#EBC6D4",
+    "min_photos": 3,
+    "recommended_photos": 3,
+    "max_photos": 30,
+    "suggested_duration_sec": 18,
+    "aspect_ratio": "9:16",
+    "is_trending": true,
+    "scenes": [
+      {
+        "id": "intro",
+        "title": "Groom Reveal",
+        "role": "intro",
+        "duration_sec": 6.0,
+        "transition": "fade",
+        "animation": "zoom-in",
+        "text_overlay_hint": "Groom"
+      },
+      {
+        "id": "story",
+        "title": "Bride Reveal",
+        "role": "story",
+        "duration_sec": 6.0,
+        "transition": "fade",
+        "animation": "zoom-in",
+        "text_overlay_hint": "Bride"
+      },
+      {
+        "id": "outro",
+        "title": "Together Forever",
+        "role": "outro",
+        "duration_sec": 6.0,
+        "transition": "fade",
+        "animation": "ken-burns",
+        "text_overlay_hint": "Together"
+      }
+    ],
+    "animation_settings": {
+      "pacing": "gentle",
+      "ken_burns_intensity": "subtle",
+      "motion_style": "scrapbook-trio"
+    },
+    "color_palette": {
+      "primary": "#8E2438",
+      "secondary": "#EBC6D4",
+      "background": "#EFE7DC",
+      "text": "#8E2438"
+    },
+    "font_style": "editorial-serif",
+    "music_metadata": {
+      "mood": "Romantic",
+      "tempo_bpm": 78,
+      "suggested_genre": "Romantic Acoustic Guitar"
+    },
+    "adaptive_behaviour": {
+      "min_scene_duration_sec": 1.0,
+      "max_scene_duration_sec": 6.0,
+      "collage_fallback": true,
+      "face_aware_crop_default": true
+    }
+  },
+  {
     "id": "rolling-stack",
     "name": "Rolling Stack",
     "occasion": "birthday",

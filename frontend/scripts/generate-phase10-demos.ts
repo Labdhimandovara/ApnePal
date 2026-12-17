@@ -37,6 +37,7 @@ const THEMES_DIR = path.join(FRONTEND_DIR, "public", "samples", "themes");
 const TEMPLATE_THEME_MAP: Record<string, string> = {
   "flash-recap": "flash-recap",
   "sunlit-days": "sunlit-days",
+  "vows-trio": "vows-trio",
   "noir-editorial": "noir-editorial",
   "polaroid-dump": "travel-dump",
   "beige-grid": "beige-minimal",
@@ -126,13 +127,7 @@ async function main() {
   const templates = templatesData as unknown as Template[];
   const targetIds = [
     "flash-recap",
-    "sunlit-days",
-    "rolling-stack",
-    "nocturne-collage",
-    "storybook-scrapbook",
-    "beige-grid",
-    "noir-editorial",
-    "polaroid-dump",
+    "vows-trio",
   ];
 
   const width = 540;
@@ -151,8 +146,10 @@ async function main() {
     const timeline = buildAdaptiveTimeline({
       template: tpl,
       mediaItems,
-      videoTitle: "",
-      closingText: "",
+      videoTitle: tid === "vows-trio" ? "Before we knew what forever meant" : "",
+      closingText: tid === "vows-trio" ? "They decided to get married forever" : "",
+      recipientName: tid === "vows-trio" ? "Our Groom" : undefined,
+      dateLabel: tid === "vows-trio" ? "Our Bride" : undefined,
       mediaAnalyses,
       occasionId: tpl.occasion,
     });

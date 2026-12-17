@@ -27,6 +27,7 @@ import {
   TrendingUp,
 } from "lucide-react";
 import { fetchCategories, fetchTemplates } from "@/lib/api";
+import templatesData from "@/data/templates.json";
 import {
   extractVideoThumbnail,
   formatFileSize,
@@ -148,6 +149,7 @@ export function CreationWizard({
   const [recipientName, setRecipientName] = useState(
     session?.recipientName ?? ""
   );
+  const [dateLabel, setDateLabel] = useState("");
   const [milestoneNumber, setMilestoneNumber] = useState(
     session?.milestoneNumber ?? 25
   );
@@ -164,10 +166,19 @@ export function CreationWizard({
   const [showAllOccasions, setShowAllOccasions] = useState(false);
 
   const [categories, setCategories] = useState<Category[]>([]);
-  const [templates, setTemplates] = useState<Template[]>([]);
+  const [templates, setTemplates] = useState<Template[]>(
+    () => templatesData as unknown as Template[]
+  );
   const [selectedTemplateId, setSelectedTemplateId] = useState<string>(
     initialTemplateId ?? session?.selectedTemplateId ?? ""
   );
+
+  useEffect(() => {
+    if (initialTemplateId) {
+      setSelectedTemplateId(initialTemplateId);
+      setStep("photos");
+    }
+  }, [initialTemplateId]);
   const [previewingTemplateId, setPreviewingTemplateId] = useState<string | null>(
     null
   );
@@ -246,13 +257,17 @@ export function CreationWizard({
         ]);
         if (!cancelled) {
           setCategories(cats);
-          setTemplates(tpls);
+          const bundled = templatesData as unknown as Template[];
+          const seen = new Set(bundled.map((b) => b.id));
+          const merged = [
+            ...bundled,
+            ...tpls.filter((t) => !seen.has(t.id)),
+          ];
+          setTemplates(merged);
         }
       } catch {
         if (!cancelled) {
-          setApiError(
-            "We could not connect to the local template service (http://127.0.0.1:8000). Please make sure the backend is running."
-          );
+          setTemplates(templatesData as unknown as Template[]);
         }
       } finally {
         if (!cancelled) {
@@ -562,6 +577,7 @@ export function CreationWizard({
       adaptationMode: "smart_adjust",
       videoTitle: storyNote.trim() || undefined,
       recipientName: recipientName.trim() || undefined,
+      dateLabel: dateLabel.trim() || undefined,
       milestoneNumber,
       stationeryTheme,
       mosaicShape,
@@ -1614,22 +1630,51 @@ export function CreationWizard({
 
                 {(selectedTemplate.id === "a-letter-for-you" ||
                   selectedTemplate.id === "breaking-news" ||
-                  selectedTemplate.id === "birthday-collage-reveal") && (
+                  selectedTemplate.id === "birthday-collage-reveal" ||
+                  selectedTemplate.id === "vows-trio") && (
                   <div>
                     <label
                       htmlFor="wiz-recipient"
                       className="block text-sm font-medium text-[#302536]"
                     >
-                      Recipient Name
+                      {selectedTemplate.id === "vows-trio"
+                        ? "Groom Name (Photo 1)"
+                        : "Recipient Name"}
                     </label>
                     <input
                       id="wiz-recipient"
                       type="text"
                       value={recipientName}
                       onChange={(e) => setRecipientName(e.target.value)}
-                      placeholder="e.g. Ananya, Mom & Dad"
+                      placeholder={
+                        selectedTemplate.id === "vows-trio"
+                          ? "e.g. Aditya (Our Groom)"
+                          : "e.g. Ananya, Mom & Dad"
+                      }
                       className="mt-1 min-h-[44px] w-full rounded-xl border border-[#E6DDD0] bg-[#FAF6EF] px-3 text-sm text-[#302536]"
                     />
+                  </div>
+                )}
+
+                {selectedTemplate.id === "vows-trio" && (
+                  <div>
+                    <label
+                      htmlFor="wiz-bride"
+                      className="block text-sm font-medium text-[#302536]"
+                    >
+                      Bride Name (Photo 2) & Together (Photo 3+)
+                    </label>
+                    <input
+                      id="wiz-bride"
+                      type="text"
+                      value={dateLabel}
+                      onChange={(e) => setDateLabel(e.target.value)}
+                      placeholder="e.g. Saranya (Our Bride)"
+                      className="mt-1 min-h-[44px] w-full rounded-xl border border-[#E6DDD0] bg-[#FAF6EF] px-3 text-sm text-[#302536]"
+                    />
+                    <p className="mt-1 text-xs text-[#5B4B63]">
+                      Upload 3 photos in order: 1) Groom, 2) Bride, 3) Together (plus optional extras).
+                    </p>
                   </div>
                 )}
 

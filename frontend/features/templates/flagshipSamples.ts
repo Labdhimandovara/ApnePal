@@ -12,6 +12,20 @@ export const FLAGSHIP_SAMPLE_MEDIA: Record<string, FlagshipSampleSet> = {
       { id: "fr-1", url: "/samples/themes/flash-recap/flash-recap-01.jpg", label: "Dinner Flash" },
       { id: "fr-2", url: "/samples/themes/flash-recap/flash-recap-02.jpg", label: "Champagne" },
       { id: "fr-3", url: "/samples/themes/flash-recap/flash-recap-03.jpg", label: "Beach Bonfire" },
+      { id: "fr-4", url: "/samples/themes/flash-recap/flash-recap-04.jpg", label: "Ocean Horizon" },
+      { id: "fr-5", url: "/samples/themes/flash-recap/flash-recap-05.jpg", label: "Alpine Boat" },
+      { id: "fr-6", url: "/samples/themes/flash-recap/flash-recap-06.jpg", label: "Garden Arch" },
+      { id: "fr-7", url: "/samples/themes/flash-recap/flash-recap-07.jpg", label: "Cafe Morning" },
+      { id: "fr-8", url: "/samples/themes/flash-recap/flash-recap-08.jpg", label: "Night Lights" },
+      { id: "fr-9", url: "/samples/themes/flash-recap/flash-recap-09.jpg", label: "Sunlit Glass" },
+    ],
+  },
+  "vows-trio": {
+    templateId: "vows-trio",
+    photos: [
+      { id: "vt-1", url: "/samples/themes/vows-trio/vows-trio-01.jpg", label: "Groom" },
+      { id: "vt-2", url: "/samples/themes/vows-trio/vows-trio-02.jpg", label: "Bride" },
+      { id: "vt-3", url: "/samples/themes/vows-trio/vows-trio-03.jpg", label: "Together" },
     ],
   },
   "sunlit-days": {

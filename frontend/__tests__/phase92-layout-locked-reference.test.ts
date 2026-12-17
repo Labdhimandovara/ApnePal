@@ -114,6 +114,7 @@ describe("Phase 9.2 Layout-Locked Reference Recreation & Template Renames", () =
       "noir-editorial": "Noir Editorial",
       "flash-recap": "Flash Recap",
       "sunlit-days": "Sunlit Days",
+      "vows-trio": "Vows & Trio",
       "polaroid-dump": "Polaroid Dump",
       "press-play": "Rewind",
       "counting-memories": "Milestory",

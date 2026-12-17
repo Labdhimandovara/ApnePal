@@ -941,21 +941,22 @@ export function buildFlagshipTemplate(params: FlagshipBuildParams): FlagshipBuil
     };
   }
 
-  // 01I. Flash Recap (flash-recap) — 3-band stacked full-width vintage 35mm flash panels with diagonal peel-out
+  // 01I. Flash Recap (flash-recap) — Continuing 3-band stacked full-width vintage 35mm flash panels with diagonal peel-out
   if (styleId === "flash-recap") {
     const activeFilter = filterPreset ?? "golden-glow";
     const layers: CompositionLayer[] = [bg("#0D0B0A", dur)];
     const cursor = createMediaCursor(mediaItems, mediaAnalyses);
-    const cycles = [
-      { start: 0, end: sc(4.8, 15), showTitle: true },
-      { start: sc(4.8, 15), end: sc(10.0, 15), showTitle: false },
-      { start: sc(10.0, 15), end: dur, showTitle: true },
-    ];
+    const cycleCount = Math.max(3, Math.ceil(Math.max(1, mediaItems.length) / 3));
+    const perCycle = dur / cycleCount;
     const bandYs = [0.168, 0.5, 0.832];
 
-    cycles.forEach((cyc, cIdx) => {
-      const cycDur = Math.max(2.0, cyc.end - cyc.start);
-      const peelStart = cycDur - 0.72;
+    for (let cIdx = 0; cIdx < cycleCount; cIdx++) {
+      const cycStart = Number((cIdx * perCycle).toFixed(2));
+      const cycEnd = Number(
+        (cIdx === cycleCount - 1 ? dur : (cIdx + 1) * perCycle).toFixed(2)
+      );
+      const cycDur = Math.max(1.8, cycEnd - cycStart);
+      const peelStart = Math.max(0.8, cycDur - 0.68);
       bandYs.forEach((by, bIdx) => {
         const item = nextMediaItem(cursor);
         if (!item) return;
@@ -964,8 +965,8 @@ export function buildFlagshipTemplate(params: FlagshipBuildParams): FlagshipBuil
           id: `fr-c${cIdx}-b${bIdx}`,
           kind: "media",
           zIndex: 10 + cIdx * 4 + bIdx,
-          startTimeSec: cyc.start,
-          endTimeSec: cyc.end,
+          startTimeSec: cycStart,
+          endTimeSec: cycEnd,
           widthNorm: 1.0,
           heightNorm: 0.334,
           mediaId: item.id,
@@ -980,7 +981,7 @@ export function buildFlagshipTemplate(params: FlagshipBuildParams): FlagshipBuil
               y: by,
               scale: 1.02,
               rotationDeg: 0,
-              opacity: cIdx === 0 ? 1 : 0.85,
+              opacity: cIdx === 0 ? 1 : 0.88,
               clipProgress: 1,
               easing: "ease-out-cubic",
             },
@@ -995,7 +996,7 @@ export function buildFlagshipTemplate(params: FlagshipBuildParams): FlagshipBuil
               easing: "linear",
             },
             {
-              timeOffsetSec: Math.max(0.5, peelStart),
+              timeOffsetSec: peelStart,
               x: 0.5,
               y: by,
               scale: 1.04,
@@ -1006,11 +1007,11 @@ export function buildFlagshipTemplate(params: FlagshipBuildParams): FlagshipBuil
             },
             {
               timeOffsetSec: cycDur,
-              x: cIdx === cycles.length - 1 ? 0.5 : 0.5 + peelDir * 1.15,
-              y: cIdx === cycles.length - 1 ? by : by + peelDir * 0.14,
+              x: cIdx === cycleCount - 1 ? 0.5 : 0.5 + peelDir * 1.15,
+              y: cIdx === cycleCount - 1 ? by : by + peelDir * 0.14,
               scale: 1.0,
-              rotationDeg: cIdx === cycles.length - 1 ? 0 : peelDir * 14,
-              opacity: cIdx === cycles.length - 1 ? 1 : 0.15,
+              rotationDeg: cIdx === cycleCount - 1 ? 0 : peelDir * 14,
+              opacity: cIdx === cycleCount - 1 ? 1 : 0.15,
               clipProgress: 1,
               easing: "ease-out-cubic",
             },
@@ -1018,13 +1019,13 @@ export function buildFlagshipTemplate(params: FlagshipBuildParams): FlagshipBuil
         });
       });
 
-      if (cyc.showTitle && titleText.trim()) {
+      if ((cIdx === 0 || cIdx === cycleCount - 1) && titleText.trim()) {
         layers.push(
           titleLayer(
             `fr-title-${cIdx}`,
             titleText,
-            cyc.start + 0.15,
-            cyc.end - 0.5,
+            cycStart + 0.15,
+            cycEnd - 0.45,
             "#F4EFE6",
             0.5,
             1.15,
@@ -1032,15 +1033,17 @@ export function buildFlagshipTemplate(params: FlagshipBuildParams): FlagshipBuil
           )
         );
       }
-    });
+    }
 
     layers.push(grain(dur));
     return {
       compositionLayers: layers,
-      scenes: companionScenes(mediaItems, dur, titleText, sc(4.8, 15)),
+      scenes: companionScenes(mediaItems, dur, titleText, perCycle),
       totalDurationSec: dur,
       defaultFilter: activeFilter,
-      flashTimesSec: [sc(0.1, 15), sc(4.9, 15), sc(10.1, 15)],
+      flashTimesSec: Array.from({ length: cycleCount }, (_, i) =>
+        Number((i * perCycle + 0.1).toFixed(2))
+      ),
     };
   }
 
@@ -1158,6 +1161,169 @@ export function buildFlagshipTemplate(params: FlagshipBuildParams): FlagshipBuil
     return {
       compositionLayers: layers,
       scenes: companionScenes(mediaItems, dur, titleText, sliceDur),
+      totalDurationSec: dur,
+      defaultFilter: activeFilter,
+      flashTimesSec: [],
+    };
+  }
+
+  // 01K. Vows & Trio (vows-trio) — Groom, Bride & Together scrapbook story with customizable names & text
+  if (styleId === "vows-trio") {
+    const activeFilter = filterPreset ?? "vintage-film";
+    const layers: CompositionLayer[] = [bg("#EFE7DC", dur)];
+    const cursor = createMediaCursor(mediaItems, mediaAnalyses);
+    const groomItem = nextMediaItem(cursor);
+    const brideItem = nextMediaItem(cursor) ?? groomItem;
+    const togetherItem = nextMediaItem(cursor) ?? brideItem;
+
+    const a1End = Number((dur * 0.16).toFixed(2));
+    const a2End = Number((dur * 0.44).toFixed(2));
+    const a3End = Number((dur * 0.58).toFixed(2));
+    const a4End = Number((dur * 0.82).toFixed(2));
+
+    // Subtle cream scrapbook paper texture across all acts
+    layers.push({
+      id: "vt-journal-paper",
+      kind: "journal-page",
+      zIndex: 4,
+      startTimeSec: 0,
+      endTimeSec: dur,
+      widthNorm: 1,
+      heightNorm: 1,
+      stationeryTheme: "ivory",
+      keyframes: [{ timeOffsetSec: 0, x: 0.5, y: 0.5, scale: 1, rotationDeg: 0, opacity: 0.45, clipProgress: 1, easing: "linear" }],
+    });
+
+    if (titleText.trim()) {
+      layers.push(
+        titleLayer("vt-opening", titleText.trim(), 0.15, a1End, "#8E2438", 0.48, 1.05, 45)
+      );
+    }
+
+    // Act 2: Groom Polaroid
+    if (groomItem) {
+      layers.push({
+        id: "vt-groom-photo",
+        kind: "media",
+        zIndex: 14,
+        startTimeSec: a1End,
+        endTimeSec: a2End,
+        widthNorm: 0.68,
+        heightNorm: 0.52,
+        mediaId: groomItem.id,
+        frameStyle: "polaroid",
+        mask: "none",
+        filterPreset: activeFilter,
+        filterIntensity,
+        keyframes: [
+          { timeOffsetSec: 0, x: 0.5, y: 0.54, scale: 0.9, rotationDeg: -3, opacity: 0.75, clipProgress: 1, easing: "ease-out-cubic" },
+          { timeOffsetSec: 0.25, x: 0.5, y: 0.5, scale: 1, rotationDeg: -1.5, opacity: 1, clipProgress: 1, easing: "ease-out-cubic" },
+          { timeOffsetSec: Math.max(0.5, a2End - a1End), x: 0.5, y: 0.5, scale: 1.03, rotationDeg: 0, opacity: 1, clipProgress: 1, easing: "linear" },
+        ],
+      });
+      layers.push({
+        id: "vt-groom-tape",
+        kind: "washi-tape",
+        zIndex: 18,
+        startTimeSec: a1End + 0.1,
+        endTimeSec: a2End,
+        widthNorm: 0.24,
+        heightNorm: 0.05,
+        keyframes: [{ timeOffsetSec: 0, x: 0.5, y: 0.24, scale: 1, rotationDeg: -4, opacity: 0.85, clipProgress: 1, easing: "linear" }],
+      });
+    }
+    if (recipientName?.trim()) {
+      layers.push(
+        titleLayer("vt-groom-name", recipientName.trim(), a1End + 0.15, a2End, "#8E2438", 0.84, 0.95, 46)
+      );
+    }
+
+    // Act 3: Heart / Torn Paper Meet Cut (using togetherItem softly masked in heart)
+    if (togetherItem) {
+      layers.push({
+        id: "vt-meet-heart",
+        kind: "media",
+        zIndex: 20,
+        startTimeSec: a2End,
+        endTimeSec: a3End,
+        widthNorm: 0.78,
+        heightNorm: 0.46,
+        mediaId: togetherItem.id,
+        frameStyle: "none",
+        mask: "heart",
+        filterPreset: activeFilter,
+        filterIntensity,
+        keyframes: [
+          { timeOffsetSec: 0, x: 0.5, y: 0.5, scale: 0.75, rotationDeg: 0, opacity: 0, clipProgress: 0.5, easing: "ease-out-cubic" },
+          { timeOffsetSec: 0.45, x: 0.5, y: 0.5, scale: 1, rotationDeg: 0, opacity: 1, clipProgress: 1, easing: "ease-out-cubic" },
+        ],
+      });
+    }
+
+    // Act 4: Bride Polaroid
+    if (brideItem) {
+      layers.push({
+        id: "vt-bride-photo",
+        kind: "media",
+        zIndex: 24,
+        startTimeSec: a3End,
+        endTimeSec: a4End,
+        widthNorm: 0.68,
+        heightNorm: 0.52,
+        mediaId: brideItem.id,
+        frameStyle: "polaroid",
+        mask: "none",
+        filterPreset: activeFilter,
+        filterIntensity,
+        keyframes: [
+          { timeOffsetSec: 0, x: 0.5, y: 0.56, scale: 0.86, rotationDeg: 3, opacity: 0, clipProgress: 1, easing: "ease-out-cubic" },
+          { timeOffsetSec: 0.4, x: 0.5, y: 0.5, scale: 1, rotationDeg: 1.5, opacity: 1, clipProgress: 1, easing: "ease-out-cubic" },
+          { timeOffsetSec: Math.max(0.5, a4End - a3End), x: 0.5, y: 0.5, scale: 1.03, rotationDeg: 0, opacity: 1, clipProgress: 1, easing: "linear" },
+        ],
+      });
+    }
+    if (dateLabel?.trim()) {
+      layers.push(
+        titleLayer("vt-bride-name", dateLabel.trim(), a3End + 0.15, a4End, "#8E2438", 0.84, 0.95, 46)
+      );
+    }
+
+    // Act 5: Together Finale (+ any extra uploaded photos!)
+    const extraCount = Math.max(1, mediaItems.length - 2);
+    const finaleSpan = (dur - a4End) / extraCount;
+    for (let e = 0; e < extraCount; e++) {
+      const fItem = e === 0 ? togetherItem : nextMediaItem(cursor);
+      if (!fItem) continue;
+      const st = Number((a4End + e * finaleSpan).toFixed(2));
+      const en = Number((e === extraCount - 1 ? dur : a4End + (e + 1) * finaleSpan).toFixed(2));
+      layers.push({
+        id: `vt-together-${e}`,
+        kind: "media",
+        zIndex: 30 + e,
+        startTimeSec: st,
+        endTimeSec: en,
+        widthNorm: 0.86,
+        heightNorm: 0.68,
+        mediaId: fItem.id,
+        frameStyle: "polaroid",
+        mask: "none",
+        filterPreset: activeFilter,
+        filterIntensity,
+        keyframes: [
+          { timeOffsetSec: 0, x: 0.5, y: 0.5, scale: 0.94, rotationDeg: 0, opacity: 0, clipProgress: 1, easing: "ease-out-cubic" },
+          { timeOffsetSec: 0.35, x: 0.5, y: 0.5, scale: 1.02, rotationDeg: 0, opacity: 1, clipProgress: 1, easing: "linear" },
+        ],
+      });
+    }
+    if (closingText.trim()) {
+      layers.push(
+        titleLayer("vt-closing", closingText.trim(), a4End + 0.2, dur, "#8E2438", 0.86, 0.95, 48)
+      );
+    }
+
+    return {
+      compositionLayers: layers,
+      scenes: companionScenes(mediaItems, dur, titleText, a2End - a1End),
       totalDurationSec: dur,
       defaultFilter: activeFilter,
       flashTimesSec: [],
