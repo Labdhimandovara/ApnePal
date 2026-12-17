@@ -769,6 +769,67 @@ export function detectContinuousVerticalScroll(
  * Converts sampled frames + scene boundaries into an editable LayoutLockedSlot[]
  * template that exists independently of user replacement media.
  */
+export function measureSlotInternalMotion(
+  frames: ImageData[],
+  timestamps: number[],
+  box: { x: number; y: number; widthNorm: number; heightNorm: number },
+  startTimeSec: number,
+  endTimeSec: number
+): { isVideoSlot: boolean; internalMotionScore: number; mediaType: "video" | "image" } {
+  const indices: number[] = [];
+  for (let i = 0; i < frames.length; i++) {
+    const t = timestamps[i] ?? 0;
+    if (t >= startTimeSec - 0.08 && t <= endTimeSec + 0.08) {
+      indices.push(i);
+    }
+  }
+  if (indices.length < 3) {
+    return { isVideoSlot: false, internalMotionScore: 0, mediaType: "image" };
+  }
+
+  let continuousMotionPairs = 0;
+  let totalDelta = 0;
+  let pairCount = 0;
+
+  for (let k = 1; k < indices.length; k++) {
+    const prev = frames[indices[k - 1]];
+    const curr = frames[indices[k]];
+    const w = curr.width;
+    const h = curr.height;
+    const x0 = Math.max(0, Math.floor((box.x - box.widthNorm / 2) * w));
+    const x1 = Math.min(w, Math.ceil((box.x + box.widthNorm / 2) * w));
+    const y0 = Math.max(0, Math.floor((box.y - box.heightNorm / 2) * h));
+    const y1 = Math.min(h, Math.ceil((box.y + box.heightNorm / 2) * h));
+
+    let sumDiff = 0;
+    let samples = 0;
+    for (let y = y0; y < y1; y += 3) {
+      for (let x = x0; x < x1; x += 3) {
+        const idx = (y * w + x) * 4;
+        const l1 = 0.299 * prev.data[idx] + 0.587 * prev.data[idx + 1] + 0.114 * prev.data[idx + 2];
+        const l2 = 0.299 * curr.data[idx] + 0.587 * curr.data[idx + 1] + 0.114 * curr.data[idx + 2];
+        sumDiff += Math.abs(l2 - l1) / 255;
+        samples++;
+      }
+    }
+    const delta = samples > 0 ? sumDiff / samples : 0;
+    totalDelta += delta;
+    pairCount++;
+    if (delta >= 0.022 && delta <= 0.16) {
+      continuousMotionPairs++;
+    }
+  }
+
+  const avgDelta = pairCount > 0 ? totalDelta / pairCount : 0;
+  const continuousRatio = pairCount > 0 ? continuousMotionPairs / pairCount : 0;
+  const isVideoSlot = continuousRatio >= 0.45 && avgDelta >= 0.02;
+  return {
+    isVideoSlot,
+    internalMotionScore: Number(Math.min(1, avgDelta * 5).toFixed(3)),
+    mediaType: isVideoSlot ? "video" : "image",
+  };
+}
+
 export function extractLayoutLockedTemplate(params: {
   frames: ImageData[];
   timestamps: number[];
@@ -790,6 +851,28 @@ export function extractLayoutLockedTemplate(params: {
 
   const { horizontalSplits, verticalSplits, boundaryConfidence } =
     detectPersistentSplitBoundaries(frames);
+
+  // If there are multiple scenes, verify whether splits are truly global across scenes
+  // or if layout varies per scene (e.g. fullscreen -> 2x3 grid -> fullscreen).
+  let useGlobalSplits = horizontalSplits.length > 0 || verticalSplits.length > 0;
+  if (useGlobalSplits && scenes.length >= 2) {
+    let scenesWithSplits = 0;
+    for (const s of scenes) {
+      const sFrames = frames.filter((_, idx) => {
+        const t = timestamps[idx] ?? 0;
+        return t >= s.startTimeSec - 0.1 && t <= s.endTimeSec + 0.1;
+      });
+      if (sFrames.length >= 2) {
+        const ls = detectPersistentSplitBoundaries(sFrames);
+        if (ls.horizontalSplits.length > 0 || ls.verticalSplits.length > 0) {
+          scenesWithSplits++;
+        }
+      }
+    }
+    if (scenesWithSplits > 0 && scenesWithSplits < scenes.length) {
+      useGlobalSplits = false;
+    }
+  }
 
   const verticalScroll = detectContinuousVerticalScroll(frames, timestamps);
 
@@ -935,7 +1018,7 @@ export function extractLayoutLockedTemplate(params: {
         scrollDirection: verticalScroll.direction,
       });
     }
-  } else if (horizontalSplits.length > 0 || verticalSplits.length > 0) {
+  } else if (useGlobalSplits && (horizontalSplits.length > 0 || verticalSplits.length > 0)) {
     const yEdges = [0, ...horizontalSplits.map((s) => s.centerNorm), 1];
     const xEdges = [0, ...verticalSplits.map((s) => s.centerNorm), 1];
 
@@ -982,6 +1065,13 @@ export function extractLayoutLockedTemplate(params: {
           0,
           durationSec,
           slotIdx
+        );
+        const slotMotion = measureSlotInternalMotion(
+          frames,
+          timestamps,
+          box,
+          0,
+          durationSec
         );
 
         const defaultMask: ExtractedMaskGeometry = {
@@ -1046,6 +1136,9 @@ export function extractLayoutLockedTemplate(params: {
           transitionOut: "fade-out",
           preferredOrientation: orientationFromDims(widthNorm, heightNorm),
           confidence: boundaryConfidence,
+          isVideoSlot: slotMotion.isVideoSlot,
+          internalMotionScore: slotMotion.internalMotionScore,
+          mediaType: slotMotion.mediaType,
         });
       }
     }
@@ -1137,99 +1230,230 @@ export function extractLayoutLockedTemplate(params: {
       });
     }
   } else {
-    // Case 3: Scene-by-scene extracted layers (fullscreen, moving masks, overlapping frames)
+    // Case 3: Per-scene layout extraction (supports time-varying layouts: e.g. fullscreen -> 2x3 grid -> fullscreen)
     const mediaLayers = extractedLayers.filter((l) => l.layerType === "media");
-    const sourceLayers: ExtractedLayer[] =
-      mediaLayers.length > 0
-        ? mediaLayers
-        : scenes.map((s, idx) => ({
-            id: `fallback-slot-${idx + 1}`,
-            slotIndex: idx,
-            layerType: "media" as const,
-            x: 0.5,
-            y: 0.5,
-            widthNorm: 1,
-            heightNorm: 1,
-            rotationDeg: 0,
-            opacity: 1,
-            zIndex: 2,
-            startTimeSec: s.startTimeSec,
-            endTimeSec: s.endTimeSec,
-            frameStyle: "none" as const,
-            mask: {
-              maskType: "none" as const,
-              progression: [{ timeSec: s.startTimeSec, widthNorm: 1, heightNorm: 1, clipProgress: 1 }],
-            },
-            keyframes: [],
-            confidence: 0.72,
-          }));
+    let globalSlotCounter = 0;
 
-    sourceLayers.forEach((l, idx) => {
-      const slotIdx = l.slotIndex ?? idx;
-      slots.push({
-        slotId: `slot-${idx + 1}`,
-        slotIndex: slotIdx,
-        x: l.x,
-        y: l.y,
-        widthNorm: l.widthNorm,
-        heightNorm: l.heightNorm,
-        aspectRatio: Number((l.widthNorm / Math.max(0.01, l.heightNorm)).toFixed(3)),
-        rotationDeg: l.rotationDeg,
-        activeRange: {
-          startTimeSec: l.startTimeSec,
-          endTimeSec: l.endTimeSec,
-        },
-        geometryKeyframes:
-          l.keyframes.length > 0
-            ? l.keyframes.map((k) => ({
-                timeSec: Number((l.startTimeSec + k.timeSec).toFixed(2)),
-                x: k.x,
-                y: k.y,
-                widthNorm: k.maskWidthNorm ?? l.widthNorm,
-                heightNorm: k.maskHeightNorm ?? l.heightNorm,
-                rotationDeg: k.rotationDeg,
-                opacity: k.opacity,
-                clipProgress: k.clipProgress,
-                easing: k.easing,
-              }))
-            : [
+    for (let sIdx = 0; sIdx < scenes.length; sIdx++) {
+      const s = scenes[sIdx];
+      const sceneFrameIndices: number[] = [];
+      for (let fIdx = 0; fIdx < frames.length; fIdx++) {
+        const t = timestamps[fIdx] ?? 0;
+        if (t >= s.startTimeSec - 0.1 && t <= s.endTimeSec + 0.1) {
+          sceneFrameIndices.push(fIdx);
+        }
+      }
+      const sceneFrames = sceneFrameIndices.map((idx) => frames[idx]);
+      const sceneTimestamps = sceneFrameIndices.map((idx) => timestamps[idx]);
+
+      const localSplits =
+        sceneFrames.length >= 2
+          ? detectPersistentSplitBoundaries(sceneFrames)
+          : { horizontalSplits: [], verticalSplits: [], boundaryConfidence: 0 };
+
+      if (localSplits.horizontalSplits.length > 0 || localSplits.verticalSplits.length > 0) {
+        const yEdges = [0, ...localSplits.horizontalSplits.map((sp) => sp.centerNorm), 1];
+        const xEdges = [0, ...localSplits.verticalSplits.map((sp) => sp.centerNorm), 1];
+        const yGaps = [0, ...localSplits.horizontalSplits.map((sp) => sp.gapNorm), 0];
+        const xGaps = [0, ...localSplits.verticalSplits.map((sp) => sp.gapNorm), 0];
+
+        for (let r = 0; r < yEdges.length - 1; r++) {
+          const yTop = yEdges[r] + yGaps[r] / 2;
+          const yBot = yEdges[r + 1] - yGaps[r + 1] / 2;
+          const rowH = Math.max(0.08, yBot - yTop);
+          for (let c = 0; c < xEdges.length - 1; c++) {
+            const xLeft = xEdges[c] + xGaps[c] / 2;
+            const xRight = xEdges[c + 1] - xGaps[c + 1] / 2;
+            const colW = Math.max(0.08, xRight - xLeft);
+            const cx = Number(((xLeft + xRight) / 2).toFixed(3));
+            const cy = Number(((yTop + yBot) / 2).toFixed(3));
+            const widthNorm = Number(clamp01(colW).toFixed(3));
+            const heightNorm = Number(clamp01(rowH).toFixed(3));
+            const slotIdx = globalSlotCounter++;
+            const box = { x: cx, y: cy, widthNorm, heightNorm };
+            const mediaAssignments = trackSlotMediaAssignments(
+              sceneFrames,
+              sceneTimestamps,
+              box,
+              s.startTimeSec,
+              s.endTimeSec,
+              slotIdx
+            );
+            const slotMotion = measureSlotInternalMotion(
+              sceneFrames,
+              sceneTimestamps,
+              box,
+              s.startTimeSec,
+              s.endTimeSec
+            );
+            slots.push({
+              slotId: `slot-${slotIdx + 1}`,
+              slotIndex: slotIdx,
+              x: cx,
+              y: cy,
+              widthNorm,
+              heightNorm,
+              aspectRatio: Number((widthNorm / Math.max(0.01, heightNorm)).toFixed(3)),
+              rotationDeg: 0,
+              activeRange: { startTimeSec: s.startTimeSec, endTimeSec: s.endTimeSec },
+              geometryKeyframes: [
                 {
-                  timeSec: l.startTimeSec,
-                  x: l.x,
-                  y: l.y,
-                  widthNorm: l.widthNorm,
-                  heightNorm: l.heightNorm,
-                  rotationDeg: l.rotationDeg,
-                  opacity: l.opacity,
+                  timeSec: s.startTimeSec,
+                  x: cx,
+                  y: cy,
+                  widthNorm,
+                  heightNorm,
+                  rotationDeg: 0,
+                  opacity: 1,
                   clipProgress: 1,
-                  easing: "ease-out-cubic",
+                  easing: "linear",
+                },
+                {
+                  timeSec: s.endTimeSec,
+                  x: cx,
+                  y: cy,
+                  widthNorm,
+                  heightNorm,
+                  rotationDeg: 0,
+                  opacity: 1,
+                  clipProgress: 1,
+                  easing: "linear",
                 },
               ],
-        mediaAssignments: [
-          {
-            timeSec: l.startTimeSec,
-            endTimeSec: l.endTimeSec,
-            mediaIndex: slotIdx,
-            transitionIn: "fade-in",
-            confidence: l.confidence,
-          },
-        ],
-        clippingMask: l.mask,
-        zIndex: l.zIndex,
-        parentCompositionId: "root",
-        motionTrajectory: {
-          tx: 0,
-          ty: 0,
-          scale: 1,
+              mediaAssignments,
+              clippingMask: {
+                maskType:
+                  localSplits.horizontalSplits.some((sp) => sp.gapNorm > 0) ||
+                  localSplits.verticalSplits.some((sp) => sp.gapNorm > 0)
+                    ? "rounded"
+                    : "none",
+                progression: [{ timeSec: s.startTimeSec, widthNorm, heightNorm, clipProgress: 1 }],
+              },
+              zIndex: 2 + (slotIdx % 6),
+              parentCompositionId: "root",
+              motionTrajectory: { tx: 0, ty: 0, scale: 1, rotationDeg: 0, easing: "linear" },
+              transitionIn: s.transitionIn,
+              transitionOut: "fade-out",
+              preferredOrientation: orientationFromDims(widthNorm, heightNorm),
+              confidence: localSplits.boundaryConfidence,
+              isVideoSlot: slotMotion.isVideoSlot,
+              internalMotionScore: slotMotion.internalMotionScore,
+              mediaType: slotMotion.mediaType,
+            });
+          }
+        }
+        continue;
+      }
+
+      const sceneLayers = mediaLayers.filter(
+        (l) => l.startTimeSec < s.endTimeSec - 0.05 && l.endTimeSec > s.startTimeSec + 0.05
+      );
+      const fallbackLayers: ExtractedLayer[] =
+        sceneLayers.length > 0
+          ? sceneLayers
+          : [
+              {
+                id: `fallback-slot-${sIdx + 1}`,
+                slotIndex: globalSlotCounter,
+                layerType: "media" as const,
+                x: 0.5,
+                y: 0.5,
+                widthNorm: 1,
+                heightNorm: 1,
+                rotationDeg: 0,
+                opacity: 1,
+                zIndex: 2,
+                startTimeSec: s.startTimeSec,
+                endTimeSec: s.endTimeSec,
+                frameStyle: "none" as const,
+                mask: {
+                  maskType: "none" as const,
+                  progression: [
+                    { timeSec: s.startTimeSec, widthNorm: 1, heightNorm: 1, clipProgress: 1 },
+                  ],
+                },
+                keyframes: [],
+                confidence: 0.72,
+              },
+            ];
+
+      fallbackLayers.forEach((l) => {
+        const slotIdx = globalSlotCounter++;
+        const slotMotion = measureSlotInternalMotion(
+          frames,
+          timestamps,
+          { x: l.x, y: l.y, widthNorm: l.widthNorm, heightNorm: l.heightNorm },
+          l.startTimeSec,
+          l.endTimeSec
+        );
+        slots.push({
+          slotId: `slot-${slotIdx + 1}`,
+          slotIndex: slotIdx,
+          x: l.x,
+          y: l.y,
+          widthNorm: l.widthNorm,
+          heightNorm: l.heightNorm,
+          aspectRatio: Number((l.widthNorm / Math.max(0.01, l.heightNorm)).toFixed(3)),
           rotationDeg: l.rotationDeg,
-          easing: "ease-out-cubic",
-        },
-        transitionIn: "fade-in",
-        transitionOut: "fade-out",
-        preferredOrientation: orientationFromDims(l.widthNorm, l.heightNorm),
-        confidence: l.confidence,
+          activeRange: {
+            startTimeSec: l.startTimeSec,
+            endTimeSec: l.endTimeSec,
+          },
+          geometryKeyframes:
+            l.keyframes.length > 0
+              ? l.keyframes.map((k) => ({
+                  timeSec: Number((l.startTimeSec + k.timeSec).toFixed(2)),
+                  x: k.x,
+                  y: k.y,
+                  widthNorm: k.maskWidthNorm ?? l.widthNorm,
+                  heightNorm: k.maskHeightNorm ?? l.heightNorm,
+                  rotationDeg: k.rotationDeg,
+                  opacity: k.opacity,
+                  clipProgress: k.clipProgress,
+                  easing: k.easing,
+                }))
+              : [
+                  {
+                    timeSec: l.startTimeSec,
+                    x: l.x,
+                    y: l.y,
+                    widthNorm: l.widthNorm,
+                    heightNorm: l.heightNorm,
+                    rotationDeg: l.rotationDeg,
+                    opacity: l.opacity,
+                    clipProgress: 1,
+                    easing: "ease-out-cubic",
+                  },
+                ],
+          mediaAssignments: [
+            {
+              timeSec: l.startTimeSec,
+              endTimeSec: l.endTimeSec,
+              mediaIndex: slotIdx,
+              transitionIn: s.transitionIn,
+              confidence: l.confidence,
+            },
+          ],
+          clippingMask: l.mask,
+          zIndex: l.zIndex,
+          parentCompositionId: "root",
+          motionTrajectory: {
+            tx: 0,
+            ty: 0,
+            scale: 1,
+            rotationDeg: l.rotationDeg,
+            easing: "ease-out-cubic",
+          },
+          transitionIn: s.transitionIn,
+          transitionOut: "fade-out",
+          preferredOrientation: orientationFromDims(l.widthNorm, l.heightNorm),
+          confidence: l.confidence,
+          isVideoSlot: slotMotion.isVideoSlot,
+          internalMotionScore: slotMotion.internalMotionScore,
+          mediaType: slotMotion.mediaType,
+        });
       });
-    });
+    }
 
     if (slots.some((s) => s.clippingMask.maskType !== "none")) {
       detectedLayoutPattern = "framed";

@@ -96,6 +96,15 @@ export interface ReferenceFidelityReport {
   textPlacementScore?: number; // 0..1
   overallStructuralFidelity?: number; // 0..1
   passed?: boolean;
+  /** Reference Reconstruction 2.0 independent & per-dimension fidelity metrics */
+  layoutFidelity?: number;
+  motionFidelity?: number;
+  timingFidelity?: number;
+  transitionFidelity?: number;
+  textFidelity?: number;
+  framePixelIoU?: number;
+  frameEdgeOverlap?: number;
+  evaluationMode?: "blueprint" | "rendered-frames";
 }
 
 export interface LayoutSlotEvent {
@@ -149,6 +158,11 @@ export interface LayoutLockedSlot {
   confidence: number;
   /** Continuous scrolling conveyor keyframes (optional) */
   scrollDirection?: "up" | "down" | "left" | "right";
+  /** Reference Reconstruction 2.0 video-in-slot & perspective metadata */
+  mediaType?: "image" | "video" | "any";
+  isVideoSlot?: boolean;
+  internalMotionScore?: number;
+  perspectiveSkew?: { rxDeg: number; ryDeg: number };
 }
 
 export interface ExtractedTextOverlay {
@@ -369,6 +383,14 @@ export interface CreativeStyleBlueprint {
   selectedSegmentStartSec?: number;
   selectedSegmentEndSec?: number;
   uncertainExtraction?: UncertainExtractionInfo;
+  /** Reference Reconstruction 2.0 hybrid validation & refinement tracking */
+  hybridValidationSummary?: {
+    usedMultimodal: boolean;
+    cvConfirmedScenes: number;
+    aiAdjustedTransitions: number;
+    notes: string;
+  };
+  refinementIterations?: number;
 }
 
 export interface RecreationPreferences {

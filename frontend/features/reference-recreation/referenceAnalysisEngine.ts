@@ -13,6 +13,10 @@ import {
 import { analyzePersistentLayersAndCollage } from "@/features/reference-recreation/persistentLayerTracker";
 import { extractLayoutLockedTemplate } from "@/features/reference-recreation/layoutExtractionEngine";
 import {
+  requestOptionalReferenceUnderstanding,
+  validateAndFuseSemanticHints,
+} from "@/features/reference-recreation/hybridReferenceAnalyzer";
+import {
   cropImageDataToRegion,
   detectReferenceContentRegion,
 } from "@/features/reference-recreation/referenceContentDetector";
@@ -201,6 +205,8 @@ export class ReferenceAnalysisEngine {
     options?: {
       signal?: AbortSignal;
       onProgress?: (p: ReferenceAnalysisProgress) => void;
+      consentForMultimodalAnalysis?: boolean;
+      userPrompt?: string;
     }
   ): Promise<CreativeStyleBlueprint> {
     const cached = blueprintCache.get(attachment.id);
@@ -382,6 +388,8 @@ export class ReferenceAnalysisEngine {
     options?: {
       signal?: AbortSignal;
       onProgress?: (p: ReferenceAnalysisProgress) => void;
+      consentForMultimodalAnalysis?: boolean;
+      userPrompt?: string;
     }
   ): Promise<CreativeStyleBlueprint> {
     const url = attachment.previewUrls[0];
@@ -488,6 +496,13 @@ export class ReferenceAnalysisEngine {
       const step = refDuration / sampleCount;
       const rawFrames: ImageData[] = [];
       const timestamps: number[] = [];
+      const consentKeyframesBase64: string[] = [];
+      const keyframeIndices = new Set([
+        0,
+        Math.floor(sampleCount * 0.28),
+        Math.floor(sampleCount * 0.62),
+        Math.max(0, sampleCount - 1),
+      ]);
 
       for (let i = 0; i < sampleCount; i++) {
         if (options?.signal?.aborted) {
@@ -501,6 +516,13 @@ export class ReferenceAnalysisEngine {
             attachment.thumbnailUrl = coarseCanvas.toDataURL("image/jpeg", 0.78);
           } catch {
             // Ignore thumbnail encoding issues
+          }
+        }
+        if (options?.consentForMultimodalAnalysis && keyframeIndices.has(i)) {
+          try {
+            consentKeyframesBase64.push(coarseCanvas.toDataURL("image/jpeg", 0.72));
+          } catch {
+            // Ignore encoding issues
           }
         }
         rawFrames.push(coarseCtx.getImageData(0, 0, cw, ch));
@@ -852,8 +874,16 @@ export class ReferenceAnalysisEngine {
       uncertainExtraction: layoutResult.uncertainExtraction,
       summaryText: "",
     };
-      bp.summaryText = buildHumanSummary(bp);
-      return bp;
+      const semanticHints = options?.consentForMultimodalAnalysis
+        ? await requestOptionalReferenceUnderstanding(
+            consentKeyframesBase64,
+            options.userPrompt ?? "",
+            true
+          )
+        : null;
+      const fusedBp = validateAndFuseSemanticHints(bp, semanticHints);
+      fusedBp.summaryText = buildHumanSummary(fusedBp);
+      return fusedBp;
     } finally {
       video.pause();
       video.removeAttribute("src");

@@ -131,10 +131,16 @@ def analyze_reference_frames_with_gemini(
     try:
         client = genai.Client(api_key=settings.gemini_api_key)
         parts: list[Any] = [
-            "Inspect these reference video keyframes. Identify any creative objects "
-            "(cassette_player, digital_camera, film_strip, polaroid_frame, envelope_letter, "
-            "newspaper, heart_mosaic, milestone_number), layout_hint (fullscreen, split-screen, "
-            "polaroid, heart-mosaic, film-strip, framed), and any complex unsupported 3D/particle effects. "
+            "Inspect these reference video keyframes in chronological order. Identify: "
+            "1) creative objects (cassette_player, digital_camera, film_strip, polaroid_frame, "
+            "envelope_letter, newspaper, heart_mosaic, milestone_number), "
+            "2) overall layout_hint (fullscreen, split-screen, multi-panel, photo-grid, polaroid, "
+            "heart-mosaic, film-strip, framed, editorial, collage), "
+            "3) camera_movement (static, pan, zoom, parallax, scroll), "
+            "4) scene_hints (each scene's start_ratio, end_ratio, layout_type, slot_count, motion_type, "
+            "transition_type, has_video_motion), "
+            "5) typography_hints (text_summary, region, alignment, style, animation), and "
+            "6) any complex unsupported 3D/particle/liquify effects. "
             f"User request: {user_prompt or 'Match this video style.'}"
         ]
         for b64 in keyframes_base64[:4]:

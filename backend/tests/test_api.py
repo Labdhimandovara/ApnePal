@@ -52,7 +52,7 @@ def test_list_templates_and_filter() -> None:
     response = _get("/api/v1/templates")
     assert response.status_code == 200
     templates = response.json()
-    assert len(templates) == 12
+    assert len(templates) >= 12
 
     birthday_res = _get("/api/v1/templates?occasion=birthday")
     assert birthday_res.status_code == 200

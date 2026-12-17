@@ -23,20 +23,38 @@ if (typeof globalThis.document === "undefined") {
   };
 }
 
-const FRONTEND_DIR = path.resolve(__dirname, "..");
+const FRONTEND_DIR = fs.existsSync(path.join(__dirname, "public"))
+  ? __dirname
+  : path.resolve(__dirname, "..");
 const SAMPLES_DIR = path.join(FRONTEND_DIR, "public", "samples", "flagship");
 const TEMPLATES_PUBLIC_DIR = path.join(FRONTEND_DIR, "public", "templates");
 const TMP_DIR = path.join(FRONTEND_DIR, ".tmp-p10");
 const ARTIFACT_DIR =
   "C:\\Users\\91958\\.gemini\\antigravity\\brain\\a2152fef-578d-48ab-b1b4-5e0b46d90c02";
 
-async function loadExpandedMedia(): Promise<{
+const THEMES_DIR = path.join(FRONTEND_DIR, "public", "samples", "themes");
+
+const TEMPLATE_THEME_MAP: Record<string, string> = {
+  "noir-editorial": "noir-editorial",
+  "polaroid-dump": "travel-dump",
+  "beige-grid": "beige-minimal",
+  "storybook-scrapbook": "storybook",
+  "rolling-stack": "rolling-stack",
+  "nocturne-collage": "nocturne",
+};
+
+async function loadThemeMedia(themeFolder: string, idPrefix: string): Promise<{
   mediaItems: LocalMediaItem[];
   mediaAnalyses: Record<string, MediaAnalysisResult>;
   images: Map<string, MediaElement>;
 }> {
+  const dir = fs.existsSync(path.join(THEMES_DIR, themeFolder))
+    ? path.join(THEMES_DIR, themeFolder)
+    : SAMPLES_DIR;
+  const relBase =
+    dir === SAMPLES_DIR ? "/samples/flagship" : `/samples/themes/${themeFolder}`;
   const files = fs
-    .readdirSync(SAMPLES_DIR)
+    .readdirSync(dir)
     .filter((f) => /\.(jpe?g|png|webp)$/i.test(f))
     .sort();
 
@@ -44,15 +62,14 @@ async function loadExpandedMedia(): Promise<{
   const mediaAnalyses: Record<string, MediaAnalysisResult> = {};
   const images = new Map<string, MediaElement>();
 
-  // Load 12 flagship photos + create 13 varied crop/perspective variants = 25 distinct media items
-  for (let i = 0; i < 25; i++) {
-    const file = files[i % files.length];
-    const fullPath = path.join(SAMPLES_DIR, file);
+  for (let i = 0; i < files.length; i++) {
+    const file = files[i];
+    const fullPath = path.join(dir, file);
     const baseImg = await loadImage(fullPath);
     const w = baseImg.width || 800;
     const h = baseImg.height || 1000;
-    const id = `p10-media-${i + 1}`;
-    const isVideoSlot = i === 4 || i === 11 || i === 19;
+    const id = `${idPrefix}-media-${i + 1}`;
+    const isVideoSlot = i === 2 || i === 6;
 
     const sCanvas = createCanvas(160, 160);
     const sCtx = sCanvas.getContext("2d");
@@ -72,7 +89,7 @@ async function loadExpandedMedia(): Promise<{
       mediaType: isVideoSlot ? "video" : "image",
       mimeType: isVideoSlot ? "video/mp4" : "image/jpeg",
       sizeBytes: fs.statSync(fullPath).size,
-      previewUrl: `/samples/flagship/${file}`,
+      previewUrl: `${relBase}/${file}`,
       file: {} as File,
       durationSec: isVideoSlot ? 4.5 : undefined,
       trimStartSec: isVideoSlot ? 0.5 : undefined,
@@ -90,7 +107,7 @@ async function loadExpandedMedia(): Promise<{
       faceCount: 0,
       ...metrics,
       subjectRegion: fit.cropRegion,
-      importance: i < 5 ? "favourite" : "normal",
+      importance: i < 4 ? "favourite" : "normal",
       analysisConfidence: 0.92,
       recommendedCrop: fit.cropRegion,
       recommendedColorAdjustment: { brightness: 0, contrast: 4, saturation: 4, warmth: 2 },
@@ -104,9 +121,11 @@ async function loadExpandedMedia(): Promise<{
 
 async function main() {
   fs.mkdirSync(TMP_DIR, { recursive: true });
-  const { mediaItems, mediaAnalyses, images } = await loadExpandedMedia();
   const templates = templatesData as unknown as Template[];
   const targetIds = [
+    "rolling-stack",
+    "nocturne-collage",
+    "storybook-scrapbook",
     "beige-grid",
     "noir-editorial",
     "polaroid-dump",
@@ -122,22 +141,24 @@ async function main() {
     const tpl = templates.find((t) => t.id === tid);
     if (!tpl) continue;
 
-    const rotated = [
-      ...mediaItems.slice((idx * 4) % mediaItems.length),
-      ...mediaItems.slice(0, (idx * 4) % mediaItems.length),
-    ];
+    const themeFolder = TEMPLATE_THEME_MAP[tid] || "beige-minimal";
+    const { mediaItems, mediaAnalyses, images } = await loadThemeMedia(themeFolder, tid);
 
     const timeline = buildAdaptiveTimeline({
       template: tpl,
-      mediaItems: rotated,
+      mediaItems,
       videoTitle:
         tid === "beige-grid"
           ? "Minimalist Lookbook"
           : tid === "noir-editorial"
-            ? "A New Decade Begins"
+            ? "CHEERS TO 30"
             : tid === "polaroid-dump"
-              ? "photo dump"
-              : "Our Journey",
+              ? "TRAVEL DUMP"
+              : tid === "storybook-scrapbook"
+                ? "Our Chapter"
+                : tid === "nocturne-collage"
+                  ? "After Hours"
+                  : "Rolling Memories",
       closingText: "Made with अपने Pal",
       mediaAnalyses,
       occasionId: tpl.occasion,

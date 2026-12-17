@@ -154,6 +154,28 @@ class ReferenceUnderstandRequest(BaseModel):
     user_prompt: str = Field(default="", max_length=400)
 
 
+class ReferenceSceneHint(BaseModel):
+    """Structured semantic hint for a single reference scene."""
+
+    start_ratio: float = Field(default=0.0, ge=0.0, le=1.0)
+    end_ratio: float = Field(default=1.0, ge=0.0, le=1.0)
+    layout_type: str = Field(default="fullscreen")
+    slot_count: int = Field(default=1, ge=1, le=20)
+    motion_type: str = Field(default="gentle-zoom")
+    transition_type: str = Field(default="cross-dissolve")
+    has_video_motion: bool = False
+
+
+class ReferenceTypographyHint(BaseModel):
+    """Structured semantic hint for extracted reference typography."""
+
+    text_summary: str = Field(default="", max_length=120)
+    region: str = Field(default="center")
+    alignment: str = Field(default="center")
+    style: str = Field(default="sans")
+    animation: str = Field(default="fade-in")
+
+
 class ReferenceUnderstandResponse(BaseModel):
     """Structured semantic understanding of reference keyframes."""
 
@@ -162,3 +184,6 @@ class ReferenceUnderstandResponse(BaseModel):
     layout_hint: str = "fullscreen"
     creative_notes: str = ""
     unsupported_effects: list[str] = Field(default_factory=list)
+    camera_movement: str = "static"
+    scene_hints: list[ReferenceSceneHint] = Field(default_factory=list)
+    typography_hints: list[ReferenceTypographyHint] = Field(default_factory=list)

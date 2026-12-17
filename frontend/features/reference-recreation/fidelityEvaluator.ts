@@ -282,15 +282,30 @@ export function evaluateReconstructionFidelity(
     compTexts.some((t) => t.id === "ref-persistent-title");
   const textPlacementScore = hasUnrequestedCenterText ? 0.3 : 1.0;
 
+  const unsupportedPenalty =
+    (blueprint.uncertainExtraction?.unsupportedEffects.length ?? 0) > 0 ? 0.12 : 0;
+
+  const layoutFidelity = Number(
+    (0.38 * slotCountMatchRate + 0.38 * meanIoU + 0.24 * boundaryAccuracy).toFixed(2)
+  );
+  const motionFidelity = Number(motionTrajectoryScore.toFixed(2));
+  const timingFidelity = Number(
+    Math.max(0, Math.min(1, 0.55 * mediaReplacementTimingScore + 0.45 * slotPersistenceScore)).toFixed(2)
+  );
+  const transitionFidelity = Number(
+    Math.max(0, Math.min(1, blueprint.confidenceScores?.transitionClassification ?? 0.8)).toFixed(2)
+  );
+  const textFidelity = Number(textPlacementScore.toFixed(2));
+
+  const rawOverall =
+    0.28 * slotCountMatchRate +
+    0.28 * meanIoU +
+    0.16 * boundaryAccuracy +
+    0.12 * aspectRatioScore +
+    0.08 * slotPersistenceScore +
+    0.08 * textPlacementScore;
   const overallStructuralFidelity = Number(
-    (
-      0.28 * slotCountMatchRate +
-      0.28 * meanIoU +
-      0.16 * boundaryAccuracy +
-      0.12 * aspectRatioScore +
-      0.08 * slotPersistenceScore +
-      0.08 * textPlacementScore
-    ).toFixed(2)
+    Math.max(0, rawOverall - unsupportedPenalty).toFixed(2)
   );
 
   const passed =
@@ -313,10 +328,146 @@ export function evaluateReconstructionFidelity(
     slotPersistenceScore: Number(slotPersistenceScore.toFixed(2)),
     mediaReplacementTimingScore: Number(mediaReplacementTimingScore.toFixed(2)),
     textPlacementScore: Number(textPlacementScore.toFixed(2)),
+    layoutFidelity,
+    motionFidelity,
+    timingFidelity,
+    transitionFidelity,
+    textFidelity,
+    evaluationMode: "blueprint",
     overallStructuralFidelity,
     passed,
     deviations,
     approximationsUsed,
+  };
+}
+
+function computeSobelEdgeMap(frame: ImageData): Float32Array {
+  const { width: w, height: h, data } = frame;
+  const lum = new Float32Array(w * h);
+  for (let i = 0; i < w * h; i++) {
+    const idx = i * 4;
+    lum[i] = (0.299 * data[idx] + 0.587 * data[idx + 1] + 0.114 * data[idx + 2]) / 255;
+  }
+  const edges = new Float32Array(w * h);
+  for (let y = 1; y < h - 1; y++) {
+    for (let x = 1; x < w - 1; x++) {
+      const gx =
+        -lum[(y - 1) * w + (x - 1)] +
+        lum[(y - 1) * w + (x + 1)] -
+        2 * lum[y * w + (x - 1)] +
+        2 * lum[y * w + (x + 1)] -
+        lum[(y + 1) * w + (x - 1)] +
+        lum[(y + 1) * w + (x + 1)];
+      const gy =
+        -lum[(y - 1) * w + (x - 1)] -
+        2 * lum[(y - 1) * w + x] -
+        lum[(y - 1) * w + (x + 1)] +
+        lum[(y + 1) * w + (x - 1)] +
+        2 * lum[(y + 1) * w + x] +
+        lum[(y + 1) * w + (x + 1)];
+      edges[y * w + x] = Math.min(1, Math.hypot(gx, gy));
+    }
+  }
+  return edges;
+}
+
+/**
+ * Independent pixel/structure fidelity evaluator comparing actual rendered
+ * reconstruction frames against sampled reference frames at synchronized timestamps.
+ */
+export function evaluateRenderedFramesFidelity(params: {
+  refFrames: ImageData[];
+  renderedFrames: ImageData[];
+  blueprint: CreativeStyleBlueprint;
+  timeline: VideoProjectTimeline;
+}): ReferenceFidelityReport {
+  const { refFrames, renderedFrames, blueprint, timeline } = params;
+  const base = evaluateReconstructionFidelity(blueprint, timeline);
+  const pairCount = Math.min(refFrames.length, renderedFrames.length);
+  if (pairCount === 0) {
+    return base;
+  }
+
+  let edgeOverlapSum = 0;
+  let activeIoUSum = 0;
+
+  for (let f = 0; f < pairCount; f++) {
+    const ref = refFrames[f];
+    const ren = renderedFrames[f];
+    const refEdges = computeSobelEdgeMap(ref);
+    const renEdges = computeSobelEdgeMap(ren);
+
+    const refBgR = ref.data[0];
+    const refBgG = ref.data[1];
+    const refBgB = ref.data[2];
+    const renBgR = ren.data[0];
+    const renBgG = ren.data[1];
+    const renBgB = ren.data[2];
+
+    let edgeInter = 0;
+    let edgeUnion = 0;
+    let fgInter = 0;
+    let fgUnion = 0;
+
+    const w = Math.min(ref.width, ren.width);
+    const h = Math.min(ref.height, ren.height);
+
+    for (let y = 1; y < h - 1; y += 2) {
+      for (let x = 1; x < w - 1; x += 2) {
+        const refIdx = y * ref.width + x;
+        const renIdx = y * ren.width + x;
+        const rEdge = refEdges[refIdx] > 0.16;
+        const nEdge = renEdges[renIdx] > 0.16;
+        if (rEdge && nEdge) edgeInter++;
+        if (rEdge || nEdge) edgeUnion++;
+
+        const rp = refIdx * 4;
+        const np = renIdx * 4;
+        const refFg =
+          Math.abs(ref.data[rp] - refBgR) +
+            Math.abs(ref.data[rp + 1] - refBgG) +
+            Math.abs(ref.data[rp + 2] - refBgB) >
+          28;
+        const renFg =
+          Math.abs(ren.data[np] - renBgR) +
+            Math.abs(ren.data[np + 1] - renBgG) +
+            Math.abs(ren.data[np + 2] - renBgB) >
+          28;
+        if (refFg && renFg) fgInter++;
+        if (refFg || renFg) fgUnion++;
+      }
+    }
+
+    edgeOverlapSum += edgeUnion > 0 ? edgeInter / edgeUnion : 0.5;
+    activeIoUSum += fgUnion > 0 ? fgInter / fgUnion : 1.0;
+  }
+
+  const frameEdgeOverlap = Number((edgeOverlapSum / pairCount).toFixed(2));
+  const framePixelIoU = Number((activeIoUSum / pairCount).toFixed(2));
+  const combinedOverall = Number(
+    Math.min(
+      base.overallStructuralFidelity ?? 0.85,
+      0.65 * (base.overallStructuralFidelity ?? 0.85) +
+        0.25 * framePixelIoU +
+        0.1 * frameEdgeOverlap
+    ).toFixed(2)
+  );
+
+  const deviations = [...base.deviations];
+  if (framePixelIoU < 0.55) {
+    deviations.push(
+      `Rendered active-region IoU against reference frames is low (${framePixelIoU.toFixed(2)}).`
+    );
+  }
+
+  return {
+    ...base,
+    frameEdgeOverlap,
+    framePixelIoU,
+    evaluationMode: "rendered-frames",
+    overallStructuralFidelity: combinedOverall,
+    passed: Boolean(base.passed) && framePixelIoU >= 0.55,
+    deviations,
   };
 }
 
