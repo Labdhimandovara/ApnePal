@@ -38,6 +38,9 @@ export interface CoverGenerationResult {
 export const DEVELOPER_COVER_TIMESTAMP_OVERRIDES: Record<string, number> = {
   "beyond-the-frame": 3.8,
   "memoir": 2.4,
+  "rolling-stack": 4.2,
+  "nocturne-collage": 8.5,
+  "storybook-scrapbook": 4.5,
   "press-play": 3.05,
   "counting-memories": 8.6,
   "a-letter-for-you": 3.65,

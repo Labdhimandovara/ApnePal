@@ -453,6 +453,242 @@ export function buildFlagshipTemplate(params: FlagshipBuildParams): FlagshipBuil
     };
   }
 
+  // 01C. Rolling Stack (rolling-stack) — Exact continuous upward-scrolling 3-panel stack + centered title
+  if (styleId === "rolling-stack") {
+    const activeFilter = filterPreset ?? "warm-editorial";
+    const layers: CompositionLayer[] = [bg("#0E0B12", dur)];
+    const cursor = createMediaCursor(mediaItems, mediaAnalyses);
+
+    const panelH = 0.34;
+    const speed = 0.145;
+    const yExit = -panelH * 0.55;
+    const yEnter = 1 + panelH * 0.55;
+    const totalScroll = Math.max(8, Math.ceil(dur / (panelH / speed)) + 3);
+
+    for (let i = 0; i < totalScroll; i++) {
+      const item = nextMediaItem(cursor);
+      if (!item) break;
+      const yAtZero = panelH * (i + 0.5);
+      let sTime = 0;
+      let startY = yAtZero;
+      if (yAtZero > yEnter) {
+        sTime = Number(((yAtZero - yEnter) / speed).toFixed(2));
+        startY = yEnter;
+      }
+      if (sTime >= dur - 0.1) break;
+      const eTime = Number(
+        Math.min(dur, sTime + Math.abs(startY - yExit) / speed).toFixed(2)
+      );
+      const endY = Number((startY - (eTime - sTime) * speed).toFixed(3));
+
+      layers.push({
+        id: `rs-slot-${i + 1}`,
+        kind: "media",
+        zIndex: 10 + (i % 4),
+        startTimeSec: sTime,
+        endTimeSec: eTime,
+        widthNorm: 1,
+        heightNorm: panelH,
+        mediaId: item.id,
+        frameStyle: "none",
+        mask: "none",
+        filterPreset: activeFilter,
+        filterIntensity,
+        keyframes: [
+          { timeOffsetSec: 0, x: 0.5, y: Number(startY.toFixed(3)), scale: 1, rotationDeg: 0, opacity: 1, clipProgress: 1, easing: "linear" },
+          { timeOffsetSec: Number((eTime - sTime).toFixed(2)), x: 0.5, y: endY, scale: 1, rotationDeg: 0, opacity: 1, clipProgress: 1, easing: "linear" },
+        ],
+      });
+    }
+
+    layers.push(
+      titleLayer("text-main-title", titleText, 0.15, dur - 0.3, "#F7E59A", 0.48, 1.15, 45)
+    );
+    layers.push(
+      titleLayer("closing-text", closingText, Math.max(0.5, dur - 2.2), dur, "#FAF6EF", 0.62, 0.85, 45)
+    );
+    return {
+      compositionLayers: layers,
+      scenes: companionScenes(mediaItems, dur, titleText, 1.5),
+      totalDurationSec: dur,
+      defaultFilter: activeFilter,
+      flashTimesSec: [],
+    };
+  }
+
+  // 01D. Nocturne Collage (nocturne-collage) — Exact dark-canvas horizontal band progressive collage + center title
+  if (styleId === "nocturne-collage") {
+    const activeFilter = filterPreset ?? "cinematic";
+    const layers: CompositionLayer[] = [bg("#070609", dur)];
+    const cursor = createMediaCursor(mediaItems, mediaAnalyses);
+    const collageEnd = sc(12.2, 15);
+
+    // 8 staggered panels assembling inside the horizontal center band (y: 0.28..0.60)
+    const slots = [
+      { x: 0.28, y: 0.38, w: 0.42, h: 0.18 },
+      { x: 0.72, y: 0.54, w: 0.42, h: 0.18 },
+      { x: 0.66, y: 0.38, w: 0.34, h: 0.18 },
+      { x: 0.34, y: 0.54, w: 0.38, h: 0.18 },
+      { x: 0.13, y: 0.38, w: 0.24, h: 0.18 },
+      { x: 0.88, y: 0.38, w: 0.22, h: 0.18 },
+      { x: 0.13, y: 0.54, w: 0.24, h: 0.18 },
+      { x: 0.88, y: 0.54, w: 0.22, h: 0.18 },
+    ];
+
+    slots.forEach((sp, idx) => {
+      const item = nextMediaItem(cursor);
+      if (!item) return;
+      const enterAt = sc(1.4 + idx * 1.15, 15);
+      layers.push({
+        id: `nc-panel-${idx + 1}`,
+        kind: "media",
+        zIndex: 12 + idx,
+        startTimeSec: enterAt,
+        endTimeSec: collageEnd,
+        widthNorm: sp.w,
+        heightNorm: sp.h,
+        mediaId: item.id,
+        frameStyle: "none",
+        mask: "none",
+        filterPreset: activeFilter,
+        filterIntensity,
+        keyframes: [
+          { timeOffsetSec: 0, x: sp.x, y: sp.y, scale: 0.88, rotationDeg: 0, opacity: 0, clipProgress: 1, easing: "ease-out-cubic" },
+          { timeOffsetSec: 0.35, x: sp.x, y: sp.y, scale: 1, rotationDeg: 0, opacity: 1, clipProgress: 1, easing: "ease-out-cubic" },
+        ],
+      });
+    });
+
+    // Persistent warm-ivory editorial title in center
+    layers.push(
+      titleLayer("text-main-title", titleText, 0.2, collageEnd, "#F5E7C6", 0.46, 1.25, 40)
+    );
+
+    // Full-screen closing highlight
+    const closeItem = nextMediaItem(cursor, "video") ?? nextMediaItem(cursor);
+    if (closeItem) {
+      layers.push(
+        buildFullscreenHighlight({
+          id: "nc-closing-hl",
+          mediaItem: closeItem,
+          startTimeSec: collageEnd,
+          endTimeSec: dur,
+          filterPreset: activeFilter,
+          zIndex: 45,
+        })
+      );
+    }
+    layers.push(titleLayer("closing-text", closingText, collageEnd + 0.2, dur, "#FAF6EF", 0.82, 0.95, 55));
+    return {
+      compositionLayers: layers,
+      scenes: companionScenes(mediaItems, dur, titleText, sc(2.0, 15)),
+      totalDurationSec: dur,
+      defaultFilter: activeFilter,
+      flashTimesSec: [],
+    };
+  }
+
+  // 01E. Storybook (storybook-scrapbook) — Textured cream paper scrapbook with torn paper & centered portrait
+  if (styleId === "storybook-scrapbook") {
+    const activeFilter = filterPreset ?? "warm-editorial";
+    const layers: CompositionLayer[] = [bg("#EBE3D5", dur)];
+    const cursor = createMediaCursor(mediaItems, mediaAnalyses);
+
+    // Textured paper journal backdrop + torn paper strip
+    layers.push({
+      id: "sb-paper-bg",
+      kind: "journal-page",
+      zIndex: 10,
+      startTimeSec: 0,
+      endTimeSec: dur,
+      widthNorm: 1,
+      heightNorm: 1,
+      text: titleText,
+      keyframes: [
+        { timeOffsetSec: 0, x: 0.5, y: 0.5, scale: 1, rotationDeg: 0, opacity: 1, clipProgress: 1, easing: "linear" },
+      ],
+    });
+
+    // Centered portrait hero + orbiting scrapbook frames
+    const phase1End = sc(7.0, 20);
+    const heroItem = nextMediaItem(cursor);
+    if (heroItem) {
+      layers.push({
+        id: "sb-hero-portrait",
+        kind: "media",
+        zIndex: 24,
+        startTimeSec: sc(1.2, 20),
+        endTimeSec: phase1End,
+        widthNorm: 0.56,
+        heightNorm: 0.44,
+        mediaId: heroItem.id,
+        frameStyle: "editorial-border",
+        mask: "rounded",
+        filterPreset: activeFilter,
+        filterIntensity,
+        keyframes: [
+          { timeOffsetSec: 0, x: 0.5, y: 0.56, scale: 0.88, rotationDeg: 0, opacity: 0, clipProgress: 1, easing: "ease-out-cubic" },
+          { timeOffsetSec: 0.55, x: 0.5, y: 0.52, scale: 1, rotationDeg: 0, opacity: 1, clipProgress: 1, easing: "ease-out-cubic" },
+        ],
+      });
+    }
+
+    // Layered multi-photo scrapbook sequence
+    const phase2End = sc(14.0, 20);
+    layers.push(
+      ...buildAsymmetricEditorialGrid({
+        idPrefix: "sb-grid",
+        cursor,
+        startTimeSec: phase1End,
+        endTimeSec: phase2End,
+        filterPreset: activeFilter,
+        frameStyle: "polaroid",
+        zIndexBase: 28,
+      })
+    );
+
+    // Full-screen highlight + closing Save-the-Date / Celebration card
+    const phase3End = sc(17.5, 20);
+    const hlItem = nextMediaItem(cursor, "video") ?? nextMediaItem(cursor);
+    if (hlItem) {
+      layers.push(
+        buildFullscreenHighlight({
+          id: "sb-hl",
+          mediaItem: hlItem,
+          startTimeSec: phase2End,
+          endTimeSec: phase3End,
+          filterPreset: activeFilter,
+          zIndex: 38,
+        })
+      );
+    }
+
+    layers.push({
+      id: "sb-closing-env",
+      kind: "envelope",
+      zIndex: 48,
+      startTimeSec: phase3End,
+      endTimeSec: dur,
+      widthNorm: 1,
+      heightNorm: 1,
+      stationeryTheme: "ivory",
+      text: closingText,
+      secondaryText: recipientName,
+      keyframes: [
+        { timeOffsetSec: 0, x: 0.5, y: 0.5, scale: 0.96, rotationDeg: 0, opacity: 0, clipProgress: 1, easing: "ease-out-cubic" },
+        { timeOffsetSec: 0.45, x: 0.5, y: 0.5, scale: 1, rotationDeg: 0, opacity: 1, clipProgress: 1, easing: "ease-out-cubic" },
+      ],
+    });
+
+    return {
+      compositionLayers: layers,
+      scenes: companionScenes(mediaItems, dur, titleText, sc(2.0, 20)),
+      totalDurationSec: dur,
+      defaultFilter: activeFilter,
+      flashTimesSec: [],
+    };
+  }
+
   // 02. Press Play — Realistic cassette + magnetic tape unspooling into a photo tape strip
   if (styleId === "press-play") {
     const activeFilter = filterPreset ?? "vintage-film";

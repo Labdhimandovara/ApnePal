@@ -1047,5 +1047,200 @@
       "min_scene_duration_sec": 0.5,
       "max_scene_duration_sec": 4.0
     }
+  },
+  {
+    "id": "rolling-stack",
+    "name": "Rolling Stack",
+    "occasion": "birthday",
+    "mood": "Kinetic Multi-Panel Scroll",
+    "description": "Three full-width stacked photographic panels scroll continuously upward while a warm centered title floats above.",
+    "preview_asset": "/templates/rolling-stack/cover.webp",
+    "preview_video_url": "/templates/rolling-stack/preview.mp4",
+    "accent_color": "#CBD8EE",
+    "min_photos": 1,
+    "recommended_photos": 10,
+    "max_photos": 100,
+    "suggested_duration_sec": 12,
+    "aspect_ratio": "9:16",
+    "is_trending": true,
+    "scenes": [
+      {
+        "id": "intro",
+        "title": "Rolling Stack",
+        "role": "intro",
+        "duration_sec": 4.0,
+        "transition": "fade",
+        "animation": "pan-up",
+        "text_overlay_hint": "Rolling Stack"
+      },
+      {
+        "id": "story",
+        "title": "Continuous Scroll",
+        "role": "story",
+        "duration_sec": 6.0,
+        "transition": "hard-cut",
+        "animation": "pan-up",
+        "text_overlay_hint": ""
+      },
+      {
+        "id": "outro",
+        "title": "Closing",
+        "role": "outro",
+        "duration_sec": 2.0,
+        "transition": "fade",
+        "animation": "fade-in",
+        "text_overlay_hint": "Made with love"
+      }
+    ],
+    "animation_settings": {
+      "pacing": "lively",
+      "motion_style": "vertical-scroll-stack",
+      "ken_burns_intensity": "medium"
+    },
+    "music_metadata": {
+      "mood": "Warm & Emotional",
+      "tempo_bpm": 84,
+      "suggested_genre": "Acoustic Guitar",
+      "beat_sync_enabled": true
+    },
+    "guided_photo_instructions": [],
+    "adaptive_behaviour": {
+      "supports_fewer_photos": true,
+      "supports_more_photos": true,
+      "collage_fallback": true,
+      "face_aware_crop_default": true,
+      "min_scene_duration_sec": 0.5,
+      "max_scene_duration_sec": 4.0
+    }
+  },
+  {
+    "id": "nocturne-collage",
+    "name": "Nocturne Collage",
+    "occasion": "birthday",
+    "mood": "Dark Editorial Collage",
+    "description": "A deep black editorial canvas where warm ivory typography stays centered as horizontal photo panels assemble one by one.",
+    "preview_asset": "/templates/nocturne-collage/cover.webp",
+    "preview_video_url": "/templates/nocturne-collage/preview.mp4",
+    "accent_color": "#D8C9ED",
+    "min_photos": 1,
+    "recommended_photos": 9,
+    "max_photos": 100,
+    "suggested_duration_sec": 15,
+    "aspect_ratio": "9:16",
+    "is_trending": true,
+    "scenes": [
+      {
+        "id": "intro",
+        "title": "Title Reveal",
+        "role": "intro",
+        "duration_sec": 2.0,
+        "transition": "fade",
+        "animation": "fade-in",
+        "text_overlay_hint": "Nocturne Collage"
+      },
+      {
+        "id": "story",
+        "title": "Progressive Band",
+        "role": "story",
+        "duration_sec": 10.0,
+        "transition": "hard-cut",
+        "animation": "pop-in",
+        "text_overlay_hint": ""
+      },
+      {
+        "id": "outro",
+        "title": "Highlight",
+        "role": "outro",
+        "duration_sec": 3.0,
+        "transition": "cross-dissolve",
+        "animation": "slow-zoom-in",
+        "text_overlay_hint": "Made with love"
+      }
+    ],
+    "animation_settings": {
+      "pacing": "lively",
+      "motion_style": "progressive-band",
+      "ken_burns_intensity": "medium"
+    },
+    "music_metadata": {
+      "mood": "Upbeat Celebration",
+      "tempo_bpm": 112,
+      "suggested_genre": "Cheerful Acoustic",
+      "beat_sync_enabled": true
+    },
+    "guided_photo_instructions": [],
+    "adaptive_behaviour": {
+      "supports_fewer_photos": true,
+      "supports_more_photos": true,
+      "collage_fallback": true,
+      "face_aware_crop_default": true,
+      "min_scene_duration_sec": 0.5,
+      "max_scene_duration_sec": 4.0
+    }
+  },
+  {
+    "id": "storybook-scrapbook",
+    "name": "Storybook",
+    "occasion": "wedding",
+    "mood": "Textured Paper Scrapbook",
+    "description": "A textured cream paper scrapbook with torn paper strips, centered portrait highlights, and layered editorial spreads.",
+    "preview_asset": "/templates/storybook-scrapbook/cover.webp",
+    "preview_video_url": "/templates/storybook-scrapbook/preview.mp4",
+    "accent_color": "#EBC6D4",
+    "min_photos": 1,
+    "recommended_photos": 12,
+    "max_photos": 100,
+    "suggested_duration_sec": 20,
+    "aspect_ratio": "9:16",
+    "is_trending": true,
+    "scenes": [
+      {
+        "id": "intro",
+        "title": "Paper Opening",
+        "role": "intro",
+        "duration_sec": 3.0,
+        "transition": "fade",
+        "animation": "paper-unfold",
+        "text_overlay_hint": "Storybook"
+      },
+      {
+        "id": "story",
+        "title": "Scrapbook Spread",
+        "role": "story",
+        "duration_sec": 14.0,
+        "transition": "wipe",
+        "animation": "pop-in",
+        "text_overlay_hint": ""
+      },
+      {
+        "id": "outro",
+        "title": "Closing Card",
+        "role": "outro",
+        "duration_sec": 3.0,
+        "transition": "fade",
+        "animation": "fade-in",
+        "text_overlay_hint": "Save the Date"
+      }
+    ],
+    "animation_settings": {
+      "pacing": "gentle",
+      "motion_style": "scrapbook-story",
+      "ken_burns_intensity": "subtle"
+    },
+    "music_metadata": {
+      "mood": "Romantic Acoustic",
+      "tempo_bpm": 78,
+      "suggested_genre": "Romantic Melodies",
+      "beat_sync_enabled": true
+    },
+    "guided_photo_instructions": [],
+    "adaptive_behaviour": {
+      "supports_fewer_photos": true,
+      "supports_more_photos": true,
+      "collage_fallback": true,
+      "face_aware_crop_default": true,
+      "min_scene_duration_sec": 0.5,
+      "max_scene_duration_sec": 5.0
+    }
   }
 ]

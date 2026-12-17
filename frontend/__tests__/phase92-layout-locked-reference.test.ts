@@ -107,6 +107,9 @@ describe("Phase 9.2 Layout-Locked Reference Recreation & Template Renames", () =
     const expected: Record<string, string> = {
       "beyond-the-frame": "Reelora",
       "memoir": "Memoir",
+      "rolling-stack": "Rolling Stack",
+      "nocturne-collage": "Nocturne Collage",
+      "storybook-scrapbook": "Storybook",
       "press-play": "Rewind",
       "counting-memories": "Milestory",
       "a-letter-for-you": "Dearly",

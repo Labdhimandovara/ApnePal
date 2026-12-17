@@ -106,7 +106,14 @@ async function main() {
   fs.mkdirSync(TMP_DIR, { recursive: true });
   const { mediaItems, mediaAnalyses, images } = await loadExpandedMedia();
   const templates = templatesData as unknown as Template[];
-  const targetIds = ["beyond-the-frame", "memoir", "fast-film-roll"];
+  const targetIds = [
+    "beyond-the-frame",
+    "memoir",
+    "fast-film-roll",
+    "rolling-stack",
+    "nocturne-collage",
+    "storybook-scrapbook",
+  ];
 
   const width = 540;
   const height = 960;
@@ -131,7 +138,13 @@ async function main() {
           ? "Our Journey"
           : tid === "memoir"
             ? "A Little Memory Diary"
-            : "Golden Film Roll",
+            : tid === "rolling-stack"
+              ? "Happy Birthday"
+              : tid === "nocturne-collage"
+                ? "HAPPY BIRTHDAY"
+                : tid === "storybook-scrapbook"
+                  ? "Our Story"
+                  : "Golden Film Roll",
       closingText: "Made with अपने Pal",
       mediaAnalyses,
       occasionId: tpl.occasion,

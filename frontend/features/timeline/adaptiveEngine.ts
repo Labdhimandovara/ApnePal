@@ -190,6 +190,9 @@ export function recalculateSceneTimings(
 export const FLAGSHIP_12_IDS = new Set([
   "beyond-the-frame",
   "memoir",
+  "rolling-stack",
+  "nocturne-collage",
+  "storybook-scrapbook",
   "press-play",
   "counting-memories",
   "a-letter-for-you",
