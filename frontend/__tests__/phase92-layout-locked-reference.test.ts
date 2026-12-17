@@ -112,6 +112,8 @@ describe("Phase 9.2 Layout-Locked Reference Recreation & Template Renames", () =
       "storybook-scrapbook": "Storybook",
       "beige-grid": "Beige Minimal",
       "noir-editorial": "Noir Editorial",
+      "flash-recap": "Flash Recap",
+      "sunlit-days": "Sunlit Days",
       "polaroid-dump": "Polaroid Dump",
       "press-play": "Rewind",
       "counting-memories": "Milestory",

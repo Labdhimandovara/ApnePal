@@ -196,6 +196,8 @@ export const FLAGSHIP_12_IDS = new Set([
   "beige-grid",
   "noir-editorial",
   "polaroid-dump",
+  "flash-recap",
+  "sunlit-days",
   "press-play",
   "counting-memories",
   "a-letter-for-you",

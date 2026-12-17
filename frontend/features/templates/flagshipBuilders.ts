@@ -937,6 +937,239 @@ export function buildFlagshipTemplate(params: FlagshipBuildParams): FlagshipBuil
     };
   }
 
+  // 01I. Flash Recap (flash-recap) — 3-band stacked full-width vintage 35mm flash panels with diagonal peel-out
+  if (styleId === "flash-recap") {
+    const activeFilter = filterPreset ?? "golden-glow";
+    const layers: CompositionLayer[] = [bg("#0D0B0A", dur)];
+    const cursor = createMediaCursor(mediaItems, mediaAnalyses);
+    const cycles = [
+      { start: 0, end: sc(4.8, 15), showTitle: true },
+      { start: sc(4.8, 15), end: sc(10.0, 15), showTitle: false },
+      { start: sc(10.0, 15), end: dur, showTitle: true },
+    ];
+    const bandYs = [0.168, 0.5, 0.832];
+
+    cycles.forEach((cyc, cIdx) => {
+      const cycDur = Math.max(2.0, cyc.end - cyc.start);
+      const peelStart = cycDur - 0.72;
+      bandYs.forEach((by, bIdx) => {
+        const item = nextMediaItem(cursor);
+        if (!item) return;
+        const peelDir = bIdx === 0 ? -1 : bIdx === 2 ? 1 : -0.6;
+        layers.push({
+          id: `fr-c${cIdx}-b${bIdx}`,
+          kind: "media",
+          zIndex: 10 + cIdx * 4 + bIdx,
+          startTimeSec: cyc.start,
+          endTimeSec: cyc.end,
+          widthNorm: 1.0,
+          heightNorm: 0.334,
+          mediaId: item.id,
+          frameStyle: "none",
+          mask: "none",
+          filterPreset: activeFilter,
+          filterIntensity,
+          keyframes: [
+            {
+              timeOffsetSec: 0,
+              x: 0.5,
+              y: by,
+              scale: 1.02,
+              rotationDeg: 0,
+              opacity: cIdx === 0 ? 1 : 0.85,
+              clipProgress: 1,
+              easing: "ease-out-cubic",
+            },
+            {
+              timeOffsetSec: Math.min(0.45, peelStart * 0.3),
+              x: 0.5,
+              y: by,
+              scale: 1.04,
+              rotationDeg: 0,
+              opacity: 1,
+              clipProgress: 1,
+              easing: "linear",
+            },
+            {
+              timeOffsetSec: Math.max(0.5, peelStart),
+              x: 0.5,
+              y: by,
+              scale: 1.04,
+              rotationDeg: 0,
+              opacity: 1,
+              clipProgress: 1,
+              easing: "ease-in-out-sine",
+            },
+            {
+              timeOffsetSec: cycDur,
+              x: cIdx === cycles.length - 1 ? 0.5 : 0.5 + peelDir * 1.15,
+              y: cIdx === cycles.length - 1 ? by : by + peelDir * 0.14,
+              scale: 1.0,
+              rotationDeg: cIdx === cycles.length - 1 ? 0 : peelDir * 14,
+              opacity: cIdx === cycles.length - 1 ? 1 : 0.15,
+              clipProgress: 1,
+              easing: "ease-out-cubic",
+            },
+          ],
+        });
+      });
+
+      if (cyc.showTitle) {
+        layers.push(
+          titleLayer(
+            `fr-title-${cIdx}`,
+            titleText || "BIRTHDAY PARTY",
+            cyc.start + 0.15,
+            cyc.end - 0.5,
+            "#F4EFE6",
+            0.5,
+            1.15,
+            40
+          )
+        );
+        layers.push(
+          titleLayer(
+            `fr-sub-${cIdx}`,
+            "PHOTO RECAP",
+            cyc.start + 0.25,
+            cyc.end - 0.5,
+            "#F4EFE6",
+            0.84,
+            0.72,
+            42
+          )
+        );
+      }
+    });
+
+    layers.push(grain(dur));
+    return {
+      compositionLayers: layers,
+      scenes: companionScenes(mediaItems, dur, titleText, sc(4.8, 15)),
+      totalDurationSec: dur,
+      defaultFilter: activeFilter,
+      flashTimesSec: [sc(0.1, 15), sc(4.9, 15), sc(10.1, 15)],
+    };
+  }
+
+  // 01J. Sunlit Days (sunlit-days) — Coastal linen cross-dissolves -> 2x3 progressive linen grid -> closing highlight
+  if (styleId === "sunlit-days") {
+    const activeFilter = filterPreset ?? "soft-pastel";
+    const layers: CompositionLayer[] = [bg("#EAE5DC", dur)];
+    const cursor = createMediaCursor(mediaItems, mediaAnalyses);
+    const act1End = sc(9.2, 18.5);
+    const act2End = sc(15.2, 18.5);
+
+    // Act 1: 5 dreamy full-screen cross-dissolving coastal shots
+    const act1Slices = 5;
+    const sliceDur = act1End / act1Slices;
+    for (let i = 0; i < act1Slices; i++) {
+      const item = nextMediaItem(cursor);
+      if (!item) continue;
+      const st = Number((i * sliceDur).toFixed(2));
+      const en = Number(Math.min(act1End + 0.35, (i + 1) * sliceDur + 0.35).toFixed(2));
+      layers.push({
+        id: `sd-a1-${i}`,
+        kind: "media",
+        zIndex: 8 + i,
+        startTimeSec: st,
+        endTimeSec: en,
+        widthNorm: 1,
+        heightNorm: 1,
+        mediaId: item.id,
+        frameStyle: "none",
+        mask: "none",
+        filterPreset: activeFilter,
+        filterIntensity,
+        keyframes: [
+          { timeOffsetSec: 0, x: 0.5, y: 0.5, scale: 1.02, rotationDeg: 0, opacity: i === 0 ? 1 : 0, clipProgress: 1, easing: "ease-out-cubic" },
+          { timeOffsetSec: 0.45, x: 0.5, y: 0.5, scale: 1.05, rotationDeg: 0, opacity: 1, clipProgress: 1, easing: "linear" },
+          { timeOffsetSec: Math.max(0.5, en - st), x: 0.5, y: 0.5, scale: 1.09, rotationDeg: 0, opacity: 1, clipProgress: 1, easing: "linear" },
+        ],
+      });
+    }
+
+    // Act 2: Warm linen backdrop + 2x3 progressive grid cells popping in sequentially
+    layers.push({
+      id: "sd-grid-bg",
+      kind: "background",
+      zIndex: 20,
+      startTimeSec: act1End,
+      endTimeSec: act2End,
+      widthNorm: 1,
+      heightNorm: 1,
+      backgroundColor: "#EAE5DC",
+      keyframes: [{ timeOffsetSec: 0, x: 0.5, y: 0.5, scale: 1, rotationDeg: 0, opacity: 1, clipProgress: 1, easing: "linear" }],
+    });
+
+    const gridOrder = [
+      { cx: 0.25, cy: 0.168 },
+      { cx: 0.75, cy: 0.5 },
+      { cx: 0.25, cy: 0.832 },
+      { cx: 0.75, cy: 0.168 },
+      { cx: 0.75, cy: 0.832 },
+      { cx: 0.25, cy: 0.5 },
+    ];
+    gridOrder.forEach((cell, idx) => {
+      const item = nextMediaItem(cursor);
+      if (!item) return;
+      const enter = Number((act1End + idx * 0.42).toFixed(2));
+      layers.push({
+        id: `sd-grid-${idx}`,
+        kind: "media",
+        zIndex: 22 + idx,
+        startTimeSec: enter,
+        endTimeSec: act2End,
+        widthNorm: 0.5,
+        heightNorm: 0.334,
+        mediaId: item.id,
+        frameStyle: "none",
+        mask: "none",
+        filterPreset: activeFilter,
+        filterIntensity,
+        keyframes: [
+          { timeOffsetSec: 0, x: cell.cx, y: cell.cy, scale: 0.94, rotationDeg: 0, opacity: 0, clipProgress: 1, easing: "ease-out-cubic" },
+          { timeOffsetSec: 0.28, x: cell.cx, y: cell.cy, scale: 1, rotationDeg: 0, opacity: 1, clipProgress: 1, easing: "linear" },
+        ],
+      });
+    });
+
+    // Act 3: Closing full-screen sunlit highlight
+    const closingItem = nextMediaItem(cursor);
+    if (closingItem) {
+      layers.push({
+        id: "sd-closing",
+        kind: "media",
+        zIndex: 35,
+        startTimeSec: act2End,
+        endTimeSec: dur,
+        widthNorm: 1,
+        heightNorm: 1,
+        mediaId: closingItem.id,
+        frameStyle: "none",
+        mask: "none",
+        filterPreset: activeFilter,
+        filterIntensity,
+        keyframes: [
+          { timeOffsetSec: 0, x: 0.5, y: 0.5, scale: 1.03, rotationDeg: 0, opacity: 0, clipProgress: 1, easing: "ease-out-cubic" },
+          { timeOffsetSec: 0.45, x: 0.5, y: 0.5, scale: 1.06, rotationDeg: 0, opacity: 1, clipProgress: 1, easing: "linear" },
+          { timeOffsetSec: Math.max(0.5, dur - act2End), x: 0.5, y: 0.5, scale: 1.1, rotationDeg: 0, opacity: 1, clipProgress: 1, easing: "linear" },
+        ],
+      });
+    }
+
+    layers.push(
+      titleLayer("sd-title", titleText || "SUMMER days", 0.2, dur - 0.2, "#FAF8F4", 0.5, 1.1, 45)
+    );
+    return {
+      compositionLayers: layers,
+      scenes: companionScenes(mediaItems, dur, titleText, sliceDur),
+      totalDurationSec: dur,
+      defaultFilter: activeFilter,
+      flashTimesSec: [],
+    };
+  }
+
   // 02. Press Play — Realistic cassette + magnetic tape unspooling into a photo tape strip
   if (styleId === "press-play") {
     const activeFilter = filterPreset ?? "vintage-film";

@@ -65,6 +65,26 @@ const THEMES = {
     ],
     motifs: ["moonlight", "vinyl", "candle", "rain-glass", "night-drive", "stars", "alley-glow", "midnight"],
   },
+  "flash-recap": {
+    count: 9,
+    palettes: [
+      ["#0D0B0A", "#5A3825", "#C87E4F"],
+      ["#141110", "#3A4535", "#E6C78A"],
+      ["#1A1412", "#7C4A2D", "#F4EFE6"],
+      ["#110F0E", "#4A3A30", "#D99B66"],
+    ],
+    motifs: ["dinner-toast", "mirror-flash", "sofa-laugh", "pizza-night", "candle-cake", "polaroid-flash", "rooftop-party", "champagne-pour", "afterparty"],
+  },
+  "sunlit-days": {
+    count: 9,
+    palettes: [
+      ["#89A8A1", "#B9C9C3", "#EAE5DC"],
+      ["#9DB7B0", "#D8D0C3", "#FAF8F4"],
+      ["#7A9891", "#C6BEB2", "#E6DEC8"],
+      ["#4A433B", "#8D8377", "#EAE5DC"],
+    ],
+    motifs: ["seafoam-hand", "coastal-book", "ocean-cliff", "linen-coffee", "cathedral-arch", "palm-shadow", "sunlit-waves", "white-blossoms", "terrace-sun"],
+  },
 };
 
 function drawThemeArt(ctx, w, h, palette, motif, seed) {

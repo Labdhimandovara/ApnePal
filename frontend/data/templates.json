@@ -1,5 +1,141 @@
 [
   {
+    "id": "flash-recap",
+    "name": "Flash Recap",
+    "occasion": "birthday",
+    "mood": "Warm Vintage 35mm Flash",
+    "description": "Three full-width stacked flash-lit panels with bold serif titles and crisp diagonal peel-out transitions on espresso black.",
+    "preview_asset": "/templates/flash-recap/cover.webp",
+    "preview_video_url": "/templates/flash-recap/preview.mp4",
+    "accent_color": "#E6C78A",
+    "min_photos": 3,
+    "recommended_photos": 9,
+    "max_photos": 60,
+    "suggested_duration_sec": 15,
+    "aspect_ratio": "9:16",
+    "is_trending": true,
+    "scenes": [
+      {
+        "id": "intro",
+        "title": "Flash Recap",
+        "role": "intro",
+        "duration_sec": 5.0,
+        "transition": "flash",
+        "animation": "zoom-in",
+        "text_overlay_hint": "PHOTO RECAP"
+      },
+      {
+        "id": "story",
+        "title": "3-Band Peel",
+        "role": "story",
+        "duration_sec": 5.0,
+        "transition": "slide-left",
+        "animation": "ken-burns",
+        "text_overlay_hint": ""
+      },
+      {
+        "id": "outro",
+        "title": "Finale Stack",
+        "role": "outro",
+        "duration_sec": 5.0,
+        "transition": "fade",
+        "animation": "zoom-in",
+        "text_overlay_hint": "PHOTO RECAP"
+      }
+    ],
+    "animation_settings": {
+      "pacing": "lively",
+      "ken_burns_intensity": "medium",
+      "motion_style": "3-band-diagonal-peel"
+    },
+    "color_palette": {
+      "primary": "#0D0B0A",
+      "secondary": "#C87E4F",
+      "background": "#0D0B0A",
+      "text": "#F4EFE6"
+    },
+    "font_style": "editorial-serif",
+    "music_metadata": {
+      "mood": "Upbeat",
+      "tempo_bpm": 112,
+      "suggested_genre": "Vintage Flash Groove"
+    },
+    "adaptive_behaviour": {
+      "min_scene_duration_sec": 0.5,
+      "max_scene_duration_sec": 5.0,
+      "collage_fallback": true,
+      "face_aware_crop_default": true
+    }
+  },
+  {
+    "id": "sunlit-days",
+    "name": "Sunlit Days",
+    "occasion": "travel",
+    "mood": "Coastal Linen Dream",
+    "description": "Sun-drenched coastal cross-dissolves flowing into a 2x3 progressive linen grid and soft seafoam closing highlight.",
+    "preview_asset": "/templates/sunlit-days/cover.webp",
+    "preview_video_url": "/templates/sunlit-days/preview.mp4",
+    "accent_color": "#89A8A1",
+    "min_photos": 4,
+    "recommended_photos": 12,
+    "max_photos": 60,
+    "suggested_duration_sec": 18,
+    "aspect_ratio": "9:16",
+    "is_trending": true,
+    "scenes": [
+      {
+        "id": "intro",
+        "title": "Sunlit Dissolves",
+        "role": "intro",
+        "duration_sec": 9.0,
+        "transition": "fade",
+        "animation": "ken-burns",
+        "text_overlay_hint": "SUMMER days"
+      },
+      {
+        "id": "story",
+        "title": "Linen 2x3 Grid",
+        "role": "story",
+        "duration_sec": 6.0,
+        "transition": "fade",
+        "animation": "zoom-in",
+        "text_overlay_hint": "SUMMER days"
+      },
+      {
+        "id": "outro",
+        "title": "Seafoam Highlight",
+        "role": "outro",
+        "duration_sec": 3.0,
+        "transition": "fade",
+        "animation": "ken-burns",
+        "text_overlay_hint": ""
+      }
+    ],
+    "animation_settings": {
+      "pacing": "gentle",
+      "ken_burns_intensity": "subtle",
+      "motion_style": "coastal-dissolve-grid"
+    },
+    "color_palette": {
+      "primary": "#89A8A1",
+      "secondary": "#4A433B",
+      "background": "#EAE5DC",
+      "text": "#FAF8F4"
+    },
+    "font_style": "editorial-serif",
+    "music_metadata": {
+      "mood": "Calm",
+      "tempo_bpm": 78,
+      "suggested_genre": "Sunlit Breeze Guitar"
+    },
+    "adaptive_behaviour": {
+      "min_scene_duration_sec": 0.5,
+      "max_scene_duration_sec": 5.0,
+      "collage_fallback": true,
+      "face_aware_crop_default": true
+    }
+  },
+  {
     "id": "rolling-stack",
     "name": "Rolling Stack",
     "occasion": "birthday",

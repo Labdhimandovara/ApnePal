@@ -9,6 +9,7 @@ import {
   Check,
   Loader2,
   Mic,
+  Music,
   Paperclip,
   Pause,
   Play,
@@ -27,6 +28,8 @@ import {
   type ClarificationPrompt,
 } from "@/features/ai-director/conversationalFlow";
 import { requestDirectorPlan } from "@/features/ai-director/directorClient";
+import { MusicPickerPanel } from "@/features/music/MusicPickerPanel";
+import type { TimelineMusic } from "@/types/timeline";
 import { VideoPreviewPlayer } from "@/features/editor/VideoPreviewPlayer";
 import { sharedReferenceAnalysisEngine } from "@/features/reference-recreation/referenceAnalysisEngine";
 import { compileBlueprintToTimeline } from "@/features/reference-recreation/referenceCompiler";
@@ -359,16 +362,29 @@ export function HomeVoiceExperience({ templates }: HomeVoiceExperienceProps) {
     return { ids: items.map((a) => a.id), imageSources };
   }, []);
 
+  const [showMusicPicker, setShowMusicPicker] = useState(false);
+  const [refMusicOverride, setRefMusicOverride] = useState<Partial<TimelineMusic> | null>(null);
+
   const compiledReferencePreview = React.useMemo(() => {
     if (!refBlueprint) return null;
-    return compileBlueprintToTimeline({
+    const compiled = compileBlueprintToTimeline({
       blueprint: refBlueprint,
       mediaIds: samplePreviewBundle.ids,
       occasionId: refOccasionId,
       videoTitle: refTitle || undefined,
       preferences: refPrefs,
     });
-  }, [refBlueprint, samplePreviewBundle.ids, refOccasionId, refTitle, refPrefs]);
+    if (refMusicOverride) {
+      return {
+        ...compiled,
+        music: {
+          ...compiled.music,
+          ...refMusicOverride,
+        },
+      };
+    }
+    return compiled;
+  }, [refBlueprint, samplePreviewBundle.ids, refOccasionId, refTitle, refPrefs, refMusicOverride]);
 
   // Session-local cover generation for reference-derived compositions (never uploaded/published)
   React.useEffect(() => {
@@ -1155,6 +1171,18 @@ export function HomeVoiceExperience({ templates }: HomeVoiceExperienceProps) {
               </button>
               <button
                 type="button"
+                onClick={() => setShowMusicPicker((prev) => !prev)}
+                className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border px-4 text-sm font-semibold transition-colors ${
+                  showMusicPicker
+                    ? "border-[#5B3E96] bg-[#EDE8F8] text-[#5B3E96]"
+                    : "border-[#E6DDD0] bg-[#FAF6EF] text-[#302536] hover:border-[#5B3E96]"
+                }`}
+              >
+                <Music className="h-4 w-4" />
+                {showMusicPicker ? "Hide Music" : "Add / Change Music"}
+              </button>
+              <button
+                type="button"
                 onClick={() => {
                   const next = !showTemplateCode;
                   setShowTemplateCode(next);
@@ -1193,6 +1221,17 @@ export function HomeVoiceExperience({ templates }: HomeVoiceExperienceProps) {
                 Choose another style
               </button>
             </div>
+
+            {showMusicPicker && (
+              <div className="mt-4">
+                <MusicPickerPanel
+                  currentMusic={compiledReferencePreview.music}
+                  onSelectMusic={(m) =>
+                    setRefMusicOverride((prev) => ({ ...(prev ?? {}), ...m }))
+                  }
+                />
+              </div>
+            )}
 
             {/* Editable Reference Template & Overlay Text Controls */}
             <div className="mt-4 rounded-2xl border border-[#E6DDD0] bg-[#FAF6EF]/70 p-4">

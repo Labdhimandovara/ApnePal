@@ -35,6 +35,8 @@ const ARTIFACT_DIR =
 const THEMES_DIR = path.join(FRONTEND_DIR, "public", "samples", "themes");
 
 const TEMPLATE_THEME_MAP: Record<string, string> = {
+  "flash-recap": "flash-recap",
+  "sunlit-days": "sunlit-days",
   "noir-editorial": "noir-editorial",
   "polaroid-dump": "travel-dump",
   "beige-grid": "beige-minimal",
@@ -123,12 +125,8 @@ async function main() {
   fs.mkdirSync(TMP_DIR, { recursive: true });
   const templates = templatesData as unknown as Template[];
   const targetIds = [
-    "rolling-stack",
-    "nocturne-collage",
-    "storybook-scrapbook",
-    "beige-grid",
-    "noir-editorial",
-    "polaroid-dump",
+    "flash-recap",
+    "sunlit-days",
   ];
 
   const width = 540;
@@ -148,8 +146,12 @@ async function main() {
       template: tpl,
       mediaItems,
       videoTitle:
-        tid === "beige-grid"
-          ? "Minimalist Lookbook"
+        tid === "flash-recap"
+          ? "BIRTHDAY PARTY"
+          : tid === "sunlit-days"
+            ? "SUMMER days"
+            : tid === "beige-grid"
+              ? "Minimalist Lookbook"
           : tid === "noir-editorial"
             ? "CHEERS TO 30"
             : tid === "polaroid-dump"
