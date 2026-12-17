@@ -107,12 +107,9 @@ async function main() {
   const { mediaItems, mediaAnalyses, images } = await loadExpandedMedia();
   const templates = templatesData as unknown as Template[];
   const targetIds = [
-    "beyond-the-frame",
-    "memoir",
-    "fast-film-roll",
-    "rolling-stack",
-    "nocturne-collage",
-    "storybook-scrapbook",
+    "beige-grid",
+    "noir-editorial",
+    "polaroid-dump",
   ];
 
   const width = 540;
@@ -134,17 +131,13 @@ async function main() {
       template: tpl,
       mediaItems: rotated,
       videoTitle:
-        tid === "beyond-the-frame"
-          ? "Our Journey"
-          : tid === "memoir"
-            ? "A Little Memory Diary"
-            : tid === "rolling-stack"
-              ? "Happy Birthday"
-              : tid === "nocturne-collage"
-                ? "HAPPY BIRTHDAY"
-                : tid === "storybook-scrapbook"
-                  ? "Our Story"
-                  : "Golden Film Roll",
+        tid === "beige-grid"
+          ? "Minimalist Lookbook"
+          : tid === "noir-editorial"
+            ? "A New Decade Begins"
+            : tid === "polaroid-dump"
+              ? "photo dump"
+              : "Our Journey",
       closingText: "Made with अपने Pal",
       mediaAnalyses,
       occasionId: tpl.occasion,

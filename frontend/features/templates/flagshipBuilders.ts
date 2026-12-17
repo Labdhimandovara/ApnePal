@@ -689,6 +689,254 @@ export function buildFlagshipTemplate(params: FlagshipBuildParams): FlagshipBuil
     };
   }
 
+  // 01F. Beige Minimal (beige-grid) — 2-column staggered Pinterest masonry scroll + pill caption
+  if (styleId === "beige-grid") {
+    const activeFilter = filterPreset ?? "soft-pastel";
+    const layers: CompositionLayer[] = [bg("#F4F2E4", dur)];
+    const cursor = createMediaCursor(mediaItems, mediaAnalyses);
+
+    // 2-column staggered masonry cards scrolling gently upward
+    const leftCards = [
+      { y0: 0.24, h: 0.36 },
+      { y0: 0.63, h: 0.38 },
+      { y0: 1.04, h: 0.38 },
+    ];
+    const rightCards = [
+      { y0: 0.22, h: 0.32 },
+      { y0: 0.58, h: 0.36 },
+      { y0: 0.98, h: 0.38 },
+    ];
+
+    const addCol = (cards: Array<{ y0: number; h: number }>, cx: number, colId: string) => {
+      cards.forEach((c, idx) => {
+        const item = nextMediaItem(cursor);
+        if (!item) return;
+        const enterAt = Number(Math.min(1.2, idx * 0.15).toFixed(2));
+        layers.push({
+          id: `bg-${colId}-${idx + 1}`,
+          kind: "media",
+          zIndex: 12 + idx,
+          startTimeSec: enterAt,
+          endTimeSec: dur,
+          widthNorm: 0.45,
+          heightNorm: c.h,
+          mediaId: item.id,
+          frameStyle: "none",
+          mask: "rounded",
+          filterPreset: activeFilter,
+          filterIntensity: 0.88,
+          keyframes: [
+            { timeOffsetSec: 0, x: cx, y: c.y0, scale: 0.96, rotationDeg: 0, opacity: 0.2, clipProgress: 1, easing: "ease-out-cubic" },
+            { timeOffsetSec: 0.5, x: cx, y: c.y0 - 0.02, scale: 1, rotationDeg: 0, opacity: 1, clipProgress: 1, easing: "linear" },
+            { timeOffsetSec: Math.max(1, dur - enterAt), x: cx, y: c.y0 - 0.28, scale: 1, rotationDeg: 0, opacity: 1, clipProgress: 1, easing: "linear" },
+          ],
+        });
+      });
+    };
+
+    addCol(leftCards, 0.26, "L");
+    addCol(rightCards, 0.74, "R");
+
+    // Bottom minimalist pill caption
+    layers.push({
+      id: "bg-pill-bg",
+      kind: "shape",
+      zIndex: 45,
+      startTimeSec: 0.4,
+      endTimeSec: dur,
+      widthNorm: 0.62,
+      heightNorm: 0.055,
+      backgroundColor: "#FAF8EE",
+      keyframes: [
+        { timeOffsetSec: 0, x: 0.5, y: 0.88, scale: 1, rotationDeg: 0, opacity: 0.94, clipProgress: 1, easing: "linear" },
+      ],
+    });
+    layers.push(
+      titleLayer("text-main-title", titleText.toUpperCase(), 0.4, dur, "#302536", 0.88, 0.82, 50)
+    );
+
+    return {
+      compositionLayers: layers,
+      scenes: companionScenes(mediaItems, dur, titleText, 1.5),
+      totalDurationSec: dur,
+      defaultFilter: activeFilter,
+      flashTimesSec: [],
+    };
+  }
+
+  // 01G. Noir Editorial (noir-editorial) — Gold opening -> 2x3 B&W/Gold grid + dark milestone card -> monochrome closing
+  if (styleId === "noir-editorial") {
+    const activeFilter = filterPreset ?? "golden-glow";
+    const layers: CompositionLayer[] = [bg("#161417", dur)];
+    const cursor = createMediaCursor(mediaItems, mediaAnalyses);
+
+    const openEnd = sc(3.0, 12.8);
+    const gridEnd = sc(9.6, 12.8);
+
+    // Opening golden full-screen highlight
+    const openItem = nextMediaItem(cursor);
+    if (openItem) {
+      layers.push(
+        buildFullscreenHighlight({
+          id: "ne-open",
+          mediaItem: openItem,
+          startTimeSec: 0,
+          endTimeSec: openEnd,
+          filterPreset: "golden-glow",
+          zIndex: 14,
+        })
+      );
+    }
+    layers.push(
+      titleLayer("text-main-title", titleText, 0.2, openEnd, "#FAF6EF", 0.48, 1.05, 40)
+    );
+
+    // 2x3 editorial grid (5 photos in B&W/Gold + 1 dark typography card at col 2, row 2)
+    const cells = [
+      { x: 0.25, y: 0.167, mono: false },
+      { x: 0.75, y: 0.167, mono: true },
+      { x: 0.25, y: 0.5, mono: true },
+      // (0.75, 0.5) is the dark milestone card
+      { x: 0.25, y: 0.833, mono: true },
+      { x: 0.75, y: 0.833, mono: false },
+    ];
+    cells.forEach((cell, idx) => {
+      const item = nextMediaItem(cursor);
+      if (!item) return;
+      const enterAt = Number((openEnd + idx * 0.18).toFixed(2));
+      layers.push({
+        id: `ne-cell-${idx + 1}`,
+        kind: "media",
+        zIndex: 20 + idx,
+        startTimeSec: enterAt,
+        endTimeSec: gridEnd,
+        widthNorm: 0.495,
+        heightNorm: 0.33,
+        mediaId: item.id,
+        frameStyle: "none",
+        mask: "none",
+        filterPreset: cell.mono ? "monochrome" : "golden-glow",
+        filterIntensity: 0.95,
+        keyframes: [
+          { timeOffsetSec: 0, x: cell.x, y: cell.y, scale: 0.95, rotationDeg: 0, opacity: 0, clipProgress: 1, easing: "ease-out-cubic" },
+          { timeOffsetSec: 0.35, x: cell.x, y: cell.y, scale: 1, rotationDeg: 0, opacity: 1, clipProgress: 1, easing: "ease-out-cubic" },
+        ],
+      });
+    });
+
+    // Dark editorial typography tile at (0.75, 0.5)
+    layers.push({
+      id: "ne-typo-card",
+      kind: "shape",
+      zIndex: 26,
+      startTimeSec: openEnd,
+      endTimeSec: gridEnd,
+      widthNorm: 0.495,
+      heightNorm: 0.33,
+      backgroundColor: "#1B191C",
+      keyframes: [
+        { timeOffsetSec: 0, x: 0.75, y: 0.5, scale: 1, rotationDeg: 0, opacity: 1, clipProgress: 1, easing: "linear" },
+      ],
+    });
+    layers.push({
+      id: "ne-typo-text",
+      kind: "text",
+      zIndex: 32,
+      startTimeSec: openEnd + 0.1,
+      endTimeSec: gridEnd,
+      widthNorm: 0.44,
+      heightNorm: 0.28,
+      text: `CHEERS TO ${milestoneNumber}`,
+      textStyle: {
+        fontFamily: "serif",
+        color: "#EAE2D3",
+        position: "center",
+        animation: "fade-in",
+        sizeScale: 1.05,
+      },
+      keyframes: [
+        { timeOffsetSec: 0, x: 0.75, y: 0.5, scale: 1, rotationDeg: 0, opacity: 1, clipProgress: 1, easing: "linear" },
+      ],
+    });
+
+    // Closing monochrome full-screen highlight
+    const closeItem = nextMediaItem(cursor) ?? openItem;
+    if (closeItem) {
+      layers.push(
+        buildFullscreenHighlight({
+          id: "ne-close",
+          mediaItem: closeItem,
+          startTimeSec: gridEnd,
+          endTimeSec: dur,
+          filterPreset: "monochrome",
+          zIndex: 40,
+        })
+      );
+    }
+    layers.push(titleLayer("closing-text", closingText, gridEnd + 0.15, dur, "#FAF6EF", 0.5, 1.0, 50));
+
+    return {
+      compositionLayers: layers,
+      scenes: companionScenes(mediaItems, dur, titleText, openEnd),
+      totalDurationSec: dur,
+      defaultFilter: activeFilter,
+      flashTimesSec: [],
+    };
+  }
+
+  // 01H. Polaroid Dump (polaroid-dump) — Textured paper + progressive polaroid collage + centered white script
+  if (styleId === "polaroid-dump") {
+    const activeFilter = filterPreset ?? "soft-pastel";
+    const layers: CompositionLayer[] = [bg("#F6F4EF", dur)];
+    const cursor = createMediaCursor(mediaItems, mediaAnalyses);
+
+    const spots = [
+      { x: 0.24, y: 0.16, w: 0.44, h: 0.28 },
+      { x: 0.74, y: 0.15, w: 0.48, h: 0.26 },
+      { x: 0.72, y: 0.34, w: 0.46, h: 0.28 },
+      { x: 0.26, y: 0.42, w: 0.44, h: 0.30 },
+      { x: 0.72, y: 0.62, w: 0.48, h: 0.34 },
+      { x: 0.25, y: 0.72, w: 0.46, h: 0.34 },
+      { x: 0.74, y: 0.88, w: 0.46, h: 0.24 },
+    ];
+
+    spots.forEach((sp, idx) => {
+      const item = nextMediaItem(cursor);
+      if (!item) return;
+      const enterAt = Number((0.4 + idx * sc(0.68, 6.6)).toFixed(2));
+      layers.push({
+        id: `pd-card-${idx + 1}`,
+        kind: "media",
+        zIndex: 14 + idx,
+        startTimeSec: enterAt,
+        endTimeSec: dur,
+        widthNorm: sp.w,
+        heightNorm: sp.h,
+        mediaId: item.id,
+        frameStyle: "polaroid",
+        mask: "rounded",
+        filterPreset: activeFilter,
+        filterIntensity: 0.9,
+        keyframes: [
+          { timeOffsetSec: 0, x: sp.x, y: sp.y + 0.04, scale: 0.88, rotationDeg: 0, opacity: 0, clipProgress: 1, easing: "spring-pop" },
+          { timeOffsetSec: 0.32, x: sp.x, y: sp.y, scale: 1, rotationDeg: 0, opacity: 1, clipProgress: 1, easing: "ease-out-cubic" },
+        ],
+      });
+    });
+
+    layers.push(
+      titleLayer("text-main-title", titleText, 0.1, dur, "#FFFFFF", 0.5, 1.15, 55)
+    );
+
+    return {
+      compositionLayers: layers,
+      scenes: companionScenes(mediaItems, dur, titleText, 1.2),
+      totalDurationSec: dur,
+      defaultFilter: activeFilter,
+      flashTimesSec: [],
+    };
+  }
+
   // 02. Press Play — Realistic cassette + magnetic tape unspooling into a photo tape strip
   if (styleId === "press-play") {
     const activeFilter = filterPreset ?? "vintage-film";
