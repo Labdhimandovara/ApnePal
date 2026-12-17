@@ -19,7 +19,7 @@
         "id": "intro",
         "title": "Flash Recap",
         "role": "intro",
-        "duration_sec": 5.0,
+        "duration_sec": 5,
         "transition": "flash",
         "animation": "zoom-in",
         "text_overlay_hint": "PHOTO RECAP"
@@ -28,7 +28,7 @@
         "id": "story",
         "title": "3-Band Peel",
         "role": "story",
-        "duration_sec": 5.0,
+        "duration_sec": 5,
         "transition": "slide-left",
         "animation": "ken-burns",
         "text_overlay_hint": ""
@@ -37,7 +37,7 @@
         "id": "outro",
         "title": "Finale Stack",
         "role": "outro",
-        "duration_sec": 5.0,
+        "duration_sec": 5,
         "transition": "fade",
         "animation": "zoom-in",
         "text_overlay_hint": "PHOTO RECAP"
@@ -62,10 +62,11 @@
     },
     "adaptive_behaviour": {
       "min_scene_duration_sec": 0.5,
-      "max_scene_duration_sec": 5.0,
+      "max_scene_duration_sec": 5,
       "collage_fallback": true,
       "face_aware_crop_default": true
-    }
+    },
+    "guided_photo_instructions": []
   },
   {
     "id": "sunlit-days",
@@ -87,7 +88,7 @@
         "id": "intro",
         "title": "Sunlit Dissolves",
         "role": "intro",
-        "duration_sec": 9.0,
+        "duration_sec": 9,
         "transition": "fade",
         "animation": "ken-burns",
         "text_overlay_hint": "SUMMER days"
@@ -96,7 +97,7 @@
         "id": "story",
         "title": "Linen 2x3 Grid",
         "role": "story",
-        "duration_sec": 6.0,
+        "duration_sec": 6,
         "transition": "fade",
         "animation": "zoom-in",
         "text_overlay_hint": "SUMMER days"
@@ -105,7 +106,7 @@
         "id": "outro",
         "title": "Seafoam Highlight",
         "role": "outro",
-        "duration_sec": 3.0,
+        "duration_sec": 3,
         "transition": "fade",
         "animation": "ken-burns",
         "text_overlay_hint": ""
@@ -130,10 +131,11 @@
     },
     "adaptive_behaviour": {
       "min_scene_duration_sec": 0.5,
-      "max_scene_duration_sec": 5.0,
+      "max_scene_duration_sec": 5,
       "collage_fallback": true,
       "face_aware_crop_default": true
-    }
+    },
+    "guided_photo_instructions": []
   },
   {
     "id": "vows-trio",
@@ -155,7 +157,7 @@
         "id": "intro",
         "title": "Groom Reveal",
         "role": "intro",
-        "duration_sec": 6.0,
+        "duration_sec": 6,
         "transition": "fade",
         "animation": "zoom-in",
         "text_overlay_hint": "Groom"
@@ -164,7 +166,7 @@
         "id": "story",
         "title": "Bride Reveal",
         "role": "story",
-        "duration_sec": 6.0,
+        "duration_sec": 6,
         "transition": "fade",
         "animation": "zoom-in",
         "text_overlay_hint": "Bride"
@@ -173,7 +175,7 @@
         "id": "outro",
         "title": "Together Forever",
         "role": "outro",
-        "duration_sec": 6.0,
+        "duration_sec": 6,
         "transition": "fade",
         "animation": "ken-burns",
         "text_overlay_hint": "Together"
@@ -197,11 +199,37 @@
       "suggested_genre": "Romantic Acoustic Guitar"
     },
     "adaptive_behaviour": {
-      "min_scene_duration_sec": 1.0,
-      "max_scene_duration_sec": 6.0,
+      "min_scene_duration_sec": 1,
+      "max_scene_duration_sec": 6,
       "collage_fallback": true,
       "face_aware_crop_default": true
-    }
+    },
+    "guided_photo_instructions": [
+      {
+        "id": "vt-1",
+        "prompt": "Photo 1: Groom Portrait",
+        "pose_tip": "Clear solo portrait of the groom",
+        "lighting_tip": "Natural warm daylight",
+        "optional": false,
+        "reference_image": ""
+      },
+      {
+        "id": "vt-2",
+        "prompt": "Photo 2: Bride Portrait",
+        "pose_tip": "Clear solo portrait of the bride",
+        "lighting_tip": "Soft golden or indoor light",
+        "optional": false,
+        "reference_image": ""
+      },
+      {
+        "id": "vt-3",
+        "prompt": "Photo 3: Together Moment",
+        "pose_tip": "Couple smiling or walking together",
+        "lighting_tip": "Balanced warm lighting",
+        "optional": false,
+        "reference_image": ""
+      }
+    ]
   },
   {
     "id": "rolling-stack",
@@ -223,7 +251,7 @@
         "id": "intro",
         "title": "Rolling Stack",
         "role": "intro",
-        "duration_sec": 4.0,
+        "duration_sec": 4,
         "transition": "fade",
         "animation": "pan-up",
         "text_overlay_hint": "Rolling Stack"
@@ -232,7 +260,7 @@
         "id": "story",
         "title": "Continuous Scroll",
         "role": "story",
-        "duration_sec": 6.0,
+        "duration_sec": 6,
         "transition": "hard-cut",
         "animation": "pan-up",
         "text_overlay_hint": ""
@@ -241,7 +269,7 @@
         "id": "outro",
         "title": "Closing",
         "role": "outro",
-        "duration_sec": 2.0,
+        "duration_sec": 2,
         "transition": "fade",
         "animation": "fade-in",
         "text_overlay_hint": "Made with love"
@@ -265,7 +293,7 @@
       "collage_fallback": true,
       "face_aware_crop_default": true,
       "min_scene_duration_sec": 0.5,
-      "max_scene_duration_sec": 4.0
+      "max_scene_duration_sec": 4
     }
   },
   {
@@ -288,7 +316,7 @@
         "id": "intro",
         "title": "Title Reveal",
         "role": "intro",
-        "duration_sec": 2.0,
+        "duration_sec": 2,
         "transition": "fade",
         "animation": "fade-in",
         "text_overlay_hint": "Nocturne Collage"
@@ -297,7 +325,7 @@
         "id": "story",
         "title": "Progressive Band",
         "role": "story",
-        "duration_sec": 10.0,
+        "duration_sec": 10,
         "transition": "hard-cut",
         "animation": "pop-in",
         "text_overlay_hint": ""
@@ -306,7 +334,7 @@
         "id": "outro",
         "title": "Highlight",
         "role": "outro",
-        "duration_sec": 3.0,
+        "duration_sec": 3,
         "transition": "cross-dissolve",
         "animation": "slow-zoom-in",
         "text_overlay_hint": "Made with love"
@@ -330,7 +358,7 @@
       "collage_fallback": true,
       "face_aware_crop_default": true,
       "min_scene_duration_sec": 0.5,
-      "max_scene_duration_sec": 4.0
+      "max_scene_duration_sec": 4
     }
   },
   {
@@ -353,7 +381,7 @@
         "id": "intro",
         "title": "Paper Opening",
         "role": "intro",
-        "duration_sec": 3.0,
+        "duration_sec": 3,
         "transition": "fade",
         "animation": "paper-unfold",
         "text_overlay_hint": "Storybook"
@@ -362,7 +390,7 @@
         "id": "story",
         "title": "Scrapbook Spread",
         "role": "story",
-        "duration_sec": 14.0,
+        "duration_sec": 14,
         "transition": "wipe",
         "animation": "pop-in",
         "text_overlay_hint": ""
@@ -371,7 +399,7 @@
         "id": "outro",
         "title": "Closing Card",
         "role": "outro",
-        "duration_sec": 3.0,
+        "duration_sec": 3,
         "transition": "fade",
         "animation": "fade-in",
         "text_overlay_hint": "Save the Date"
@@ -395,7 +423,7 @@
       "collage_fallback": true,
       "face_aware_crop_default": true,
       "min_scene_duration_sec": 0.5,
-      "max_scene_duration_sec": 5.0
+      "max_scene_duration_sec": 5
     }
   },
   {
@@ -418,7 +446,7 @@
         "id": "intro",
         "title": "Masonry Open",
         "role": "intro",
-        "duration_sec": 2.0,
+        "duration_sec": 2,
         "transition": "fade",
         "animation": "slide-in",
         "text_overlay_hint": "Beige Minimal"
@@ -427,7 +455,7 @@
         "id": "story",
         "title": "2-Column Scroll",
         "role": "story",
-        "duration_sec": 6.0,
+        "duration_sec": 6,
         "transition": "cross-dissolve",
         "animation": "pan-up",
         "text_overlay_hint": ""
@@ -436,7 +464,7 @@
         "id": "outro",
         "title": "Closing",
         "role": "outro",
-        "duration_sec": 2.0,
+        "duration_sec": 2,
         "transition": "fade",
         "animation": "fade-in",
         "text_overlay_hint": "Made with love"
@@ -460,7 +488,7 @@
       "collage_fallback": true,
       "face_aware_crop_default": true,
       "min_scene_duration_sec": 0.5,
-      "max_scene_duration_sec": 4.0
+      "max_scene_duration_sec": 4
     }
   },
   {
@@ -483,7 +511,7 @@
         "id": "intro",
         "title": "Golden Reveal",
         "role": "intro",
-        "duration_sec": 3.0,
+        "duration_sec": 3,
         "transition": "fade",
         "animation": "slow-zoom-in",
         "text_overlay_hint": "A New Chapter"
@@ -492,7 +520,7 @@
         "id": "story",
         "title": "2x3 Editorial Grid",
         "role": "story",
-        "duration_sec": 7.0,
+        "duration_sec": 7,
         "transition": "hard-cut",
         "animation": "pop-in",
         "text_overlay_hint": ""
@@ -501,7 +529,7 @@
         "id": "outro",
         "title": "Monochrome Finale",
         "role": "outro",
-        "duration_sec": 3.0,
+        "duration_sec": 3,
         "transition": "cross-dissolve",
         "animation": "slow-zoom-out",
         "text_overlay_hint": "Made with love"
@@ -525,7 +553,7 @@
       "collage_fallback": true,
       "face_aware_crop_default": true,
       "min_scene_duration_sec": 0.5,
-      "max_scene_duration_sec": 4.0
+      "max_scene_duration_sec": 4
     }
   },
   {
@@ -557,7 +585,7 @@
         "id": "story",
         "title": "Polaroid Assembly",
         "role": "story",
-        "duration_sec": 4.0,
+        "duration_sec": 4,
         "transition": "hard-cut",
         "animation": "pop-in",
         "text_overlay_hint": ""
@@ -590,7 +618,7 @@
       "collage_fallback": true,
       "face_aware_crop_default": true,
       "min_scene_duration_sec": 0.5,
-      "max_scene_duration_sec": 4.0
+      "max_scene_duration_sec": 4
     }
   },
   {
@@ -622,7 +650,7 @@
         "id": "story",
         "title": "Main Story",
         "role": "story",
-        "duration_sec": 9.0,
+        "duration_sec": 9,
         "transition": "cross-dissolve",
         "animation": "pop-in",
         "text_overlay_hint": ""
@@ -672,7 +700,7 @@
       "collage_fallback": true,
       "face_aware_crop_default": true,
       "min_scene_duration_sec": 0.5,
-      "max_scene_duration_sec": 4.0
+      "max_scene_duration_sec": 4
     }
   },
   {
@@ -695,7 +723,7 @@
         "id": "intro",
         "title": "Title & Journal",
         "role": "intro",
-        "duration_sec": 3.0,
+        "duration_sec": 3,
         "transition": "fade",
         "animation": "paper-unfold",
         "text_overlay_hint": "Memoir"
@@ -704,7 +732,7 @@
         "id": "story",
         "title": "Page Turn & Memories",
         "role": "story",
-        "duration_sec": 15.0,
+        "duration_sec": 15,
         "transition": "wipe",
         "animation": "pop-in",
         "text_overlay_hint": ""
@@ -713,7 +741,7 @@
         "id": "outro",
         "title": "Closure Note",
         "role": "outro",
-        "duration_sec": 4.0,
+        "duration_sec": 4,
         "transition": "fade",
         "animation": "fade-in",
         "text_overlay_hint": "With love"
@@ -737,7 +765,7 @@
       "collage_fallback": true,
       "face_aware_crop_default": true,
       "min_scene_duration_sec": 0.5,
-      "max_scene_duration_sec": 5.0
+      "max_scene_duration_sec": 5
     }
   },
   {
@@ -769,7 +797,7 @@
         "id": "story",
         "title": "Main Story",
         "role": "story",
-        "duration_sec": 12.0,
+        "duration_sec": 12,
         "transition": "cross-dissolve",
         "animation": "pop-in",
         "text_overlay_hint": ""
@@ -819,7 +847,7 @@
       "collage_fallback": true,
       "face_aware_crop_default": true,
       "min_scene_duration_sec": 0.5,
-      "max_scene_duration_sec": 4.0
+      "max_scene_duration_sec": 4
     }
   },
   {
@@ -851,7 +879,7 @@
         "id": "story",
         "title": "Main Story",
         "role": "story",
-        "duration_sec": 17.0,
+        "duration_sec": 17,
         "transition": "cross-dissolve",
         "animation": "pop-in",
         "text_overlay_hint": ""
@@ -901,7 +929,7 @@
       "collage_fallback": true,
       "face_aware_crop_default": true,
       "min_scene_duration_sec": 0.5,
-      "max_scene_duration_sec": 4.0
+      "max_scene_duration_sec": 4
     }
   },
   {
@@ -933,7 +961,7 @@
         "id": "story",
         "title": "Main Story",
         "role": "story",
-        "duration_sec": 9.0,
+        "duration_sec": 9,
         "transition": "cross-dissolve",
         "animation": "pop-in",
         "text_overlay_hint": ""
@@ -983,7 +1011,7 @@
       "collage_fallback": true,
       "face_aware_crop_default": true,
       "min_scene_duration_sec": 0.5,
-      "max_scene_duration_sec": 4.0
+      "max_scene_duration_sec": 4
     }
   },
   {
@@ -1015,7 +1043,7 @@
         "id": "story",
         "title": "Main Story",
         "role": "story",
-        "duration_sec": 9.0,
+        "duration_sec": 9,
         "transition": "cross-dissolve",
         "animation": "pop-in",
         "text_overlay_hint": ""
@@ -1065,7 +1093,7 @@
       "collage_fallback": true,
       "face_aware_crop_default": true,
       "min_scene_duration_sec": 0.5,
-      "max_scene_duration_sec": 4.0
+      "max_scene_duration_sec": 4
     }
   },
   {
@@ -1097,7 +1125,7 @@
         "id": "story",
         "title": "Main Story",
         "role": "story",
-        "duration_sec": 7.0,
+        "duration_sec": 7,
         "transition": "cross-dissolve",
         "animation": "pop-in",
         "text_overlay_hint": ""
@@ -1147,7 +1175,7 @@
       "collage_fallback": true,
       "face_aware_crop_default": true,
       "min_scene_duration_sec": 0.5,
-      "max_scene_duration_sec": 4.0
+      "max_scene_duration_sec": 4
     }
   },
   {
@@ -1179,7 +1207,7 @@
         "id": "story",
         "title": "Main Story",
         "role": "story",
-        "duration_sec": 7.0,
+        "duration_sec": 7,
         "transition": "cross-dissolve",
         "animation": "pop-in",
         "text_overlay_hint": ""
@@ -1229,7 +1257,7 @@
       "collage_fallback": true,
       "face_aware_crop_default": true,
       "min_scene_duration_sec": 0.5,
-      "max_scene_duration_sec": 4.0
+      "max_scene_duration_sec": 4
     }
   },
   {
@@ -1261,7 +1289,7 @@
         "id": "story",
         "title": "Main Story",
         "role": "story",
-        "duration_sec": 9.0,
+        "duration_sec": 9,
         "transition": "cross-dissolve",
         "animation": "pop-in",
         "text_overlay_hint": ""
@@ -1311,7 +1339,7 @@
       "collage_fallback": true,
       "face_aware_crop_default": true,
       "min_scene_duration_sec": 0.5,
-      "max_scene_duration_sec": 4.0
+      "max_scene_duration_sec": 4
     }
   },
   {
@@ -1343,7 +1371,7 @@
         "id": "story",
         "title": "Main Story",
         "role": "story",
-        "duration_sec": 12.0,
+        "duration_sec": 12,
         "transition": "cross-dissolve",
         "animation": "pop-in",
         "text_overlay_hint": ""
@@ -1393,7 +1421,7 @@
       "collage_fallback": true,
       "face_aware_crop_default": true,
       "min_scene_duration_sec": 0.5,
-      "max_scene_duration_sec": 4.0
+      "max_scene_duration_sec": 4
     }
   },
   {
@@ -1425,7 +1453,7 @@
         "id": "story",
         "title": "Main Story",
         "role": "story",
-        "duration_sec": 9.0,
+        "duration_sec": 9,
         "transition": "cross-dissolve",
         "animation": "pop-in",
         "text_overlay_hint": ""
@@ -1475,7 +1503,7 @@
       "collage_fallback": true,
       "face_aware_crop_default": true,
       "min_scene_duration_sec": 0.5,
-      "max_scene_duration_sec": 4.0
+      "max_scene_duration_sec": 4
     }
   },
   {
@@ -1507,7 +1535,7 @@
         "id": "story",
         "title": "Main Story",
         "role": "story",
-        "duration_sec": 7.0,
+        "duration_sec": 7,
         "transition": "cross-dissolve",
         "animation": "pop-in",
         "text_overlay_hint": ""
@@ -1557,7 +1585,7 @@
       "collage_fallback": true,
       "face_aware_crop_default": true,
       "min_scene_duration_sec": 0.5,
-      "max_scene_duration_sec": 4.0
+      "max_scene_duration_sec": 4
     }
   },
   {
@@ -1589,7 +1617,7 @@
         "id": "story",
         "title": "Main Story",
         "role": "story",
-        "duration_sec": 7.0,
+        "duration_sec": 7,
         "transition": "cross-dissolve",
         "animation": "pop-in",
         "text_overlay_hint": ""
@@ -1639,7 +1667,7 @@
       "collage_fallback": true,
       "face_aware_crop_default": true,
       "min_scene_duration_sec": 0.5,
-      "max_scene_duration_sec": 4.0
+      "max_scene_duration_sec": 4
     }
   }
 ]

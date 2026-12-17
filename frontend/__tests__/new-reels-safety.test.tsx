@@ -1,0 +1,43 @@
+import { describe, expect, it, vi } from "vitest";
+import { render } from "@testing-library/react";
+import { CreationWizard } from "@/features/create/CreationWizard";
+import templatesData from "@/data/templates.json";
+import { buildAdaptiveTimeline } from "@/features/timeline/adaptiveEngine";
+import type { Template } from "@/types/template";
+
+vi.mock("@/lib/api", () => ({
+  fetchCategories: vi.fn().mockResolvedValue([]),
+  fetchTemplates: vi.fn().mockResolvedValue([]),
+}));
+
+describe("New reels runtime safety", () => {
+  it("renders CreationWizard without throwing for all new templates", () => {
+    for (const id of ["flash-recap", "sunlit-days", "vows-trio", "rolling-stack", "nocturne-collage", "storybook-scrapbook", "beige-grid", "noir-editorial", "polaroid-dump"]) {
+      const { unmount } = render(
+        <CreationWizard initialMethod="template" initialOccasion="custom" initialTemplateId={id} />
+      );
+      unmount();
+    }
+  });
+
+  it("builds adaptive timeline without throwing for all 22 templates", () => {
+    const tpls = templatesData as unknown as Template[];
+    const dummyMedia = Array.from({ length: 5 }, (_, i) => ({
+      id: `m-${i}`,
+      name: `p-${i}.jpg`,
+      mediaType: "image" as const,
+      mimeType: "image/jpeg",
+      sizeBytes: 1000,
+      previewUrl: `/samples/flagship/bday-cake.jpg`,
+      file: new File([], `p-${i}.jpg`),
+    }));
+    for (const tpl of tpls) {
+      const tl = buildAdaptiveTimeline({
+        template: tpl,
+        mediaItems: dummyMedia,
+        occasionId: "custom",
+      });
+      expect(tl.compositionLayers?.length).toBeGreaterThan(0);
+    }
+  });
+});

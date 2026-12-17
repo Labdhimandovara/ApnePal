@@ -1503,7 +1503,7 @@ export function CreationWizard({
 
           {/* Optional collapsible Guided Photography Checklist */}
           {selectedTemplate &&
-            selectedTemplate.guided_photo_instructions.length > 0 && (
+            (selectedTemplate.guided_photo_instructions?.length ?? 0) > 0 && (
               <div className="mt-5">
                 <button
                   type="button"
@@ -1523,7 +1523,7 @@ export function CreationWizard({
                 {showGuidedChecklist && (
                   <div className="apne-fade-slide mt-4">
                     <GuidedCaptureChecklist
-                      instructions={selectedTemplate.guided_photo_instructions}
+                      instructions={selectedTemplate.guided_photo_instructions ?? []}
                       previewSampleUrl={selectedTemplate.preview_asset}
                       assignedByShotId={guidedByShotId}
                       skippedShotIds={skippedShots}
