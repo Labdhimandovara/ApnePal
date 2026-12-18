@@ -271,7 +271,7 @@ export function DiscoveryBoard({ templates }: DiscoveryBoardProps) {
       {/* Header */}
       <div className="flex flex-col justify-between gap-6 md:flex-row md:items-end">
         <div className="max-w-2xl">
-          <p className="text-sm font-semibold tracking-wider text-[#692D50] uppercase">
+          <p className="text-sm font-semibold tracking-wider text-[#70518F] uppercase">
             Creative Style Library
           </p>
           <h1 className="font-editorial mt-2 text-3xl font-semibold text-[#302536] sm:text-5xl">
@@ -288,7 +288,7 @@ export function DiscoveryBoard({ templates }: DiscoveryBoardProps) {
         <div className="rounded-2xl border border-[#E6DDD0] bg-white p-4 shadow-xs">
           <label
             htmlFor="discover-occasion-select"
-            className="block text-xs font-semibold tracking-wide text-[#692D50] uppercase"
+            className="block text-xs font-semibold tracking-wide text-[#70518F] uppercase"
           >
             Your Occasion
           </label>
@@ -343,8 +343,8 @@ export function DiscoveryBoard({ templates }: DiscoveryBoardProps) {
                 onClick={() => setCollectionFilter(col.id)}
                 className={`min-h-[42px] shrink-0 rounded-full border px-4 text-sm font-semibold transition-colors ${
                   active
-                    ? "border-[#692D50] bg-[#EBC6D4]/40 text-[#692D50]"
-                    : "border-[#E6DDD0] bg-white text-[#302536] hover:border-[#692D50]"
+                    ? "border-[#70518F] bg-[#EBC6D4]/40 text-[#70518F]"
+                    : "border-[#E6DDD0] bg-white text-[#302536] hover:border-[#70518F]"
                 }`}
               >
                 {col.label}
@@ -369,8 +369,8 @@ export function DiscoveryBoard({ templates }: DiscoveryBoardProps) {
                 onClick={() => setDurationFilter(tab.id)}
                 className={`min-h-[44px] shrink-0 rounded-full border px-5 text-sm font-semibold transition-colors ${
                   active
-                    ? "border-[#692D50] bg-[#692D50] text-white"
-                    : "border-[#E6DDD0] bg-white text-[#302536] hover:border-[#692D50]"
+                    ? "border-[#70518F] bg-[#70518F] text-white"
+                    : "border-[#E6DDD0] bg-white text-[#302536] hover:border-[#70518F]"
                 }`}
               >
                 {tab.label}
@@ -395,7 +395,7 @@ export function DiscoveryBoard({ templates }: DiscoveryBoardProps) {
               setSearchQuery("");
               setDurationFilter("all");
             }}
-            className="mt-5 inline-flex min-h-[48px] items-center rounded-2xl bg-[#692D50] px-6 text-base font-semibold text-white"
+            className="mt-5 inline-flex min-h-[48px] items-center rounded-2xl bg-[#70518F] px-6 text-base font-semibold text-white"
           >
             Show All Styles
           </button>
@@ -460,7 +460,7 @@ export function DiscoveryBoard({ templates }: DiscoveryBoardProps) {
                         setPreviewMuted((m) => !m);
                       }}
                       aria-label={previewMuted ? "Unmute preview" : "Mute preview"}
-                      className="absolute right-3 bottom-3 z-20 inline-flex min-h-[40px] min-w-[40px] items-center justify-center rounded-full bg-[#302536]/85 text-white shadow-sm hover:bg-[#692D50]"
+                      className="absolute right-3 bottom-3 z-20 inline-flex min-h-[40px] min-w-[40px] items-center justify-center rounded-full bg-[#302536]/85 text-white shadow-sm hover:bg-[#70518F]"
                     >
                       {previewMuted ? (
                         <VolumeX className="h-4 w-4" aria-hidden="true" />
@@ -487,7 +487,7 @@ export function DiscoveryBoard({ templates }: DiscoveryBoardProps) {
                       aria-pressed={isSaved}
                       className={`inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-full border transition-colors ${
                         isSaved
-                          ? "border-[#692D50] bg-[#692D50] text-white"
+                          ? "border-[#70518F] bg-[#70518F] text-white"
                           : "border-white/50 bg-white/90 text-[#302536] hover:bg-white"
                       }`}
                     >
@@ -503,7 +503,7 @@ export function DiscoveryBoard({ templates }: DiscoveryBoardProps) {
                     aria-label={`Play preview of ${tpl.name}`}
                     className="absolute inset-0 flex items-center justify-center bg-black/10 opacity-100 transition-opacity sm:opacity-0 sm:group-hover:opacity-100 focus-visible:opacity-100"
                   >
-                    <span className="flex h-14 w-14 items-center justify-center rounded-full bg-white/95 text-[#692D50] shadow-lg">
+                    <span className="flex h-14 w-14 items-center justify-center rounded-full bg-white/95 text-[#70518F] shadow-lg">
                       <Play className="ml-0.5 h-6 w-6 fill-current" />
                     </span>
                   </button>
@@ -516,7 +516,7 @@ export function DiscoveryBoard({ templates }: DiscoveryBoardProps) {
 
                   <Link
                     href={`/create?method=template&occasion=${encodeURIComponent(selectedOccasionId)}&template=${encodeURIComponent(tpl.id)}`}
-                    className="inline-flex min-h-[44px] shrink-0 items-center justify-center gap-1.5 rounded-2xl bg-[#692D50] px-4 text-sm font-semibold text-white hover:bg-[#53223F]"
+                    className="inline-flex min-h-[44px] shrink-0 items-center justify-center gap-1.5 rounded-2xl bg-[#70518F] px-4 text-sm font-semibold text-white hover:bg-[#392C49]"
                   >
                     <span>
                       {selectedOccasionId === "custom"
@@ -543,7 +543,7 @@ export function DiscoveryBoard({ templates }: DiscoveryBoardProps) {
           <div className="relative flex max-h-[94vh] w-full max-w-lg flex-col items-center overflow-y-auto rounded-3xl bg-[#FAF6EF] p-5 shadow-2xl">
             <div className="mb-3 flex w-full items-center justify-between gap-3">
               <div>
-                <p className="text-xs font-semibold tracking-wider text-[#692D50] uppercase">
+                <p className="text-xs font-semibold tracking-wider text-[#70518F] uppercase">
                   {viewerTemplate.mood} · {viewerTemplate.suggested_duration_sec}s ·{" "}
                   {activeOccasionName}
                 </p>
@@ -556,7 +556,7 @@ export function DiscoveryBoard({ templates }: DiscoveryBoardProps) {
                 type="button"
                 onClick={() => setViewerTemplateId(null)}
                 aria-label="Close reel viewer"
-                className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-full border border-[#E6DDD0] bg-white text-[#302536] hover:border-[#692D50]"
+                className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-full border border-[#E6DDD0] bg-white text-[#302536] hover:border-[#70518F]"
               >
                 <X className="h-5 w-5" />
               </button>
@@ -585,7 +585,7 @@ export function DiscoveryBoard({ templates }: DiscoveryBoardProps) {
 
               <Link
                 href={`/create?method=template&occasion=${encodeURIComponent(selectedOccasionId)}&template=${encodeURIComponent(viewerTemplate.id)}`}
-                className="inline-flex min-h-[50px] flex-1 items-center justify-center gap-2 rounded-2xl bg-[#692D50] px-4 text-sm font-semibold text-white hover:bg-[#53223F]"
+                className="inline-flex min-h-[50px] flex-1 items-center justify-center gap-2 rounded-2xl bg-[#70518F] px-4 text-sm font-semibold text-white hover:bg-[#392C49]"
               >
                 <Film className="h-4 w-4" aria-hidden="true" />
                 <span>Use This Template</span>

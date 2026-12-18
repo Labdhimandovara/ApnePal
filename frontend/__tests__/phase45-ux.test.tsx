@@ -195,9 +195,8 @@ describe("Phase 4.5 Voice-First Homepage, Minimal Nav & Motion Primitives", () =
       </LanguageProvider>
     );
 
-    expect(screen.getByRole("link", { name: "Home" })).toBeDefined();
     expect(screen.getByRole("link", { name: "Explore" })).toBeDefined();
-    expect(screen.queryByRole("link", { name: "Current Creation" })).toBeNull();
+    expect(screen.getByRole("link", { name: "My Creation" })).toBeDefined();
 
     fireEvent.click(screen.getByRole("button", { name: "Activate Project" }));
     expect(screen.getByRole("link", { name: "Current Creation" })).toBeDefined();
@@ -205,7 +204,6 @@ describe("Phase 4.5 Voice-First Homepage, Minimal Nav & Motion Primitives", () =
     fireEvent.change(screen.getByLabelText("Language selector"), {
       target: { value: "hi" },
     });
-    expect(screen.getByRole("link", { name: "होम" })).toBeDefined();
     expect(screen.getByRole("link", { name: "स्टाइल्स देखें" })).toBeDefined();
   });
 

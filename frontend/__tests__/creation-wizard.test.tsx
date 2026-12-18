@@ -73,27 +73,18 @@ describe("CreationWizard", () => {
     );
   });
 
-  it("walks from method selection to occasion and style selection", async () => {
+  it("walks from style selection to add memories step without occasion gate", async () => {
     render(<CreationWizard />);
 
     expect(
-      screen.getByRole("heading", { name: /how would you like to begin/i })
+      screen.getByRole("heading", { name: /choose your video style/i })
     ).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole("button", { name: /continue/i }));
+    fireEvent.click(screen.getByRole("button", { name: /next: add photos/i }));
 
     await waitFor(() => {
       expect(
-        screen.getByRole("heading", { name: /what are you celebrating/i })
-      ).toBeInTheDocument();
-    });
-
-    fireEvent.click(screen.getByRole("button", { name: /birthday/i }));
-    fireEvent.click(screen.getByRole("button", { name: /next: choose style/i }));
-
-    await waitFor(() => {
-      expect(
-        screen.getByText(/golden birthday keepsake/i)
+        screen.getByRole("heading", { name: /add your photos|add your memories/i })
       ).toBeInTheDocument();
     });
   });

@@ -60,7 +60,7 @@ import { QuickEditPanel } from "@/features/editor/QuickEditPanel";
 import { ExportPanel } from "@/features/export/ExportPanel";
 import { GuidedCaptureChecklist } from "@/features/guided-capture/GuidedCaptureChecklist";
 import { getSampleMediaForTemplate } from "@/features/templates/flagshipSamples";
-import { DirectorEditPanel } from "@/features/ai-director/DirectorEditPanel";
+import { MusicPickerPanel } from "@/features/music/MusicPickerPanel";
 import {
   evaluateClarificationStep,
   type ClarificationField,
@@ -68,7 +68,6 @@ import {
   type ConversationTurn,
 } from "@/features/ai-director/conversationalFlow";
 import { VoiceInputBar } from "@/features/voice/VoiceInputBar";
-import { useVoiceSession } from "@/hooks/useVoiceSession";
 import { requestDirectorPlan } from "@/features/ai-director/directorClient";
 import type { CreativePlan } from "@/types/director";
 import type {
@@ -78,14 +77,12 @@ import type {
   Template,
 } from "@/types/template";
 
-type StepId = "method" | "occasion" | "style" | "photos" | "studio";
+type StepId = "style" | "photos" | "studio";
 
 const STEPS: { id: StepId; label: string; shortLabel: string }[] = [
-  { id: "method", label: "1. How to Start", shortLabel: "Start" },
-  { id: "occasion", label: "2. Occasion", shortLabel: "Occasion" },
-  { id: "style", label: "3. Style", shortLabel: "Style" },
-  { id: "photos", label: "4. Add Photos", shortLabel: "Photos" },
-  { id: "studio", label: "5. Preview & Save", shortLabel: "Video" },
+  { id: "style", label: "1. Choose a Style", shortLabel: "Style" },
+  { id: "photos", label: "2. Add Memories", shortLabel: "Memories" },
+  { id: "studio", label: "3. Preview & Download", shortLabel: "Download" },
 ];
 
 const FLAGSHIP_IDS = new Set([
@@ -113,39 +110,15 @@ export function CreationWizard({
   const [step, setStep] = useState<StepId>(() => {
     if (initialTemplateId) return "photos";
     if (session?.history) return "studio";
-    if (session?.referenceBlueprint) return "photos";
     if (session?.selectedTemplateId) return "photos";
-    if (initialOccasion) return "style";
-    if (initialMethod === "trending") return "style";
-    if (initialMethod) return "occasion";
-    return "method";
+    return "style";
   });
 
   const [method, setMethod] = useState<CreationMethod>(
     initialMethod ?? "template"
   );
   const [storyNote, setStoryNote] = useState(session?.storyNote ?? "");
-  const [directorPrompt, setDirectorPrompt] = useState(
-    session?.directorPrompt ?? ""
-  );
-  const [creativePlan, setCreativePlan] = useState<CreativePlan | null>(
-    session?.creativePlan ?? null
-  );
-  const [planLoading, setPlanLoading] = useState(false);
-  const [planError, setPlanError] = useState<string | null>(null);
-  const [altIndex, setAltIndex] = useState(0);
-  const [conversationTurns, setConversationTurns] = useState<ConversationTurn[]>(
-    session?.conversationTurns ?? []
-  );
-  const [askedFields, setAskedFields] = useState<ClarificationField[]>(
-    session?.askedFields ?? []
-  );
-  const [pendingClarification, setPendingClarification] =
-    useState<ClarificationPrompt | null>(session?.pendingClarification ?? null);
-  const [combinedDirectorPrompt, setCombinedDirectorPrompt] = useState(
-    session?.combinedDirectorPrompt ?? ""
-  );
-  const creationVoice = useVoiceSession({ defaultLanguage: "hinglish" });
+  const [showStudioMusic, setShowStudioMusic] = useState(false);
   const [recipientName, setRecipientName] = useState(
     session?.recipientName ?? ""
   );
@@ -483,7 +456,7 @@ export function CreationWizard({
     setHistory(null);
     setShowQuickEdit(false);
     setMethod("template");
-    setStep("method");
+    setStep("style");
   };
 
   const handleGenerateVideo = async () => {
@@ -521,7 +494,7 @@ export function CreationWizard({
                 analyses: mediaAnalyses,
                 template: selectedTemplate,
                 occasion: selectedOccasionId || selectedTemplate.occasion,
-                promptText: directorPrompt,
+                promptText: storyNote,
                 targetDurationSec: compiledTimeline.totalDurationSec,
                 preferences: {
                   ...smartPrefs,
@@ -560,7 +533,7 @@ export function CreationWizard({
       audioAnalysis,
       template: selectedTemplate,
       occasion: selectedOccasionId || selectedTemplate.occasion,
-      promptText: directorPrompt,
+      promptText: storyNote,
       targetDurationSec: selectedTemplate.suggested_duration_sec,
       preferences: effectivePrefs,
     });
@@ -642,112 +615,10 @@ export function CreationWizard({
     );
   };
 
-  const handleRequestPlan = async (
-    rawInput?: string,
-    options?: { skipClarification?: boolean }
-  ) => {
-    const incoming = (rawInput ?? creationVoice.transcript ?? directorPrompt).trim();
-    const isSkipping = Boolean(options?.skipClarification);
-    if (!incoming && !isSkipping) return;
-    if (planLoading) return;
-
-    const mergedPrompt =
-      pendingClarification && incoming
-        ? `${combinedDirectorPrompt} ${incoming}`.trim()
-        : incoming || combinedDirectorPrompt;
-
-    if (!mergedPrompt) return;
-
-    if (incoming) {
-      setDirectorPrompt(mergedPrompt);
-      setCombinedDirectorPrompt(mergedPrompt);
-      setConversationTurns((prev) => [
-        ...prev,
-        { id: `u-${Date.now()}`, role: "user", text: incoming },
-      ]);
-    }
-
-    setPlanError(null);
-    creationVoice.resetTranscript();
-
-    if (!isSkipping) {
-      const nextClarification = evaluateClarificationStep(
-        mergedPrompt,
-        null,
-        askedFields
-      );
-      if (nextClarification) {
-        setPendingClarification(nextClarification);
-        setAskedFields((prev) => [...prev, nextClarification.field]);
-        setConversationTurns((prev) => [
-          ...prev,
-          {
-            id: `d-${Date.now()}`,
-            role: "director",
-            text: nextClarification.question,
-          },
-        ]);
-        creationVoice.speak(nextClarification.question);
-        return;
-      }
-    }
-
-    setPendingClarification(null);
-    setPlanLoading(true);
-    creationVoice.markUnderstanding();
-    try {
-      const plan = await requestDirectorPlan(mergedPrompt, photos.length, false);
-      setCreativePlan(plan);
-      setAltIndex(0);
-      setConversationTurns((prev) => [
-        ...prev,
-        {
-          id: `d-${Date.now()}`,
-          role: "director",
-          text: plan.summary_text,
-        },
-      ]);
-      const spoken = creationVoice.speak(plan.summary_text);
-      if (!spoken) {
-        creationVoice.markCompleted();
-      }
-    } catch {
-      setPlanError(
-        "Could not connect to the AI Director service. You can still choose a template directly."
-      );
-      creationVoice.clearError();
-    } finally {
-      setPlanLoading(false);
-    }
-  };
-
-  const handleAcceptCreativePlan = () => {
-    if (!creativePlan) return;
-    const allIds = [
-      creativePlan.recommended_template_id,
-      ...creativePlan.alternative_template_ids,
-    ];
-    const chosenId = allIds[altIndex % allIds.length];
-    setSelectedOccasionId(creativePlan.intent.occasion);
-    setSelectedTemplateId(chosenId);
-    setStoryNote(creativePlan.suggested_opening_message);
-    if (creativePlan.intent.recipient) {
-      setRecipientName(creativePlan.intent.recipient);
-    }
-    if (creativePlan.intent.milestone_years) {
-      setMilestoneNumber(creativePlan.intent.milestone_years);
-    }
-    setStep("photos");
-  };
-
   const currentStepIndex = STEPS.findIndex((s) => s.id === step);
 
   const goToNext = () => {
-    if (step === "method") {
-      setStep(method === "trending" ? "style" : "occasion");
-    } else if (step === "occasion") {
-      setStep("style");
-    } else if (step === "style") {
+    if (step === "style") {
       if (!selectedTemplateId && filteredTemplates[0]) {
         setSelectedTemplateId(filteredTemplates[0].id);
       }
@@ -760,9 +631,6 @@ export function CreationWizard({
   const goBack = () => {
     if (step === "studio") setStep("photos");
     else if (step === "photos") setStep("style");
-    else if (step === "style") {
-      setStep(method === "trending" ? "method" : "occasion");
-    } else if (step === "occasion") setStep("method");
   };
 
   return (
@@ -771,7 +639,7 @@ export function CreationWizard({
       <div className="mb-7 flex flex-col justify-between gap-3 rounded-2xl border border-[#E6DDD0] bg-white px-5 py-3.5 sm:flex-row sm:items-center">
         <div className="flex items-center gap-3 text-sm sm:text-base">
           <ShieldCheck
-            className="h-5 w-5 shrink-0 text-[#692D50]"
+            className="h-5 w-5 shrink-0 text-[#70518F]"
             aria-hidden="true"
           />
           <span>
@@ -782,7 +650,7 @@ export function CreationWizard({
         <button
           type="button"
           onClick={handleClearSession}
-          className="inline-flex min-h-[44px] shrink-0 items-center justify-center gap-2 rounded-xl border border-[#E6DDD0] bg-[#FAF6EF] px-4 py-2 text-sm font-semibold text-[#302536] transition-colors hover:border-[#692D50] hover:text-[#692D50]"
+          className="inline-flex min-h-[44px] shrink-0 items-center justify-center gap-2 rounded-xl border border-[#E6DDD0] bg-[#FAF6EF] px-4 py-2 text-sm font-semibold text-[#302536] transition-colors hover:border-[#70518F] hover:text-[#70518F]"
         >
           <RotateCcw className="h-4 w-4" aria-hidden="true" />
           <span>Clear Session</span>
@@ -791,7 +659,7 @@ export function CreationWizard({
 
       {/* Step Progress Indicator */}
       <nav aria-label="Creation steps" className="mb-9">
-        <ol className="grid grid-cols-5 gap-2">
+        <ol className="grid grid-cols-3 gap-2">
           {STEPS.map((s, idx) => {
             const isActive = s.id === step;
             const isCompleted = idx < currentStepIndex;
@@ -805,10 +673,10 @@ export function CreationWizard({
                   aria-current={isActive ? "step" : undefined}
                   className={`flex min-h-[48px] w-full flex-col items-center justify-center rounded-xl border px-2 py-2 text-center transition-colors disabled:cursor-not-allowed disabled:opacity-45 sm:px-3 ${
                     isActive
-                      ? "border-[#692D50] bg-[#692D50] text-white"
+                      ? "border-[#70518F] bg-[#70518F] text-white"
                       : isCompleted
-                        ? "border-[#692D50]/30 bg-[#EBC6D4]/30 text-[#302536] hover:bg-[#EBC6D4]/50"
-                        : "border-[#E6DDD0] bg-white text-[#5B4B63] hover:border-[#692D50]/40"
+                        ? "border-[#70518F]/30 bg-[#EBC6D4]/30 text-[#302536] hover:bg-[#EBC6D4]/50"
+                        : "border-[#E6DDD0] bg-white text-[#5B4B63] hover:border-[#70518F]/40"
                   }`}
                 >
                   <span className="hidden text-sm font-semibold sm:inline">
@@ -828,430 +696,14 @@ export function CreationWizard({
       {apiError && (
         <div
           role="alert"
-          className="mb-8 flex items-start gap-3 rounded-2xl border border-[#692D50]/40 bg-[#EBC6D4]/30 p-5 text-[#302536]"
+          className="mb-8 flex items-start gap-3 rounded-2xl border border-[#70518F]/40 bg-[#EBC6D4]/30 p-5 text-[#302536]"
         >
-          <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-[#692D50]" />
+          <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-[#70518F]" />
           <div>
             <p className="font-semibold">Backend connection needed</p>
             <p className="mt-1 text-base text-[#5B4B63]">{apiError}</p>
           </div>
         </div>
-      )}
-
-      {/* STEP 1: Choose Creation Method */}
-      {step === "method" && (
-        <section aria-labelledby="step-method-heading">
-          <h1
-            id="step-method-heading"
-            className="font-editorial text-3xl font-semibold text-[#302536] sm:text-4xl"
-          >
-            How would you like to begin?
-          </h1>
-          <p className="mt-3 text-lg text-[#5B4B63]">
-            Choose the option that feels easiest. You can always change your
-            mind later.
-          </p>
-
-          <div className="mt-8 grid gap-5 md:grid-cols-3">
-            {[
-              {
-                id: "template" as CreationMethod,
-                title: "Choose a Template",
-                desc: "Pick an occasion and a ready-made story style.",
-                badge: "Recommended",
-                icon: LayoutTemplate,
-              },
-              {
-                id: "trending" as CreationMethod,
-                title: "Explore Curated Styles",
-                desc: "Start with crisp, modern reel styles ready for music.",
-                badge: "Curated Reels",
-                icon: TrendingUp,
-              },
-              {
-                id: "describe" as CreationMethod,
-                title: "Tell Us What You Want",
-                desc: "Write your video title or message now (AI voice/text coming in Phase 3).",
-                badge: "Phase 3 Preview",
-                icon: Mic,
-              },
-            ].map((item) => {
-              const Icon = item.icon;
-              const selected = method === item.id;
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={() => setMethod(item.id)}
-                  aria-pressed={selected}
-                  className={`flex flex-col justify-between rounded-3xl border-2 p-6 text-left transition-all ${
-                    selected
-                      ? "border-[#692D50] bg-white shadow-md"
-                      : "border-[#E6DDD0] bg-white/75 hover:border-[#692D50]/40 hover:bg-white"
-                  }`}
-                >
-                  <div>
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[#FAF6EF] text-[#692D50]">
-                        <Icon className="h-6 w-6" aria-hidden="true" />
-                      </span>
-                      <span className="rounded-full bg-[#FAF6EF] px-3 py-1 text-xs font-semibold text-[#302536]">
-                        {item.badge}
-                      </span>
-                    </div>
-                    <h2 className="font-editorial mt-5 text-2xl font-semibold text-[#302536]">
-                      {item.title}
-                    </h2>
-                    <p className="mt-2 text-base text-[#5B4B63]">{item.desc}</p>
-                  </div>
-
-                  <div className="mt-6 flex items-center gap-2 text-sm font-semibold text-[#692D50]">
-                    {selected ? (
-                      <>
-                        <CheckCircle2 className="h-5 w-5" aria-hidden="true" />
-                        <span>Selected</span>
-                      </>
-                    ) : (
-                      <span>Select this option</span>
-                    )}
-                  </div>
-                </button>
-              );
-            })}
-          </div>
-
-          {method === "describe" && (
-            <div className="mt-8 rounded-3xl border border-[#E6DDD0] bg-white p-6 space-y-5">
-              <div>
-                <label
-                  htmlFor="director-create-prompt"
-                  className="block text-lg font-semibold text-[#302536]"
-                >
-                  Describe the video you want (English, Hindi, or Hinglish)
-                </label>
-                <p className="mt-1 text-sm text-[#5B4B63]">
-                  Our AI Director will recommend a style, duration, music, and
-                  photo checklist—no editing terms needed.
-                </p>
-
-                <div className="mt-3 flex flex-wrap gap-2">
-                  {[
-                    "Meri beti ka 21st birthday hai. Ek emotional aur beautiful video banana hai.",
-                    "Parents' 25th anniversary, warm and nostalgic 20 seconds",
-                    "Mummy papa ki anniversary hai",
-                    "Best friend's birthday party, energetic 10 second reel",
-                  ].map((example) => (
-                    <button
-                      key={example}
-                      type="button"
-                      onClick={() => {
-                        setDirectorPrompt(example);
-                        creationVoice.setTranscript(example);
-                      }}
-                      className="rounded-full border border-[#E6DDD0] bg-[#FAF6EF] px-3.5 py-1.5 text-left text-xs font-medium text-[#302536] hover:border-[#692D50]"
-                    >
-                      {example}
-                    </button>
-                  ))}
-                </div>
-
-                {conversationTurns.length > 0 && (
-                  <div
-                    aria-label="Conversation with AI Director"
-                    className="mt-4 space-y-2.5 rounded-2xl border border-[#E6DDD0] bg-[#FAF6EF] p-4"
-                  >
-                    {conversationTurns.map((turn) => (
-                      <div
-                        key={turn.id}
-                        className={`flex ${
-                          turn.role === "user" ? "justify-end" : "justify-start"
-                        }`}
-                      >
-                        <div
-                          className={`max-w-[85%] rounded-2xl px-4 py-2.5 text-sm ${
-                            turn.role === "user"
-                              ? "bg-[#692D50] text-white"
-                              : "border border-[#E6DDD0] bg-white text-[#302536]"
-                          }`}
-                        >
-                          {turn.text}
-                        </div>
-                      </div>
-                    ))}
-
-                    {pendingClarification && (
-                      <div className="pt-2">
-                        <div className="flex flex-wrap items-center gap-2">
-                          {pendingClarification.quickReplies.map((qr) => (
-                            <button
-                              key={qr.value}
-                              type="button"
-                              onClick={() => handleRequestPlan(qr.value)}
-                              className="min-h-[40px] rounded-full border border-[#692D50]/40 bg-white px-4 py-1.5 text-xs font-semibold text-[#692D50] hover:bg-[#EBC6D4]/30"
-                            >
-                              {qr.label}
-                            </button>
-                          ))}
-                          <button
-                            type="button"
-                            onClick={() =>
-                              handleRequestPlan("", { skipClarification: true })
-                            }
-                            className="min-h-[40px] rounded-full border border-[#E6DDD0] bg-white px-4 py-1.5 text-xs font-medium text-[#5B4B63] hover:text-[#302536]"
-                          >
-                            Skip &amp; Use Defaults
-                          </button>
-                        </div>
-                      </div>
-                    )}
-                  </div>
-                )}
-
-                <div className="mt-4">
-                  <VoiceInputBar
-                    voice={creationVoice}
-                    busy={planLoading}
-                    onSubmitInstruction={(text) => handleRequestPlan(text)}
-                    placeholder={
-                      pendingClarification
-                        ? "Speak or type your answer (or tap Skip above)..."
-                        : 'e.g. "Meri beti ka 21st birthday hai. Ek emotional aur beautiful video banana hai."'
-                    }
-                    submitLabel={
-                      pendingClarification ? "Send Answer" : "Get Creative Plan"
-                    }
-                  />
-                </div>
-              </div>
-
-              {planError && (
-                <p role="alert" className="text-sm font-medium text-[#692D50]">
-                  {planError}
-                </p>
-              )}
-
-              {creativePlan && (
-                <div className="rounded-2xl border-2 border-[#692D50]/30 bg-[#FAF6EF] p-5 space-y-4">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="rounded-full bg-[#EBC6D4]/60 px-3 py-1 text-xs font-semibold text-[#692D50]">
-                      AI Director Plan
-                    </span>
-                    <span className="text-xs font-medium text-[#5B4B63]">
-                      {creativePlan.intent.duration_sec}s ·{" "}
-                      {creativePlan.suggested_music_mood}
-                    </span>
-                  </div>
-
-                  <p className="font-editorial text-2xl font-semibold text-[#302536]">
-                    {creativePlan.summary_text}
-                  </p>
-
-                  {creativePlan.intent.clarification_needed && (
-                    <p className="rounded-xl bg-white p-3 text-sm text-[#692D50]">
-                      {creativePlan.intent.clarification_needed}
-                    </p>
-                  )}
-
-                  <div className="grid gap-3 rounded-2xl bg-white p-4 text-sm sm:grid-cols-3">
-                    <div>
-                      <p className="font-semibold text-[#302536]">Style</p>
-                      <p className="text-[#5B4B63]">
-                        {templates.find(
-                          (t) =>
-                            t.id ===
-                            [
-                              creativePlan.recommended_template_id,
-                              ...creativePlan.alternative_template_ids,
-                            ][
-                              altIndex %
-                                (1 +
-                                  creativePlan.alternative_template_ids.length)
-                            ]
-                        )?.name ?? creativePlan.recommended_template_name}
-                      </p>
-                    </div>
-                    <div>
-                      <p className="font-semibold text-[#302536]">
-                        Opening Message
-                      </p>
-                      <p className="text-[#5B4B63]">
-                        {creativePlan.suggested_opening_message}
-                      </p>
-                    </div>
-                    <div>
-                      <p className="font-semibold text-[#302536]">
-                        Suggested Shots
-                      </p>
-                      <p className="text-[#5B4B63]">
-                        {creativePlan.photography_checklist
-                          .slice(0, 3)
-                          .map((s) => s.prompt)
-                          .join(", ")}
-                      </p>
-                    </div>
-                  </div>
-
-                  <div className="flex flex-wrap gap-3">
-                    <button
-                      type="button"
-                      onClick={handleAcceptCreativePlan}
-                      className="inline-flex min-h-[50px] items-center gap-2 rounded-2xl bg-[#692D50] px-6 text-base font-semibold text-white hover:bg-[#53223F]"
-                    >
-                      <span>Create This Video</span>
-                      <ArrowRight className="h-4 w-4" />
-                    </button>
-
-                    {creativePlan.alternative_template_ids.length > 0 && (
-                      <button
-                        type="button"
-                        onClick={() => setAltIndex((i) => i + 1)}
-                        className="inline-flex min-h-[50px] items-center rounded-2xl border border-[#E6DDD0] bg-white px-5 text-sm font-semibold text-[#302536] hover:border-[#692D50]"
-                      >
-                        Show Another Style
-                      </button>
-                    )}
-
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setCreativePlan(null);
-                        setDirectorPrompt("");
-                        setCombinedDirectorPrompt("");
-                        setConversationTurns([]);
-                        setAskedFields([]);
-                        setPendingClarification(null);
-                        creationVoice.resetTranscript();
-                      }}
-                      className="inline-flex min-h-[50px] items-center rounded-2xl border border-[#E6DDD0] bg-white px-5 text-sm font-medium text-[#5B4B63]"
-                    >
-                      Change My Idea
-                    </button>
-                  </div>
-                </div>
-              )}
-            </div>
-          )}
-
-          <div className="mt-10 flex justify-end">
-            <button
-              type="button"
-              onClick={goToNext}
-              className="inline-flex min-h-[54px] items-center gap-2 rounded-2xl bg-[#692D50] px-8 py-3 text-lg font-semibold text-white transition-colors hover:bg-[#53223F]"
-            >
-              <span>Continue</span>
-              <ArrowRight className="h-5 w-5" aria-hidden="true" />
-            </button>
-          </div>
-        </section>
-      )}
-
-      {/* STEP 2: Select Occasion */}
-      {step === "occasion" && (
-        <section aria-labelledby="step-occasion-heading">
-          <h1
-            id="step-occasion-heading"
-            className="font-editorial text-3xl font-semibold text-[#302536] sm:text-4xl"
-          >
-            What are you celebrating?
-          </h1>
-          <p className="mt-3 text-lg text-[#5B4B63]">
-            Pick an occasion so we can suggest matching styles and photo tips.
-          </p>
-
-          {loadingData ? (
-            <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              {[1, 2, 3, 4, 5, 6].map((n) => (
-                <div
-                  key={n}
-                  className="h-44 animate-pulse rounded-3xl border border-[#E6DDD0] bg-white/70"
-                />
-              ))}
-            </div>
-          ) : (
-            <>
-              <div className="mt-8 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-                {visibleCategories.map((cat) => {
-                  const isSelected = selectedOccasionId === cat.id;
-                  return (
-                    <button
-                      key={cat.id}
-                      type="button"
-                      onClick={() => {
-                        setSelectedOccasionId(cat.id);
-                        setSelectedTemplateId("");
-                      }}
-                      aria-pressed={isSelected}
-                      className={`flex flex-col justify-between rounded-3xl border-2 p-6 text-left transition-all ${
-                        isSelected
-                          ? "border-[#692D50] bg-white shadow-md"
-                          : "border-[#E6DDD0] bg-white/80 hover:border-[#692D50]/40 hover:bg-white"
-                      }`}
-                    >
-                      <div>
-                        <div className="flex items-center justify-between">
-                          <span
-                            className="inline-block h-4 w-10 rounded-full"
-                            style={{ backgroundColor: cat.accent_color }}
-                            aria-hidden="true"
-                          />
-                          {isSelected && (
-                            <CheckCircle2
-                              className="h-6 w-6 text-[#692D50]"
-                              aria-hidden="true"
-                            />
-                          )}
-                        </div>
-                        <h2 className="font-editorial mt-4 text-2xl font-semibold text-[#302536]">
-                          {cat.name}
-                        </h2>
-                        <p className="mt-1 text-sm font-semibold text-[#692D50]">
-                          {cat.tagline}
-                        </p>
-                        <p className="mt-2 text-base text-[#5B4B63]">
-                          {cat.description}
-                        </p>
-                      </div>
-                    </button>
-                  );
-                })}
-              </div>
-
-              {categories.length > visibleCategories.length && (
-                <div className="mt-6 text-center">
-                  <button
-                    type="button"
-                    onClick={() => setShowAllOccasions(true)}
-                    className="inline-flex min-h-[48px] items-center gap-2 rounded-xl border border-[#E6DDD0] bg-white px-6 py-2.5 text-base font-semibold text-[#302536] hover:border-[#692D50]"
-                  >
-                    <span>Show More Occasions</span>
-                    <ChevronDown className="h-4 w-4" aria-hidden="true" />
-                  </button>
-                </div>
-              )}
-            </>
-          )}
-
-          <div className="mt-10 flex flex-wrap items-center justify-between gap-4">
-            <button
-              type="button"
-              onClick={goBack}
-              className="inline-flex min-h-[52px] items-center gap-2 rounded-2xl border border-[#E6DDD0] bg-white px-6 py-3 text-base font-semibold text-[#302536] hover:border-[#692D50]"
-            >
-              <ArrowLeft className="h-5 w-5" aria-hidden="true" />
-              <span>Back</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={goToNext}
-              disabled={!selectedOccasionId && !apiError}
-              className="inline-flex min-h-[54px] items-center gap-2 rounded-2xl bg-[#692D50] px-8 py-3 text-lg font-semibold text-white transition-colors hover:bg-[#53223F] disabled:cursor-not-allowed disabled:opacity-50"
-            >
-              <span>Next: Choose Style</span>
-              <ArrowRight className="h-5 w-5" aria-hidden="true" />
-            </button>
-          </div>
-        </section>
       )}
 
       {/* STEP 3: Choose Template (with Playable Preview!) */}
@@ -1291,7 +743,7 @@ export function CreationWizard({
               <div className="max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-3xl border border-[#E6DDD0] bg-[#FAF6EF] p-5 shadow-2xl sm:p-6">
                 <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
                   <div>
-                    <p className="text-xs font-semibold tracking-wider text-[#692D50] uppercase">
+                    <p className="text-xs font-semibold tracking-wider text-[#70518F] uppercase">
                       Complete Sample Preview · {samplePreview.template.aspect_ratio}
                     </p>
                     <h2 className="font-editorial text-2xl font-semibold text-[#302536]">
@@ -1301,7 +753,7 @@ export function CreationWizard({
                   <button
                     type="button"
                     onClick={() => setPreviewingTemplateId(null)}
-                    className="min-h-[44px] rounded-xl border border-[#E6DDD0] bg-white px-4 text-sm font-semibold text-[#302536] hover:border-[#692D50]"
+                    className="min-h-[44px] rounded-xl border border-[#E6DDD0] bg-white px-4 text-sm font-semibold text-[#302536] hover:border-[#70518F]"
                   >
                     Close
                   </button>
@@ -1326,7 +778,7 @@ export function CreationWizard({
                       setPreviewingTemplateId(null);
                       setStep("photos");
                     }}
-                    className="inline-flex min-h-[50px] items-center gap-2 rounded-2xl bg-[#692D50] px-6 py-2.5 text-base font-semibold text-white hover:bg-[#53223F]"
+                    className="inline-flex min-h-[50px] items-center gap-2 rounded-2xl bg-[#70518F] px-6 py-2.5 text-base font-semibold text-white hover:bg-[#392C49]"
                   >
                     <span>Use This Template</span>
                     <ArrowRight className="h-4 w-4" aria-hidden="true" />
@@ -1354,8 +806,8 @@ export function CreationWizard({
                     key={tpl.id}
                     className={`flex flex-col justify-between overflow-hidden rounded-3xl border-2 bg-white transition-all ${
                       isSelected
-                        ? "border-[#692D50] shadow-md"
-                        : "border-[#E6DDD0] hover:border-[#692D50]/40"
+                        ? "border-[#70518F] shadow-md"
+                        : "border-[#E6DDD0] hover:border-[#70518F]/40"
                     }`}
                   >
                     <div>
@@ -1374,7 +826,7 @@ export function CreationWizard({
                             {tpl.mood}
                           </span>
                           {tpl.is_trending && (
-                            <span className="inline-flex items-center gap-1 rounded-full bg-white/95 px-3 py-1 text-xs font-semibold text-[#692D50] shadow-xs">
+                            <span className="inline-flex items-center gap-1 rounded-full bg-white/95 px-3 py-1 text-xs font-semibold text-[#70518F] shadow-xs">
                               <Sparkles className="h-3 w-3" aria-hidden="true" />
                               Curated Style
                             </span>
@@ -1406,7 +858,7 @@ export function CreationWizard({
                           </div>
                           <div>
                             <p className="flex items-center gap-1.5 font-semibold text-[#302536]">
-                              <Music className="h-4 w-4 text-[#692D50]" />
+                              <Music className="h-4 w-4 text-[#70518F]" />
                               Music
                             </p>
                             <p className="text-[#5B4B63]">
@@ -1421,9 +873,9 @@ export function CreationWizard({
                       <button
                         type="button"
                         onClick={() => setPreviewingTemplateId(tpl.id)}
-                        className="inline-flex min-h-[48px] items-center justify-center gap-2 rounded-2xl border border-[#E6DDD0] bg-[#FAF6EF] px-4 py-2.5 text-sm font-semibold text-[#302536] hover:border-[#692D50]"
+                        className="inline-flex min-h-[48px] items-center justify-center gap-2 rounded-2xl border border-[#E6DDD0] bg-[#FAF6EF] px-4 py-2.5 text-sm font-semibold text-[#302536] hover:border-[#70518F]"
                       >
-                        <Play className="h-4 w-4 text-[#692D50]" />
+                        <Play className="h-4 w-4 text-[#70518F]" />
                         <span>Play Preview</span>
                       </button>
 
@@ -1436,8 +888,8 @@ export function CreationWizard({
                         aria-pressed={isSelected}
                         className={`inline-flex min-h-[48px] flex-1 items-center justify-center gap-2 rounded-2xl px-5 py-2.5 text-base font-semibold transition-colors ${
                           isSelected
-                            ? "bg-[#692D50] text-white"
-                            : "border border-[#692D50]/30 bg-white text-[#692D50] hover:bg-[#692D50] hover:text-white"
+                            ? "bg-[#70518F] text-white"
+                            : "border border-[#70518F]/30 bg-white text-[#70518F] hover:bg-[#70518F] hover:text-white"
                         }`}
                       >
                         <span>Use This Template</span>
@@ -1453,7 +905,7 @@ export function CreationWizard({
             <button
               type="button"
               onClick={goBack}
-              className="inline-flex min-h-[52px] items-center gap-2 rounded-2xl border border-[#E6DDD0] bg-white px-6 py-3 text-base font-semibold text-[#302536] hover:border-[#692D50]"
+              className="inline-flex min-h-[52px] items-center gap-2 rounded-2xl border border-[#E6DDD0] bg-white px-6 py-3 text-base font-semibold text-[#302536] hover:border-[#70518F]"
             >
               <ArrowLeft className="h-5 w-5" aria-hidden="true" />
               <span>Back</span>
@@ -1463,7 +915,7 @@ export function CreationWizard({
               type="button"
               onClick={goToNext}
               disabled={!selectedTemplate && !apiError}
-              className="inline-flex min-h-[54px] items-center gap-2 rounded-2xl bg-[#692D50] px-8 py-3 text-lg font-semibold text-white transition-colors hover:bg-[#53223F] disabled:cursor-not-allowed disabled:opacity-50"
+              className="inline-flex min-h-[54px] items-center gap-2 rounded-2xl bg-[#70518F] px-8 py-3 text-lg font-semibold text-white transition-colors hover:bg-[#392C49] disabled:cursor-not-allowed disabled:opacity-50"
             >
               <span>Next: Add Photos</span>
               <ArrowRight className="h-5 w-5" aria-hidden="true" />
@@ -1490,7 +942,7 @@ export function CreationWizard({
 
             <div className="rounded-2xl border border-[#E6DDD0] bg-white px-4 py-3 text-right">
               <p className="text-sm font-medium text-[#5B4B63]">Selected</p>
-              <p className="font-editorial text-2xl font-semibold text-[#692D50]">
+              <p className="font-editorial text-2xl font-semibold text-[#70518F]">
                 {photos.length}{" "}
                 <span className="font-sans text-base font-normal text-[#5B4B63]">
                   {selectedTemplate
@@ -1509,9 +961,9 @@ export function CreationWizard({
                   type="button"
                   onClick={() => setShowGuidedChecklist((v) => !v)}
                   aria-expanded={showGuidedChecklist}
-                  className="inline-flex min-h-[44px] items-center gap-2 rounded-2xl border border-[#E6DDD0] bg-white px-4 py-2 text-sm font-semibold text-[#302536] hover:border-[#692D50]"
+                  className="inline-flex min-h-[44px] items-center gap-2 rounded-2xl border border-[#E6DDD0] bg-white px-4 py-2 text-sm font-semibold text-[#302536] hover:border-[#70518F]"
                 >
-                  <Camera className="h-4 w-4 text-[#692D50]" aria-hidden="true" />
+                  <Camera className="h-4 w-4 text-[#70518F]" aria-hidden="true" />
                   <span>{t.guidedToggle}</span>
                   <ChevronDown
                     className={`h-4 w-4 transition-transform ${
@@ -1554,11 +1006,11 @@ export function CreationWizard({
                 }}
                 className={`mt-6 rounded-3xl border-2 border-dashed p-8 text-center transition-colors sm:p-10 ${
                   isDragging
-                    ? "border-[#692D50] bg-[#EBC6D4]/25"
-                    : "border-[#692D50]/35 bg-white"
+                    ? "border-[#70518F] bg-[#EBC6D4]/25"
+                    : "border-[#70518F]/35 bg-white"
                 }`}
               >
-                <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-[#FAF6EF] text-[#692D50]">
+                <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-[#FAF6EF] text-[#70518F]">
                   <ImagePlus className="h-7 w-7" aria-hidden="true" />
                 </div>
 
@@ -1580,7 +1032,7 @@ export function CreationWizard({
                 />
                 <label
                   htmlFor="local-photo-input"
-                  className="mt-5 inline-flex min-h-[54px] cursor-pointer items-center justify-center gap-2 rounded-2xl bg-[#692D50] px-8 py-3 text-lg font-semibold text-white transition-colors hover:bg-[#53223F]"
+                  className="mt-5 inline-flex min-h-[54px] cursor-pointer items-center justify-center gap-2 rounded-2xl bg-[#70518F] px-8 py-3 text-lg font-semibold text-white transition-colors hover:bg-[#392C49]"
                 >
                   <ImagePlus className="h-5 w-5" aria-hidden="true" />
                   <span>Choose Photos or Clips</span>
@@ -1593,7 +1045,7 @@ export function CreationWizard({
           {uploadErrors.length > 0 && (
             <div
               role="alert"
-              className="mt-6 rounded-2xl border border-[#692D50]/40 bg-[#EBC6D4]/30 p-4 text-sm text-[#302536]"
+              className="mt-6 rounded-2xl border border-[#70518F]/40 bg-[#EBC6D4]/30 p-4 text-sm text-[#302536]"
             >
               <p className="font-semibold">Some files could not be added:</p>
               <ul className="mt-1 list-disc space-y-1 pl-5">
@@ -1766,7 +1218,7 @@ export function CreationWizard({
                     type="checkbox"
                     checked={reducedFlash}
                     onChange={(e) => setReducedFlash(e.target.checked)}
-                    className="h-4 w-4 accent-[#692D50]"
+                    className="h-4 w-4 accent-[#70518F]"
                   />
                   <span>Gentle mode (reduce camera flash effects)</span>
                 </label>
@@ -1784,7 +1236,7 @@ export function CreationWizard({
                 <button
                   type="button"
                   onClick={handleClearPhotosOnly}
-                  className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-[#E6DDD0] bg-white px-4 py-2 text-sm font-semibold text-[#692D50] hover:bg-[#EBC6D4]/25"
+                  className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-[#E6DDD0] bg-white px-4 py-2 text-sm font-semibold text-[#70518F] hover:bg-[#EBC6D4]/25"
                 >
                   <Trash2 className="h-4 w-4" aria-hidden="true" />
                   <span>Remove All Photos</span>
@@ -1794,7 +1246,7 @@ export function CreationWizard({
               {analysisStatusMsg && (
                 <p
                   aria-live="polite"
-                  className="mb-4 text-sm font-medium text-[#692D50]"
+                  className="mb-4 text-sm font-medium text-[#70518F]"
                 >
                   {analysisStatusMsg}
                 </p>
@@ -1809,7 +1261,7 @@ export function CreationWizard({
                     <button
                       type="button"
                       onClick={() => setDuplicateDecision("recommended")}
-                      className="min-h-[42px] rounded-xl bg-[#692D50] px-4 text-xs font-semibold text-white"
+                      className="min-h-[42px] rounded-xl bg-[#70518F] px-4 text-xs font-semibold text-white"
                     >
                       Use Recommended
                     </button>
@@ -1864,7 +1316,7 @@ export function CreationWizard({
                         aria-pressed={photo.importance === "favourite"}
                         className={`absolute top-2.5 right-2.5 inline-flex min-h-[40px] min-w-[40px] items-center justify-center rounded-full border transition-colors ${
                           photo.importance === "favourite"
-                            ? "border-[#692D50] bg-[#692D50] text-white"
+                            ? "border-[#70518F] bg-[#70518F] text-white"
                             : "border-white/60 bg-white/90 text-[#302536] hover:bg-white"
                         }`}
                       >
@@ -1891,7 +1343,7 @@ export function CreationWizard({
                             onClick={() => handleMovePhoto(index, -1)}
                             disabled={index === 0}
                             aria-label={`Move photo ${index + 1} earlier`}
-                            className="inline-flex min-h-[44px] items-center gap-1 rounded-xl border border-[#E6DDD0] bg-[#FAF6EF] px-3 text-sm font-medium text-[#302536] hover:border-[#692D50] disabled:opacity-40"
+                            className="inline-flex min-h-[44px] items-center gap-1 rounded-xl border border-[#E6DDD0] bg-[#FAF6EF] px-3 text-sm font-medium text-[#302536] hover:border-[#70518F] disabled:opacity-40"
                           >
                             <ChevronLeft className="h-4 w-4" />
                             <span>Earlier</span>
@@ -1901,7 +1353,7 @@ export function CreationWizard({
                             onClick={() => handleMovePhoto(index, 1)}
                             disabled={index === photos.length - 1}
                             aria-label={`Move photo ${index + 1} later`}
-                            className="inline-flex min-h-[44px] items-center gap-1 rounded-xl border border-[#E6DDD0] bg-[#FAF6EF] px-3 text-sm font-medium text-[#302536] hover:border-[#692D50] disabled:opacity-40"
+                            className="inline-flex min-h-[44px] items-center gap-1 rounded-xl border border-[#E6DDD0] bg-[#FAF6EF] px-3 text-sm font-medium text-[#302536] hover:border-[#70518F] disabled:opacity-40"
                           >
                             <span>Later</span>
                             <ChevronRight className="h-4 w-4" />
@@ -1912,7 +1364,7 @@ export function CreationWizard({
                           type="button"
                           onClick={() => handleRemovePhoto(photo.id)}
                           aria-label={`Remove photo ${index + 1}`}
-                          className="inline-flex min-h-[44px] items-center gap-1 rounded-xl border border-[#E6DDD0] px-3 text-sm font-medium text-[#692D50] hover:bg-[#EBC6D4]/30"
+                          className="inline-flex min-h-[44px] items-center gap-1 rounded-xl border border-[#E6DDD0] px-3 text-sm font-medium text-[#70518F] hover:bg-[#EBC6D4]/30"
                         >
                           <Trash2 className="h-4 w-4" />
                           <span>Remove</span>
@@ -1930,7 +1382,7 @@ export function CreationWizard({
             <button
               type="button"
               onClick={goBack}
-              className="inline-flex min-h-[52px] items-center gap-2 rounded-2xl border border-[#E6DDD0] bg-white px-6 py-3 text-base font-semibold text-[#302536] hover:border-[#692D50]"
+              className="inline-flex min-h-[52px] items-center gap-2 rounded-2xl border border-[#E6DDD0] bg-white px-6 py-3 text-base font-semibold text-[#302536] hover:border-[#70518F]"
             >
               <ArrowLeft className="h-5 w-5" aria-hidden="true" />
               <span>Back</span>
@@ -1940,7 +1392,7 @@ export function CreationWizard({
               type="button"
               onClick={handleGenerateVideo}
               disabled={photos.length === 0 || !selectedTemplate}
-              className="inline-flex min-h-[56px] items-center gap-2.5 rounded-2xl bg-[#692D50] px-9 py-3.5 text-lg font-semibold text-white shadow-sm transition-colors hover:bg-[#53223F] disabled:cursor-not-allowed disabled:opacity-50"
+              className="inline-flex min-h-[56px] items-center gap-2.5 rounded-2xl bg-[#70518F] px-9 py-3.5 text-lg font-semibold text-white shadow-sm transition-colors hover:bg-[#392C49] disabled:cursor-not-allowed disabled:opacity-50"
             >
               <Film className="h-5 w-5" aria-hidden="true" />
               <span>Create My Video</span>
@@ -1958,7 +1410,7 @@ export function CreationWizard({
           <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
             <div>
               <div className="inline-flex items-center gap-2 rounded-full bg-[#CBD8EE]/60 px-3.5 py-1 text-sm font-semibold text-[#302536]">
-                <CheckCircle2 className="h-4 w-4 text-[#692D50]" />
+                <CheckCircle2 className="h-4 w-4 text-[#70518F]" />
                 <span>Your video is ready!</span>
               </div>
               <h1
@@ -1974,7 +1426,7 @@ export function CreationWizard({
                 <button
                   type="button"
                   onClick={() => handleDispatchTimeline({ type: "UNDO" })}
-                  className="inline-flex min-h-[48px] items-center gap-1.5 rounded-2xl border border-[#E6DDD0] bg-white px-4 py-2 text-sm font-semibold text-[#302536] hover:border-[#692D50]"
+                  className="inline-flex min-h-[48px] items-center gap-1.5 rounded-2xl border border-[#E6DDD0] bg-white px-4 py-2 text-sm font-semibold text-[#302536] hover:border-[#70518F]"
                 >
                   <RotateCcw className="h-4 w-4" aria-hidden="true" />
                   <span>Undo</span>
@@ -1985,24 +1437,13 @@ export function CreationWizard({
                 <button
                   type="button"
                   onClick={() => handleDispatchTimeline({ type: "REDO" })}
-                  className="inline-flex min-h-[48px] items-center gap-1.5 rounded-2xl border border-[#E6DDD0] bg-white px-4 py-2 text-sm font-semibold text-[#302536] hover:border-[#692D50]"
+                  className="inline-flex min-h-[48px] items-center gap-1.5 rounded-2xl border border-[#E6DDD0] bg-white px-4 py-2 text-sm font-semibold text-[#302536] hover:border-[#70518F]"
                 >
                   <span>Redo</span>
                 </button>
               )}
 
-              <button
-                type="button"
-                onClick={() =>
-                  directorSectionRef.current?.scrollIntoView({
-                    behavior: "smooth",
-                  })
-                }
-                className="inline-flex min-h-[48px] items-center gap-2 rounded-2xl border-2 border-[#692D50]/30 bg-white px-5 py-2.5 text-base font-semibold text-[#692D50] hover:border-[#692D50]"
-              >
-                <Mic className="h-4 w-4" aria-hidden="true" />
-                <span>{t.changeAction}</span>
-              </button>
+              
 
               <button
                 type="button"
@@ -2011,7 +1452,7 @@ export function CreationWizard({
                     behavior: "smooth",
                   })
                 }
-                className="apne-pressable inline-flex min-h-[48px] items-center gap-2 rounded-2xl bg-[#692D50] px-6 py-2.5 text-base font-semibold text-white hover:bg-[#53223F]"
+                className="apne-pressable inline-flex min-h-[48px] items-center gap-2 rounded-2xl bg-[#70518F] px-6 py-2.5 text-base font-semibold text-white hover:bg-[#392C49]"
               >
                 <Film className="h-5 w-5" aria-hidden="true" />
                 <span>{t.downloadAction}</span>
@@ -2019,47 +1460,138 @@ export function CreationWizard({
             </div>
           </div>
 
-          <VideoPreviewPlayer
-            timeline={history.present}
-            imageSources={mediaLookup}
-            mediaTypes={mediaTypesLookup}
-          />
+          <div className="grid gap-6 lg:grid-cols-[1.15fr_1fr] lg:items-start">
+            <div>
+              <VideoPreviewPlayer
+                timeline={history.present}
+                imageSources={mediaLookup}
+                mediaTypes={mediaTypesLookup}
+              />
+            </div>
 
-          <div ref={directorSectionRef}>
-            <DirectorEditPanel
-              timeline={history.present}
-              templates={templates}
-              mediaItems={photos}
-              canUndo={history.past.length > 0}
-              onDispatch={handleDispatchTimeline}
-              onNavigate={(cmd) => {
-                if (cmd === "GO_BACK" || cmd === "ADD_MORE_PHOTOS") {
-                  setStep("photos");
-                } else if (cmd === "CHANGE_TEMPLATE") {
-                  setStep("style");
-                } else if (
-                  cmd === "SHOW_PREVIEW" ||
-                  cmd === "PLAY_VIDEO" ||
-                  cmd === "PAUSE_VIDEO"
-                ) {
-                  document
-                    .getElementById("step-studio-heading")
-                    ?.scrollIntoView({ behavior: "smooth" });
-                } else if (cmd === "DOWNLOAD_VIDEO") {
-                  exportSectionRef.current?.scrollIntoView({
-                    behavior: "smooth",
-                  });
-                }
-              }}
-            />
-          </div>
+            <div className="space-y-4 rounded-3xl border border-[#B9A5D2]/40 bg-white p-5 shadow-xs">
+              <div className="flex items-center justify-between gap-3 border-b border-[#E8DFF3] pb-3">
+                <div>
+                  <p className="text-xs font-semibold uppercase tracking-wide text-[#70518F]">
+                    Selected Style
+                  </p>
+                  <p className="font-editorial text-lg font-semibold text-[#392C49]">
+                    {selectedTemplate.name}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setStep("style")}
+                  className="min-h-[38px] rounded-xl border border-[#B9A5D2]/60 px-3 text-xs font-semibold text-[#392C49] hover:border-[#70518F]"
+                >
+                  Change Style
+                </button>
+              </div>
 
-          <div ref={exportSectionRef}>
-            <ExportPanel
-              timeline={history.present}
-              imageSources={mediaLookup}
-              mediaTypes={mediaTypesLookup}
-            />
+              <div>
+                <p className="text-xs font-semibold uppercase tracking-wide text-[#70518F]">
+                  Duration
+                </p>
+                <div className="mt-2 flex flex-wrap gap-2">
+                  {[10, 15, 20, 30].map((sec) => {
+                    const active = Math.round(history.present.totalDurationSec) === sec;
+                    return (
+                      <button
+                        key={sec}
+                        type="button"
+                        onClick={() =>
+                          handleDispatchTimeline({ type: "SET_VIDEO_DURATION", targetDurationSec: sec })
+                        }
+                        className={`min-h-[38px] rounded-xl px-3.5 text-sm font-semibold transition-colors ${
+                          active
+                            ? "bg-[#70518F] text-white"
+                            : "bg-[#E8DFF3]/60 text-[#392C49] hover:bg-[#E8DFF3]"
+                        }`}
+                      >
+                        {sec}s
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div>
+                <div className="flex items-center justify-between gap-2">
+                  <div>
+                    <p className="text-xs font-semibold uppercase tracking-wide text-[#70518F]">
+                      Music
+                    </p>
+                    <p className="text-sm font-medium text-[#392C49]">
+                      {history.present.music.trackTitle}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setShowStudioMusic((s) => !s)}
+                    className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-[#B9A5D2]/60 px-3 text-xs font-semibold text-[#392C49] hover:border-[#70518F]"
+                  >
+                    <Music className="h-3.5 w-3.5 text-[#70518F]" />
+                    <span>{showStudioMusic ? "Done" : "Change Music"}</span>
+                  </button>
+                </div>
+                {showStudioMusic && (
+                  <div className="mt-3">
+                    <MusicPickerPanel
+                      currentMusic={history.present.music}
+                      onSelectMusic={(m) =>
+                        handleDispatchTimeline({
+                          type: "CHANGE_MUSIC",
+                          music: m,
+                        })
+                      }
+                    />
+                  </div>
+                )}
+              </div>
+
+              <div>
+                <label
+                  htmlFor="studio-title-input"
+                  className="block text-xs font-semibold uppercase tracking-wide text-[#70518F]"
+                >
+                  Title Text (Optional)
+                </label>
+                <input
+                  id="studio-title-input"
+                  type="text"
+                  value={history.present.videoTitle}
+                  onChange={(e) =>
+                    handleDispatchTimeline({
+                      type: "UPDATE_TEXT",
+                      text: e.target.value,
+                    })
+                  }
+                  placeholder="Leave blank for photo-only reel"
+                  className="mt-1.5 min-h-[42px] w-full rounded-xl border border-[#B9A5D2]/60 bg-[#FAF6EF] px-3 text-sm text-[#392C49]"
+                />
+              </div>
+
+              <div className="flex items-center justify-between rounded-2xl bg-[#FAF6EF] px-3.5 py-2.5">
+                <span className="text-sm font-medium text-[#392C49]">
+                  {photos.length} memories included
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setStep("photos")}
+                  className="text-xs font-semibold text-[#70518F] hover:underline"
+                >
+                  Edit Memories
+                </button>
+              </div>
+
+              <div ref={exportSectionRef}>
+                <ExportPanel
+                  timeline={history.present}
+                  imageSources={mediaLookup}
+                  mediaTypes={mediaTypesLookup}
+                />
+              </div>
+            </div>
           </div>
 
           <div ref={editSectionRef}>
@@ -2068,7 +1600,7 @@ export function CreationWizard({
                 <button
                   type="button"
                   onClick={() => setShowQuickEdit(true)}
-                  className="inline-flex min-h-[52px] items-center gap-2 rounded-2xl border border-[#E6DDD0] bg-white px-7 py-3 text-base font-semibold text-[#302536] hover:border-[#692D50]"
+                  className="inline-flex min-h-[52px] items-center gap-2 rounded-2xl border border-[#E6DDD0] bg-white px-7 py-3 text-base font-semibold text-[#302536] hover:border-[#70518F]"
                 >
                   <span>{t.moreOptions}</span>
                   <ChevronDown className="h-4 w-4" aria-hidden="true" />
@@ -2087,7 +1619,7 @@ export function CreationWizard({
                         setSmartPrefs((p) => ({ ...p, smartCropping: enabled }));
                         handleDispatchTimeline({ type: "SET_SMART_CROP", enabled });
                       }}
-                      className="h-4 w-4 accent-[#692D50]"
+                      className="h-4 w-4 accent-[#70518F]"
                     />
                     <span>Smart Face Framing</span>
                   </label>
@@ -2107,7 +1639,7 @@ export function CreationWizard({
                           mode: keepOrig ? "original" : "natural",
                         });
                       }}
-                      className="h-4 w-4 accent-[#692D50]"
+                      className="h-4 w-4 accent-[#70518F]"
                     />
                     <span>Keep Original Colours</span>
                   </label>
@@ -2120,7 +1652,7 @@ export function CreationWizard({
                         setSmartPrefs((p) => ({ ...p, musicSync: enabled }));
                         handleDispatchTimeline({ type: "SYNC_TO_MUSIC", enabled });
                       }}
-                      className="h-4 w-4 accent-[#692D50]"
+                      className="h-4 w-4 accent-[#70518F]"
                     />
                     <span>Music Beat Sync</span>
                   </label>

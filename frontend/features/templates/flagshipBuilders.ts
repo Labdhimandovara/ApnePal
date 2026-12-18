@@ -1539,13 +1539,38 @@ export function buildFlagshipTemplate(params: FlagshipBuildParams): FlagshipBuil
     const activeFilter = filterPreset ?? "golden-glow";
     const layers: CompositionLayer[] = [bg("#FAF6EF", dur)];
     const slots = computeHeartMosaicLayout(count, mosaicShape);
-    const mosaicEnd = sc(10.8, 12);
+    const openEnd = sc(2.0, 12);
+    const mosaicEnd = sc(10.2, 12);
     const mosaicPool = selectPhotosForMosaicSlots(mediaItems, mediaAnalyses, true);
+
+    // Opening individual full-screen memory
+    const openId = pick(0);
+    if (openId) {
+      layers.push({
+        id: "heart-opening-highlight",
+        kind: "media",
+        zIndex: 6,
+        startTimeSec: 0,
+        endTimeSec: openEnd + 0.4,
+        widthNorm: 1,
+        heightNorm: 1,
+        mediaId: openId,
+        frameStyle: "none",
+        mask: "none",
+        filterPreset: activeFilter,
+        filterIntensity,
+        keyframes: [
+          { timeOffsetSec: 0, x: 0.5, y: 0.5, scale: 1.03, rotationDeg: 0, opacity: 1, clipProgress: 1, easing: "ease-out-cubic" },
+          { timeOffsetSec: openEnd, x: 0.5, y: 0.5, scale: 1.08, rotationDeg: 0, opacity: 1, clipProgress: 1, easing: "linear" },
+          { timeOffsetSec: openEnd + 0.4, x: 0.5, y: 0.5, scale: 1.1, rotationDeg: 0, opacity: 0, clipProgress: 1, easing: "ease-out-cubic" },
+        ],
+      });
+    }
 
     slots.forEach((pt, i) => {
       const mId = mosaicPool.length > 0 ? mosaicPool[i % mosaicPool.length].id : pick(i);
       if (!mId) return;
-      const enterAt = sc(0.4 + (i / Math.max(1, slots.length)) * 5.2, 12);
+      const enterAt = sc(1.6 + (i / Math.max(1, slots.length)) * 4.4, 12);
       layers.push({
         id: `heart-tile-${i}`,
         kind: "media",
@@ -1566,8 +1591,32 @@ export function buildFlagshipTemplate(params: FlagshipBuildParams): FlagshipBuil
       });
     });
 
-    layers.push(titleLayer("text-main-title", titleText, sc(0.3, 12), sc(9.2, 12), "#5B3E96", 0.12, 0.96, 70));
-    layers.push(titleLayer("closing-text", closingText, sc(10.0, 12), dur, "#5B3E96", 0.86, 1.0, 75));
+    // Closing full-screen memory reveal
+    const closeId = pick(Math.max(0, count - 1));
+    if (closeId) {
+      layers.push({
+        id: "heart-closing-highlight",
+        kind: "media",
+        zIndex: 60,
+        startTimeSec: mosaicEnd - 0.3,
+        endTimeSec: dur,
+        widthNorm: 1,
+        heightNorm: 1,
+        mediaId: closeId,
+        frameStyle: "none",
+        mask: "none",
+        filterPreset: activeFilter,
+        filterIntensity,
+        keyframes: [
+          { timeOffsetSec: 0, x: 0.5, y: 0.5, scale: 1.02, rotationDeg: 0, opacity: 0, clipProgress: 1, easing: "ease-out-cubic" },
+          { timeOffsetSec: 0.45, x: 0.5, y: 0.5, scale: 1.06, rotationDeg: 0, opacity: 1, clipProgress: 1, easing: "linear" },
+          { timeOffsetSec: Math.max(0.5, dur - (mosaicEnd - 0.3)), x: 0.5, y: 0.5, scale: 1.09, rotationDeg: 0, opacity: 1, clipProgress: 1, easing: "linear" },
+        ],
+      });
+    }
+
+    layers.push(titleLayer("text-main-title", titleText, sc(0.3, 12), sc(9.2, 12), "#70518F", 0.12, 0.96, 70));
+    layers.push(titleLayer("closing-text", closingText, sc(10.0, 12), dur, "#FAF6EF", 0.86, 1.0, 75));
     return { compositionLayers: layers, scenes: companionScenes(mediaItems, dur, titleText, 1.0), totalDurationSec: dur, defaultFilter: activeFilter, flashTimesSec: [] };
   }
 

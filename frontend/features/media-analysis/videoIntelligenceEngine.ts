@@ -179,6 +179,110 @@ export function analyzeVideoSegmentsFromFrames(
   };
 }
 
+export interface VideoSegment {
+  sourceMediaId: string;
+  sourceStartTimeSec: number;
+  sourceEndTimeSec: number;
+  timelineStartTimeSec: number;
+  timelineEndTimeSec: number;
+  playbackSpeed: number;
+  cropRegion: { x: number; y: number; width: number; height: number };
+  volume: number;
+  transition: string;
+  qualityScore: number;
+}
+
+/**
+ * Splits an uploaded video into non-overlapping 1–5s candidate segments,
+ * allowing one video to contribute multiple distinct highlights rather than
+ * always taking only the first few seconds.
+ */
+export function splitVideoIntoNonOverlappingSegments(params: {
+  sourceMediaId: string;
+  sourceDurationSec: number;
+  desiredSegmentCount: number;
+  segmentDurationSec?: number;
+  intelligence?: VideoIntelligenceSummary;
+  cropRegion?: { x: number; y: number; width: number; height: number };
+  preserveOriginalAudio?: boolean;
+}): VideoSegment[] {
+  const {
+    sourceMediaId,
+    sourceDurationSec,
+    desiredSegmentCount,
+    segmentDurationSec = 3.0,
+    intelligence,
+    cropRegion = { x: 0.5, y: 0.5, width: 1, height: 1 },
+    preserveOriginalAudio = true,
+  } = params;
+
+  const safeDur = Math.max(1.0, sourceDurationSec);
+  const segDur = Math.max(1.0, Math.min(5.0, segmentDurationSec));
+  const count = Math.max(1, Math.min(desiredSegmentCount, Math.floor(safeDur / 1.2) || 1));
+
+  if (intelligence && intelligence.selectedShots.length > 0) {
+    const picked: VideoSegment[] = [];
+    for (let i = 0; i < Math.min(count, intelligence.selectedShots.length); i++) {
+      const shot = intelligence.selectedShots[i];
+      const srcStart = shot.trimStartSec;
+      const srcEnd = Math.min(shot.trimEndSec, srcStart + segDur);
+      picked.push({
+        sourceMediaId,
+        sourceStartTimeSec: Number(srcStart.toFixed(2)),
+        sourceEndTimeSec: Number(Math.max(srcStart + 1.0, srcEnd).toFixed(2)),
+        timelineStartTimeSec: 0,
+        timelineEndTimeSec: Number(Math.max(1.0, srcEnd - srcStart).toFixed(2)),
+        playbackSpeed: shot.recommendedPlaybackRate,
+        cropRegion,
+        volume: preserveOriginalAudio ? 0.85 : 0,
+        transition: "cross-dissolve",
+        qualityScore: Math.max(0, Math.min(1, shot.sharpnessScore / 100)),
+      });
+    }
+    if (picked.length > 0) return picked;
+  }
+
+  // Fallback heuristic when frame intelligence isn't available: spread non-overlapping windows across the clip
+  // Skip the very first 0.3s if clip > 4s to avoid camera-raise shake
+  const usableStart = safeDur > 4.0 ? 0.4 : 0;
+  const usableSpan = Math.max(1.0, safeDur - usableStart);
+  const stride = usableSpan / count;
+  const segments: VideoSegment[] = [];
+  for (let i = 0; i < count; i++) {
+    const sStart = Number((usableStart + i * stride).toFixed(2));
+    const sEnd = Number(Math.min(safeDur, sStart + Math.min(segDur, stride * 0.92)).toFixed(2));
+    if (sEnd - sStart < 0.8) continue;
+    segments.push({
+      sourceMediaId,
+      sourceStartTimeSec: sStart,
+      sourceEndTimeSec: sEnd,
+      timelineStartTimeSec: 0,
+      timelineEndTimeSec: Number((sEnd - sStart).toFixed(2)),
+      playbackSpeed: 1.0,
+      cropRegion,
+      volume: preserveOriginalAudio ? 0.85 : 0,
+      transition: "cross-dissolve",
+      qualityScore: 0.78,
+    });
+  }
+  return segments.length > 0
+    ? segments
+    : [
+        {
+          sourceMediaId,
+          sourceStartTimeSec: 0,
+          sourceEndTimeSec: Number(Math.min(safeDur, segDur).toFixed(2)),
+          timelineStartTimeSec: 0,
+          timelineEndTimeSec: Number(Math.min(safeDur, segDur).toFixed(2)),
+          playbackSpeed: 1.0,
+          cropRegion,
+          volume: preserveOriginalAudio ? 0.85 : 0,
+          transition: "cross-dissolve",
+          qualityScore: 0.75,
+        },
+      ];
+}
+
 /**
  * Computes automatic background music ducking windows whenever a video layer
  * preserves original speech, laughter, or applause.

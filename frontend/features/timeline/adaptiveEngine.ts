@@ -5,7 +5,10 @@ import { buildFlagshipTemplate } from "@/features/templates/flagshipBuilders";
 import { buildProgrammableStyle } from "@/features/templates/styleBuilders";
 import { getOccasionPreset } from "@/features/templates/occasions";
 import { selectIntelligentMusic } from "@/features/music/musicDirector";
-import { computeAudioDuckingEnvelope } from "@/features/media-analysis/videoIntelligenceEngine";
+import {
+  computeAudioDuckingEnvelope,
+  splitVideoIntoNonOverlappingSegments,
+} from "@/features/media-analysis/videoIntelligenceEngine";
 import type {
   AdaptationMode,
   AspectRatio,
@@ -308,6 +311,50 @@ export function buildAdaptiveTimeline(
       mediaAnalyses,
       canvasAspect
     );
+    // Assign non-overlapping automatic video trim segments when a video appears across slots
+    const videoCursorById = new Map<string, number>();
+    const segmentsByVideoId = new Map<
+      string,
+      ReturnType<typeof splitVideoIntoNonOverlappingSegments>
+    >();
+    for (const item of mediaItems) {
+      if (item.mediaType !== "video") continue;
+      const uses = fittedLayers.filter((l) => l.mediaId === item.id).length;
+      if (uses > 0) {
+        segmentsByVideoId.set(
+          item.id,
+          splitVideoIntoNonOverlappingSegments({
+            sourceMediaId: item.id,
+            sourceDurationSec: item.durationSec ?? 10,
+            desiredSegmentCount: uses,
+            preserveOriginalAudio: !item.muteOriginalAudio,
+          })
+        );
+      }
+    }
+    const videoAssignedLayers = fittedLayers.map((layer) => {
+      if (!layer.mediaId || !segmentsByVideoId.has(layer.mediaId)) return layer;
+      const item = mediaItems.find((m) => m.id === layer.mediaId);
+      if (item && item.trimStartSec !== undefined && item.trimEndSec !== undefined) {
+        return {
+          ...layer,
+          sourceStartTimeSec: item.trimStartSec,
+          sourceEndTimeSec: item.trimEndSec,
+          originalAudioGain: item.muteOriginalAudio ? 0 : (layer.originalAudioGain ?? 0.85),
+        };
+      }
+      const segs = segmentsByVideoId.get(layer.mediaId)!;
+      const idx = videoCursorById.get(layer.mediaId) ?? 0;
+      videoCursorById.set(layer.mediaId, idx + 1);
+      const seg = segs[idx % segs.length];
+      return {
+        ...layer,
+        sourceStartTimeSec: seg.sourceStartTimeSec,
+        sourceEndTimeSec: seg.sourceEndTimeSec,
+        playbackRate: seg.playbackSpeed,
+        originalAudioGain: seg.volume,
+      };
+    });
     return {
       projectId: `apne-pal-${Date.now()}`,
       templateId: template.id,
@@ -331,7 +378,7 @@ export function buildAdaptiveTimeline(
       mosaicShape,
       reducedFlash,
       scenes: comp.scenes,
-      compositionLayers: fittedLayers,
+      compositionLayers: videoAssignedLayers,
       flashTimesSec: comp.flashTimesSec,
       music: music ?? (() => {
         const autoTrack = selectIntelligentMusic({
@@ -339,7 +386,7 @@ export function buildAdaptiveTimeline(
           occasionId: activeOccasionId,
           moodHint: template.music_metadata.mood,
         });
-        const duckWindows = computeAudioDuckingEnvelope(fittedLayers, 0.72);
+        const duckWindows = computeAudioDuckingEnvelope(videoAssignedLayers, 0.72);
         const hasOrigAudio = mediaItems.some(
           (m) => m.mediaType === "video" && !m.muteOriginalAudio
         );

@@ -34,31 +34,23 @@ export function Navbar() {
           />
         </Link>
 
-        {/* Minimal Desktop Navigation: Home, Explore, Current Creation */}
+        {/* Minimal Desktop Navigation: Explore, My Creation, Language */}
         <nav
           aria-label="Primary navigation"
           className="hidden items-center gap-2 md:flex"
         >
           <Link
-            href="/"
-            className="inline-flex min-h-[48px] items-center rounded-xl px-4 text-base font-medium text-[#302536] transition-colors hover:bg-[#EBC6D4]/30"
-          >
-            {t.navHome}
-          </Link>
-          <Link
             href="/discover"
-            className="inline-flex min-h-[48px] items-center rounded-xl px-4 text-base font-medium text-[#302536] transition-colors hover:bg-[#EBC6D4]/30"
+            className="inline-flex min-h-[48px] items-center rounded-xl px-4 text-base font-medium text-[#392C49] transition-colors hover:bg-[#E8DFF3]/60"
           >
             {t.navExplore}
           </Link>
-          {session?.hasActiveProject && (
-            <Link
-              href="/create"
-              className="inline-flex min-h-[48px] items-center rounded-xl bg-[#692D50] px-5 py-2.5 text-base font-semibold text-white shadow-sm transition-colors hover:bg-[#53223F]"
-            >
-              {t.navCurrentProject}
-            </Link>
-          )}
+          <Link
+            href="/create"
+            className="inline-flex min-h-[48px] items-center rounded-xl bg-[#70518F] px-5 py-2.5 text-base font-semibold text-white shadow-sm transition-colors hover:bg-[#392C49]"
+          >
+            {session?.hasActiveProject ? t.navCurrentProject : "My Creation"}
+          </Link>
 
           <div className="ml-2 flex items-center">
             <label htmlFor="language-select" className="sr-only">
@@ -66,7 +58,7 @@ export function Navbar() {
             </label>
             <div className="relative flex items-center">
               <Globe
-                className="pointer-events-none absolute left-3 h-4 w-4 text-[#5B4B63]"
+                className="pointer-events-none absolute left-3 h-4 w-4 text-[#70518F]"
                 aria-hidden="true"
               />
               <select
@@ -74,7 +66,7 @@ export function Navbar() {
                 value={locale}
                 onChange={(e) => handleLocaleChange(e.target.value)}
                 aria-label="Language selector"
-                className="min-h-[48px] cursor-pointer rounded-xl border border-[#E6DDD0] bg-white py-2 pr-3 pl-9 text-sm font-medium text-[#302536] transition-colors hover:border-[#692D50]/50"
+                className="min-h-[48px] cursor-pointer rounded-xl border border-[#B9A5D2]/60 bg-white py-2 pr-3 pl-9 text-sm font-medium text-[#392C49] transition-colors hover:border-[#70518F]"
               >
                 {LOCALE_OPTIONS.map((option) => (
                   <option key={option.code} value={option.code}>
