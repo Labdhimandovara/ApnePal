@@ -15,12 +15,12 @@ export type CreativeCategoryId =
   | "short-films";
 
 const CREATIVE_CATEGORIES: Array<{ id: CreativeCategoryId; label: string }> = [
-  { id: "for-you", label: "For You" },
+  { id: "for-you", label: "All" },
   { id: "cinematic", label: "Cinematic" },
   { id: "aesthetic", label: "Aesthetic" },
-  { id: "vintage", label: "Vintage" },
+  { id: "vintage", label: "Retro" },
   { id: "fast-cuts", label: "Fast Cuts" },
-  { id: "photo-collage", label: "Photo Collage" },
+  { id: "photo-collage", label: "Collage" },
   { id: "short-films", label: "Short Films" },
 ];
 
@@ -130,17 +130,14 @@ function TemplateCardItem({
     }
   }, [isPlaying, isMuted]);
 
-  const mediaBadge =
-    (tpl.max_photos ?? 10) >= 15 ? "Photos + clips" : "Mixed media";
-
   return (
     <article
       ref={cardRef}
       onMouseEnter={onStartPreview}
       onMouseLeave={onStopPreview}
-      className="group flex flex-col overflow-hidden rounded-3xl border border-[#B9A5D2]/40 bg-white shadow-sm transition-all hover:-translate-y-0.5 hover:border-[#70518F] hover:shadow-md"
+      className="group flex flex-col overflow-hidden rounded-2xl bg-white/80 transition-transform duration-300 hover:-translate-y-0.5"
     >
-      <div className="relative aspect-[9/16] w-full overflow-hidden bg-[#E8DFF3]/40">
+      <div className="relative aspect-[9/16] w-full overflow-hidden rounded-2xl bg-[#E8DFF3]/40">
         {isPlaying && tpl.preview_video_url ? (
           <video
             ref={videoRef}
@@ -159,17 +156,11 @@ function TemplateCardItem({
             src={tpl.preview_asset}
             alt={`${tpl.name} template preview`}
             loading="lazy"
-            className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.03]"
+            className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.02]"
           />
         )}
 
-        <div className="pointer-events-none absolute inset-x-0 top-0 flex items-center justify-between p-3">
-          <span className="rounded-full bg-[#392C49]/80 px-2.5 py-1 text-[11px] font-semibold text-white backdrop-blur-xs">
-            {tpl.suggested_duration_sec}s
-          </span>
-        </div>
-
-        <div className="absolute right-2.5 bottom-2.5 flex items-center gap-1.5">
+        <div className="absolute right-2 bottom-2 flex items-center gap-1">
           {isPlaying && (
             <button
               type="button"
@@ -178,12 +169,12 @@ function TemplateCardItem({
                 onToggleMute();
               }}
               aria-label={isMuted ? `Unmute ${tpl.name}` : `Mute ${tpl.name}`}
-              className="inline-flex min-h-[40px] min-w-[40px] items-center justify-center rounded-full bg-white/90 text-[#392C49] shadow-sm backdrop-blur-xs hover:bg-white"
+              className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-white/85 text-[#392C49] backdrop-blur-xs hover:bg-white"
             >
               {isMuted ? (
-                <VolumeX className="h-4 w-4 text-[#70518F]" />
+                <VolumeX className="h-3.5 w-3.5 text-[#70518F]" />
               ) : (
-                <Volume2 className="h-4 w-4 text-[#70518F]" />
+                <Volume2 className="h-3.5 w-3.5 text-[#70518F]" />
               )}
             </button>
           )}
@@ -193,33 +184,31 @@ function TemplateCardItem({
             aria-label={
               isPlaying ? `Pause ${tpl.name}` : `Preview ${tpl.name}`
             }
-            className="inline-flex min-h-[40px] min-w-[40px] items-center justify-center rounded-full bg-white/90 text-[#392C49] shadow-sm backdrop-blur-xs hover:bg-white"
+            className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-white/85 text-[#392C49] backdrop-blur-xs hover:bg-white"
           >
             {isPlaying ? (
-              <Square className="h-3.5 w-3.5 fill-current text-[#70518F]" />
+              <Square className="h-3 w-3 fill-current text-[#70518F]" />
             ) : (
-              <Play className="ml-0.5 h-3.5 w-3.5 fill-current text-[#70518F]" />
+              <Play className="ml-0.5 h-3 w-3 fill-current text-[#70518F]" />
             )}
           </button>
         </div>
       </div>
 
-      <div className="flex flex-1 flex-col justify-between gap-3 p-4">
-        <div>
-          <h2 className="font-editorial text-lg font-semibold text-[#392C49]">
+      <div className="flex items-center justify-between gap-2 px-1.5 pt-2.5 pb-1">
+        <div className="min-w-0">
+          <h2 className="font-editorial truncate text-sm font-semibold text-[#392C49] sm:text-base">
             {tpl.name}
           </h2>
-          <p className="mt-0.5 text-xs font-medium text-[#70518F]">
-            {tpl.suggested_duration_sec} sec · {mediaBadge}
-          </p>
+          <p className="text-xs text-[#70518F]">{tpl.suggested_duration_sec}s</p>
         </div>
 
         <Link
           href={`/create?method=template&occasion=custom&template=${encodeURIComponent(tpl.id)}`}
-          className="inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-2xl bg-[#E8DFF3] px-4 text-sm font-semibold text-[#392C49] transition-colors hover:bg-[#70518F] hover:text-white"
+          className="inline-flex min-h-[36px] shrink-0 items-center gap-1 rounded-xl bg-[#E8DFF3]/80 px-3 text-xs font-semibold text-[#392C49] transition-colors hover:bg-[#70518F] hover:text-white"
         >
           <span>Use Style</span>
-          <ArrowRight className="h-4 w-4" aria-hidden="true" />
+          <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
         </Link>
       </div>
     </article>
@@ -250,34 +239,31 @@ export function HomeGalleryExperience({ templates }: HomeGalleryExperienceProps)
   return (
     <div className="bg-[#FAF6EF] pb-16">
       {/* Compact Hero */}
-      <section className="mx-auto max-w-6xl px-4 pt-8 pb-6 text-center sm:px-6 lg:px-8">
-        <h1 className="font-editorial text-3xl font-semibold tracking-tight text-[#392C49] sm:text-5xl">
-          Your memories. Beautifully edited.
+      <section className="mx-auto max-w-7xl px-4 pt-6 pb-5 text-center sm:px-6 lg:px-8">
+        <h1 className="font-editorial text-3xl font-semibold tracking-tight text-[#392C49] sm:text-4xl">
+          Make memories move.
         </h1>
-        <p className="mx-auto mt-3 max-w-xl text-base text-[#392C49]/80 sm:text-lg">
-          Turn your favourite photos and videos into beautiful short films.
+        <p className="mx-auto mt-2 max-w-xl text-sm text-[#392C49]/80 sm:text-base">
+          Your photos. Your moments. Beautiful films.
         </p>
 
-        <div className="mt-5 flex flex-col items-center gap-2">
+        <div className="mt-4 flex flex-col items-center gap-1.5">
           <Link
             href="/create"
-            className="inline-flex min-h-[48px] items-center justify-center gap-2 rounded-2xl bg-[#70518F] px-7 py-3 text-base font-semibold text-white shadow-sm transition-colors hover:bg-[#392C49]"
+            className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-2xl bg-[#70518F] px-6 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[#392C49]"
           >
-            <Plus className="h-5 w-5" aria-hidden="true" />
+            <Plus className="h-4 w-4" aria-hidden="true" />
             <span>Create a Video</span>
           </Link>
-          <p className="text-xs text-[#70518F]">
-            No editing skills needed. Your memories stay yours.
-          </p>
         </div>
       </section>
 
       {/* Creative Categories & Visual Gallery */}
       <section
         aria-label="Template styles"
-        className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8"
+        className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8"
       >
-        <div className="mb-6 flex flex-wrap items-center justify-center gap-2">
+        <div className="mb-5 flex flex-wrap items-center justify-center gap-2">
           {CREATIVE_CATEGORIES.map((cat) => {
             const active = activeCategory === cat.id;
             return (
@@ -285,10 +271,10 @@ export function HomeGalleryExperience({ templates }: HomeGalleryExperienceProps)
                 key={cat.id}
                 type="button"
                 onClick={() => setActiveCategory(cat.id)}
-                className={`min-h-[40px] rounded-full px-4 py-1.5 text-sm font-semibold transition-colors ${
+                className={`min-h-[36px] rounded-full px-3.5 py-1 text-xs font-semibold transition-colors sm:text-sm ${
                   active
-                    ? "bg-[#392C49] text-white shadow-xs"
-                    : "border border-[#B9A5D2]/60 bg-[#E8DFF3]/60 text-[#392C49] hover:bg-[#E8DFF3]"
+                    ? "bg-[#392C49] text-white"
+                    : "bg-[#E8DFF3]/70 text-[#392C49] hover:bg-[#E8DFF3]"
                 }`}
               >
                 {cat.label}
@@ -297,7 +283,7 @@ export function HomeGalleryExperience({ templates }: HomeGalleryExperienceProps)
           })}
         </div>
 
-        <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
           {visibleTemplates.map((tpl) => (
             <TemplateCardItem
               key={tpl.id}

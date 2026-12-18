@@ -34,6 +34,8 @@ const ARTIFACT_DIR =
 
 const THEMES_DIR = path.join(FRONTEND_DIR, "public", "samples", "themes");
 
+const CURATED_DIR = path.join(FRONTEND_DIR, "public", "samples", "curated");
+
 const TEMPLATE_THEME_MAP: Record<string, string> = {
   "flash-recap": "flash-recap",
   "sunlit-days": "sunlit-days",
@@ -51,15 +53,23 @@ async function loadThemeMedia(themeFolder: string, idPrefix: string): Promise<{
   mediaAnalyses: Record<string, MediaAnalysisResult>;
   images: Map<string, MediaElement>;
 }> {
-  const dir = fs.existsSync(path.join(THEMES_DIR, themeFolder))
-    ? path.join(THEMES_DIR, themeFolder)
-    : SAMPLES_DIR;
+  const dir =
+    themeFolder && fs.existsSync(path.join(THEMES_DIR, themeFolder))
+      ? path.join(THEMES_DIR, themeFolder)
+      : CURATED_DIR;
   const relBase =
-    dir === SAMPLES_DIR ? "/samples/flagship" : `/samples/themes/${themeFolder}`;
-  const files = fs
+    dir === CURATED_DIR ? "/samples/curated" : `/samples/themes/${themeFolder}`;
+  let files = fs
     .readdirSync(dir)
     .filter((f) => /\.(jpe?g|png|webp)$/i.test(f))
     .sort();
+  if (dir === CURATED_DIR) {
+    // Deterministic slice per template so each curated template gets unique photos
+    let hash = 0;
+    for (let c = 0; c < idPrefix.length; c++) hash = (hash * 31 + idPrefix.charCodeAt(c)) % files.length;
+    const rotated = [...files.slice(hash), ...files.slice(0, hash)];
+    files = rotated.slice(0, 12);
+  }
 
   const mediaItems: LocalMediaItem[] = [];
   const mediaAnalyses: Record<string, MediaAnalysisResult> = {};
@@ -126,7 +136,17 @@ async function main() {
   fs.mkdirSync(TMP_DIR, { recursive: true });
   const templates = templatesData as unknown as Template[];
   const targetIds = [
-    "flash-recap",
+    "heart-full-of-memories",
+    "counting-memories",
+    "a-letter-for-you",
+    "fast-film-roll",
+    "beyond-the-frame",
+    "memoir",
+    "press-play",
+    "rolling-stack",
+    "nocturne-collage",
+    "storybook-scrapbook",
+    "noir-editorial",
     "vows-trio",
   ];
 
@@ -140,7 +160,7 @@ async function main() {
     const tpl = templates.find((t) => t.id === tid);
     if (!tpl) continue;
 
-    const themeFolder = TEMPLATE_THEME_MAP[tid] || "beige-minimal";
+    const themeFolder = TEMPLATE_THEME_MAP[tid] || "";
     const { mediaItems, mediaAnalyses, images } = await loadThemeMedia(themeFolder, tid);
 
     const timeline = buildAdaptiveTimeline({

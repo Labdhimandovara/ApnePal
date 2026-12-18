@@ -13,17 +13,17 @@ describe("Phase 11 Product Simplification, Mixed-Media & Gallery", () => {
     render(<HomeGalleryExperience templates={TPLS} />);
 
     expect(
-      screen.getByRole("heading", { name: /your memories\. beautifully edited\./i })
+      screen.getByRole("heading", { name: /make memories move\./i })
     ).toBeInTheDocument();
     expect(
       screen.getByRole("link", { name: /create a video/i })
     ).toBeInTheDocument();
 
     // Creative categories
-    expect(screen.getByRole("button", { name: "For You" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "All" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Cinematic" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Aesthetic" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Vintage" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Retro" })).toBeInTheDocument();
 
     // No public microphone, voice mode, or reference upload
     expect(screen.queryByRole("button", { name: /tap to speak/i })).toBeNull();
@@ -31,7 +31,7 @@ describe("Phase 11 Product Simplification, Mixed-Media & Gallery", () => {
     expect(screen.queryByText(/inspired by reference/i)).toBeNull();
 
     // Category filtering works
-    fireEvent.click(screen.getByRole("button", { name: "Vintage" }));
+    fireEvent.click(screen.getByRole("button", { name: "Retro" }));
     expect(screen.getAllByRole("link", { name: /use style/i }).length).toBeGreaterThan(0);
   });
 

@@ -86,49 +86,59 @@ export const FLAGSHIP_SAMPLE_MEDIA: Record<string, FlagshipSampleSet> = {
   },
   "beyond-the-frame": {
     templateId: "beyond-the-frame",
-    photos: [
-      { id: "btf-1", url: "/templates/beyond-the-frame/assets/grow-childhood.jpg", label: "Childhood" },
-      { id: "btf-2", url: "/templates/beyond-the-frame/assets/grow-teen.jpg", label: "Teenage" },
-      { id: "btf-3", url: "/templates/beyond-the-frame/assets/grow-grad.jpg", label: "Graduation" },
-    ],
+    photos: [32, 33, 34, 35, 36, 37].map((n) => ({
+      id: `btf-${n}`,
+      url: `/samples/curated/curated-${String(n).padStart(2, "0")}.jpg`,
+      label: `Scene ${n}`,
+    })),
+  },
+  "memoir": {
+    templateId: "memoir",
+    photos: [38, 39, 40, 41, 42, 43].map((n) => ({
+      id: `mem-${n}`,
+      url: `/samples/curated/curated-${String(n).padStart(2, "0")}.jpg`,
+      label: `Page ${n}`,
+    })),
   },
   "press-play": {
     templateId: "press-play",
-    photos: [
-      { id: "pp-1", url: "/templates/press-play/assets/life-vintage.jpg", label: "Vintage years" },
-      { id: "pp-2", url: "/templates/press-play/assets/life-everyday.jpg", label: "Morning chai" },
-      { id: "pp-3", url: "/templates/press-play/assets/life-portrait.jpg", label: "Portrait" },
-    ],
+    photos: [44, 45, 46, 47].map((n) => ({
+      id: `pp-${n}`,
+      url: `/samples/curated/curated-${String(n).padStart(2, "0")}.jpg`,
+      label: `Tape ${n}`,
+    })),
   },
   "counting-memories": {
     templateId: "counting-memories",
-    photos: [
-      { id: "cm-1", url: "/templates/counting-memories/assets/life-family.jpg", label: "Family" },
-      { id: "cm-2", url: "/templates/counting-memories/assets/life-vintage.jpg", label: "Early years" },
-      { id: "cm-3", url: "/templates/counting-memories/assets/life-portrait.jpg", label: "Together" },
-    ],
+    photos: [48, 49, 50, 51, 52, 53, 54, 55, 56, 57].map((n) => ({
+      id: `cm-${n}`,
+      url: `/samples/curated/curated-${String(n).padStart(2, "0")}.jpg`,
+      label: `Moment ${n}`,
+    })),
   },
   "a-letter-for-you": {
     templateId: "a-letter-for-you",
     photos: [
-      { id: "alfy-1", url: "/templates/a-letter-for-you/assets/love-hands.jpg", label: "Hands" },
-      { id: "alfy-2", url: "/templates/a-letter-for-you/assets/love-portrait.jpg", label: "Portrait" },
+      { id: "alfy-1", url: "/samples/themes/beige-minimal/beige-minimal-02.jpg", label: "Letter" },
+      { id: "alfy-2", url: "/samples/curated/curated-58.jpg", label: "Memory 1" },
+      { id: "alfy-3", url: "/samples/curated/curated-59.jpg", label: "Memory 2" },
     ],
   },
   "heart-full-of-memories": {
     templateId: "heart-full-of-memories",
-    photos: [
-      { id: "hf-1", url: "/templates/heart-full-of-memories/assets/love-portrait.jpg", label: "Main portrait" },
-      { id: "hf-2", url: "/templates/heart-full-of-memories/assets/love-hands.jpg", label: "Together" },
-    ],
+    photos: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map((n) => ({
+      id: `hf-${n}`,
+      url: `/samples/curated/curated-${String(n).padStart(2, "0")}.jpg`,
+      label: `Heart ${n}`,
+    })),
   },
   "fast-film-roll": {
     templateId: "fast-film-roll",
-    photos: [
-      { id: "ffr-1", url: "/templates/fast-film-roll/assets/grow-teen.jpg", label: "Friends" },
-      { id: "ffr-2", url: "/templates/fast-film-roll/assets/bday-sparklers.jpg", label: "Night lights" },
-      { id: "ffr-3", url: "/templates/fast-film-roll/assets/grow-grad.jpg", label: "Milestone" },
-    ],
+    photos: [60, 61, 62, 63, 64, 13, 14, 15].map((n) => ({
+      id: `ffr-${n}`,
+      url: `/samples/curated/curated-${String(n).padStart(2, "0")}.jpg`,
+      label: `Frame ${n}`,
+    })),
   },
   "digital-camera": {
     templateId: "digital-camera",

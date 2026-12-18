@@ -933,7 +933,7 @@ export function CreationWizard({
                 id="step-photos-heading"
                 className="font-editorial text-3xl font-semibold text-[#302536] sm:text-4xl"
               >
-                {t.addPhotosHeading}
+                Add your memories
               </h1>
               <p className="mt-2 text-base text-[#5B4B63]">
                 Select multiple photos or short clips from your phone or computer.
