@@ -1,6 +1,7 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { HomeGalleryExperience } from "@/components/HomeGalleryExperience";
+import { MusicPickerPanel } from "@/features/music/MusicPickerPanel";
 import { splitVideoIntoNonOverlappingSegments } from "@/features/media-analysis/videoIntelligenceEngine";
 import { buildAdaptiveTimeline } from "@/features/timeline/adaptiveEngine";
 import templatesData from "@/data/templates.json";
@@ -29,6 +30,11 @@ describe("Phase 11 Product Simplification, Mixed-Media & Gallery", () => {
     expect(screen.queryByRole("button", { name: /tap to speak/i })).toBeNull();
     expect(screen.queryByText(/match reference/i)).toBeNull();
     expect(screen.queryByText(/inspired by reference/i)).toBeNull();
+
+    // Removed templates (Vows & Trio, Heartscape, Orbit) are hidden from public gallery
+    expect(screen.queryByRole("heading", { name: "Vows & Trio" })).toBeNull();
+    expect(screen.queryByRole("heading", { name: "Heartscape" })).toBeNull();
+    expect(screen.queryByRole("heading", { name: "Orbit" })).toBeNull();
 
     // Category filtering works
     fireEvent.click(screen.getByRole("button", { name: "Retro" }));
@@ -97,5 +103,36 @@ describe("Phase 11 Product Simplification, Mixed-Media & Gallery", () => {
       mediaItems: [mixed[0]],
     });
     expect(vidOnlyTl.compositionLayers?.some((l) => l.mediaId === "v-1")).toBe(true);
+  });
+
+  it("renders Instagram-style MusicPickerPanel with search, categories, waveform trimmer, and No Music", () => {
+    const onSelect = vi.fn();
+    render(
+      <MusicPickerPanel
+        videoDurationSec={15}
+        templateId="sunlit-days"
+        currentMusic={{
+          trackId: "summer-breeze-guitar",
+          trackTitle: "Summer Breeze Acoustic",
+          sourceUrl: "/audio/summer-breeze-guitar.mp3",
+          isCustomUpload: false,
+          volume: 0.72,
+          startOffsetSec: 8,
+          fadeOutSec: 1.8,
+          beatMarkersSec: [],
+        }}
+        onSelectMusic={onSelect}
+      />
+    );
+
+    expect(screen.getByLabelText("Search music tracks")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Romantic" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Indian Instrumental" })).toBeInTheDocument();
+    expect(screen.getByLabelText("Audio waveform")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: /no music/i }));
+    expect(onSelect).toHaveBeenCalledWith(
+      expect.objectContaining({ trackId: null, sourceUrl: null })
+    );
   });
 });

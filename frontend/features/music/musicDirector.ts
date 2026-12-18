@@ -6,16 +6,43 @@ import {
 import type { MusicTrackOption } from "@/types/timeline";
 
 const STYLE_OCCASION_MUSIC_MAP: Record<string, Record<string, string>> = {
+  "sunlit-days": {
+    default: "summer-breeze-guitar",
+  },
+  "flash-recap": {
+    default: "upbeat-celebration",
+  },
+  "noir-editorial": {
+    default: "noir-minimalist-piano",
+  },
+  "storybook-scrapbook": {
+    default: "nostalgic-acoustic",
+  },
+  "rolling-stack": {
+    default: "soft-lofi",
+  },
+  "nocturne-collage": {
+    default: "mysterious-piano",
+  },
+  "beige-grid": {
+    default: "calm-elegant",
+  },
+  "polaroid-dump": {
+    default: "nostalgic-indie",
+  },
+  memoir: {
+    default: "nostalgic-childhood-piano",
+  },
   "counting-memories": {
     anniversary: "emotional-piano",
-    birthday: "family-warmth",
-    "family-memories": "family-warmth",
+    birthday: "cheapskate-romantic",
+    "family-memories": "nostalgic-childhood-piano",
     "graduation-farewell": "cinematic-instrumental",
     default: "emotional-piano",
   },
   "fast-film-roll": {
     travel: "nostalgic-indie",
-    friendship: "nostalgic-indie",
+    friendship: "summer-breeze-guitar",
     birthday: "upbeat-celebration",
     default: "retro-instrumental",
   },
@@ -23,21 +50,21 @@ const STYLE_OCCASION_MUSIC_MAP: Record<string, Record<string, string>> = {
     friendship: "romantic-instrumental",
     "pre-wedding": "romantic-instrumental",
     anniversary: "emotional-piano",
-    "family-memories": "family-warmth",
-    default: "dreamy-ambient",
+    "family-memories": "cheapskate-romantic",
+    default: "romantic-instrumental",
   },
   "breaking-news": {
     "graduation-farewell": "cinematic-instrumental",
     birthday: "upbeat-celebration",
-    anniversary: "elegant-jazz",
-    default: "elegant-jazz",
+    anniversary: "calm-elegant",
+    default: "noir-minimalist-piano",
   },
   "heart-full-of-memories": {
-    "family-memories": "family-warmth",
+    "family-memories": "cheapskate-romantic",
     anniversary: "romantic-instrumental",
     "pre-wedding": "romantic-instrumental",
     wedding: "emotional-piano",
-    default: "family-warmth",
+    default: "romantic-instrumental",
   },
   "press-play": {
     travel: "nostalgic-indie",
@@ -64,7 +91,7 @@ const STYLE_OCCASION_MUSIC_MAP: Record<string, Record<string, string>> = {
   },
   "memory-carousel": {
     wedding: "calm-elegant",
-    anniversary: "elegant-jazz",
+    anniversary: "dvorak-romantic",
     default: "calm-elegant",
   },
   "polaroid-memories": {
@@ -74,9 +101,9 @@ const STYLE_OCCASION_MUSIC_MAP: Record<string, Record<string, string>> = {
   },
   "birthday-collage-reveal": {
     birthday: "upbeat-celebration",
-    anniversary: "elegant-jazz",
+    anniversary: "calm-elegant",
     lifestyle: "soft-lofi",
-    default: "elegant-jazz",
+    default: "upbeat-celebration",
   },
 };
 
@@ -99,14 +126,18 @@ export function selectIntelligentMusic(params: {
     if (found) return found;
   }
 
-  if (occasionId === "travel") return findMusicTrackById("nostalgic-indie") ?? BUNDLED_MUSIC_TRACKS[0];
-  if (occasionId === "family-memories") return findMusicTrackById("family-warmth") ?? BUNDLED_MUSIC_TRACKS[0];
+  if (occasionId === "family-memories") return findMusicTrackById("cheapskate-romantic") ?? BUNDLED_MUSIC_TRACKS[0];
   if (occasionId === "anniversary" || occasionId === "pre-wedding") {
     return findMusicTrackById("romantic-instrumental") ?? BUNDLED_MUSIC_TRACKS[0];
   }
-  if (occasionId === "birthday" || occasionId === "festivals") {
-    return findMusicTrackById("upbeat-celebration") ?? BUNDLED_MUSIC_TRACKS[0];
+  if (occasionId === "birthday") return findMusicTrackById("upbeat-celebration") ?? BUNDLED_MUSIC_TRACKS[0];
+  if (occasionId === "festivals") return findMusicTrackById("gentle-indian") ?? BUNDLED_MUSIC_TRACKS[0];
+  if (occasionId === "tributes") return findMusicTrackById("emotional-piano") ?? BUNDLED_MUSIC_TRACKS[0];
+  if (occasionId === "graduation-farewell") return findMusicTrackById("cinematic-instrumental") ?? BUNDLED_MUSIC_TRACKS[0];
+  if (occasionId === "travel" || occasionId === "friendship") {
+    return findMusicTrackById("summer-breeze-guitar") ?? BUNDLED_MUSIC_TRACKS[0];
   }
+
   if (params.moodHint) {
     return findMusicTrackByMood(params.moodHint);
   }

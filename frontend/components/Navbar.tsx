@@ -20,17 +20,17 @@ export function Navbar() {
 
   return (
     <header className="sticky top-0 z-40 border-b border-[#E6DDD0] bg-[#FAF6EF]/95 backdrop-blur-sm">
-      <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-3 sm:px-6 lg:px-8">
+      <div className="mx-auto flex max-w-6xl items-center justify-between gap-2 px-3 py-2 sm:gap-4 sm:px-6 sm:py-3 lg:px-8">
         {/* Brand Logo */}
         <Link
           href="/"
-          className="flex min-h-[48px] items-center rounded-xl px-1 transition-opacity hover:opacity-85"
+          className="flex min-h-[44px] items-center rounded-xl px-1 transition-opacity hover:opacity-85"
         >
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
             src="/apne-pal-logo.webp"
             alt={t.brandWordmark}
-            className="h-11 w-auto object-contain sm:h-12"
+            className="h-9 w-auto object-contain sm:h-11"
           />
         </Link>
 
@@ -122,15 +122,13 @@ export function Navbar() {
             >
               {t.navExplore}
             </Link>
-            {session?.hasActiveProject && (
-              <Link
-                href="/create"
-                onClick={() => setMobileOpen(false)}
-                className="inline-flex min-h-[48px] items-center rounded-xl bg-[#692D50] px-4 text-base font-semibold text-white"
-              >
-                {t.navCurrentProject}
-              </Link>
-            )}
+            <Link
+              href="/create"
+              onClick={() => setMobileOpen(false)}
+              className="inline-flex min-h-[48px] items-center rounded-xl bg-[#70518F] px-4 text-base font-semibold text-white hover:bg-[#392C49]"
+            >
+              {session?.hasActiveProject ? t.navCurrentProject : "My Creation"}
+            </Link>
             <div className="mt-2 flex items-center gap-2">
               <Globe className="h-4 w-4 text-[#5B4B63]" aria-hidden="true" />
               <select

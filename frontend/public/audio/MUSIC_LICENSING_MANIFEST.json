@@ -1,0 +1,642 @@
+{
+  "generatedAt": "2026-12-18T08:58:53.321Z",
+  "tracks": [
+    {
+      "id": "emotional-piano",
+      "title": "Emotional Piano",
+      "artist": "Migfus20",
+      "category": "Emotional",
+      "categories": [
+        "Emotional",
+        "Piano"
+      ],
+      "tempoBpm": 72,
+      "durationSec": 223,
+      "defaultStartSec": 12,
+      "fileUrl": "/audio/emotional-piano.mp3",
+      "sourceUrl": "https://freesound.org/people/Migfus20/sounds/560447",
+      "license": "BY 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+      "attributionRequired": true,
+      "attributionText": "\"Emotional Piano\" by Migfus20 (BY 4.0)",
+      "permissions": {
+        "commercialUse": true,
+        "redistribution": true,
+        "videoSynchronization": true,
+        "trimmingAndModification": true,
+        "mp4ExportAndSharing": true
+      }
+    },
+    {
+      "id": "romantic-instrumental",
+      "title": "Beautiful Romantic Piano",
+      "artist": "UNIVERSFIELD",
+      "category": "Romantic",
+      "categories": [
+        "Romantic",
+        "Piano"
+      ],
+      "tempoBpm": 76,
+      "durationSec": 62,
+      "defaultStartSec": 6,
+      "fileUrl": "/audio/romantic-instrumental.mp3",
+      "sourceUrl": "https://freesound.org/people/UNIVERSFIELD/sounds/702866",
+      "license": "BY 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+      "attributionRequired": true,
+      "attributionText": "\"Beautiful Romantic Piano\" by UNIVERSFIELD (BY 4.0)",
+      "permissions": {
+        "commercialUse": true,
+        "redistribution": true,
+        "videoSynchronization": true,
+        "trimmingAndModification": true,
+        "mp4ExportAndSharing": true
+      }
+    },
+    {
+      "id": "upbeat-celebration",
+      "title": "Path To Victory (Optimistic)",
+      "artist": "UNIVERSFIELD",
+      "category": "Happy",
+      "categories": [
+        "Happy",
+        "Energetic"
+      ],
+      "tempoBpm": 112,
+      "durationSec": 99,
+      "defaultStartSec": 8,
+      "fileUrl": "/audio/upbeat-celebration.mp3",
+      "sourceUrl": "https://freesound.org/people/UNIVERSFIELD/sounds/704530",
+      "license": "BY 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+      "attributionRequired": true,
+      "attributionText": "\"Path To Victory (Optimistic)\" by UNIVERSFIELD (BY 4.0)",
+      "permissions": {
+        "commercialUse": true,
+        "redistribution": true,
+        "videoSynchronization": true,
+        "trimmingAndModification": true,
+        "mp4ExportAndSharing": true
+      }
+    },
+    {
+      "id": "cinematic-instrumental",
+      "title": "Cinematic Ending Credits",
+      "artist": "tyops",
+      "category": "Cinematic",
+      "categories": [
+        "Cinematic",
+        "Nostalgic"
+      ],
+      "tempoBpm": 84,
+      "durationSec": 89,
+      "defaultStartSec": 10,
+      "fileUrl": "/audio/cinematic-instrumental.mp3",
+      "sourceUrl": "https://freesound.org/people/tyops/sounds/562770",
+      "license": "BY 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+      "attributionRequired": true,
+      "attributionText": "\"Cinematic Ending Credits\" by tyops (BY 4.0)",
+      "permissions": {
+        "commercialUse": true,
+        "redistribution": true,
+        "videoSynchronization": true,
+        "trimmingAndModification": true,
+        "mp4ExportAndSharing": true
+      }
+    },
+    {
+      "id": "nostalgic-acoustic",
+      "title": "Plains Acoustic Guitar & Keys",
+      "artist": "tyballer92",
+      "category": "Acoustic",
+      "categories": [
+        "Acoustic",
+        "Nostalgic",
+        "Travel"
+      ],
+      "tempoBpm": 82,
+      "durationSec": 60,
+      "defaultStartSec": 4,
+      "fileUrl": "/audio/nostalgic-acoustic.mp3",
+      "sourceUrl": "https://freesound.org/people/tyballer92/sounds/449812",
+      "license": "CC0 1.0",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "attributionRequired": false,
+      "attributionText": "Plains Acoustic Guitar & Keys (CC0 1.0)",
+      "permissions": {
+        "commercialUse": true,
+        "redistribution": true,
+        "videoSynchronization": true,
+        "trimmingAndModification": true,
+        "mp4ExportAndSharing": true
+      }
+    },
+    {
+      "id": "nostalgic-indie",
+      "title": "Nostalgic Melody",
+      "artist": "DaveJf",
+      "category": "Nostalgic",
+      "categories": [
+        "Nostalgic",
+        "Travel"
+      ],
+      "tempoBpm": 92,
+      "durationSec": 86,
+      "defaultStartSec": 8,
+      "fileUrl": "/audio/nostalgic-indie.mp3",
+      "sourceUrl": "https://freesound.org/people/DaveJf/sounds/560044",
+      "license": "CC0 1.0",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "attributionRequired": false,
+      "attributionText": "Nostalgic Melody (CC0 1.0)",
+      "permissions": {
+        "commercialUse": true,
+        "redistribution": true,
+        "videoSynchronization": true,
+        "trimmingAndModification": true,
+        "mp4ExportAndSharing": true
+      }
+    },
+    {
+      "id": "soft-lofi",
+      "title": "Warm Lo-Fi Melodies",
+      "artist": "raspberrymusic",
+      "category": "Dreamy",
+      "categories": [
+        "Dreamy",
+        "Travel",
+        "Happy"
+      ],
+      "tempoBpm": 84,
+      "durationSec": 134,
+      "defaultStartSec": 10,
+      "fileUrl": "/audio/soft-lofi.mp3",
+      "sourceUrl": "https://commons.wikimedia.org/w/index.php?curid=152182241",
+      "license": "BY 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+      "attributionRequired": true,
+      "attributionText": "\"Warm Lo-Fi Melodies\" by raspberrymusic (BY 4.0)",
+      "permissions": {
+        "commercialUse": true,
+        "redistribution": true,
+        "videoSynchronization": true,
+        "trimmingAndModification": true,
+        "mp4ExportAndSharing": true
+      }
+    },
+    {
+      "id": "dreamy-ambient",
+      "title": "Ambient Flight",
+      "artist": "Zeropage",
+      "category": "Dreamy",
+      "categories": [
+        "Dreamy",
+        "Travel",
+        "Cinematic"
+      ],
+      "tempoBpm": 76,
+      "durationSec": 240,
+      "defaultStartSec": 20,
+      "fileUrl": "/audio/dreamy-ambient.mp3",
+      "sourceUrl": "https://www.jamendo.com/track/20237",
+      "license": "BY 3.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/3.0/",
+      "attributionRequired": true,
+      "attributionText": "\"Ambient Flight\" by Zeropage (BY 3.0)",
+      "permissions": {
+        "commercialUse": true,
+        "redistribution": true,
+        "videoSynchronization": true,
+        "trimmingAndModification": true,
+        "mp4ExportAndSharing": true
+      }
+    },
+    {
+      "id": "gentle-indian",
+      "title": "Indian Flute (Bansuri)",
+      "artist": "Antti Luode",
+      "category": "Indian Instrumental",
+      "categories": [
+        "Indian Instrumental",
+        "Dreamy",
+        "Emotional"
+      ],
+      "tempoBpm": 74,
+      "durationSec": 173,
+      "defaultStartSec": 10,
+      "fileUrl": "/audio/gentle-indian.mp3",
+      "sourceUrl": "https://commons.wikimedia.org/w/index.php?curid=84703374",
+      "license": "BY 3.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/3.0/",
+      "attributionRequired": true,
+      "attributionText": "\"Indian Flute (Bansuri)\" by Antti Luode (BY 3.0)",
+      "permissions": {
+        "commercialUse": true,
+        "redistribution": true,
+        "videoSynchronization": true,
+        "trimmingAndModification": true,
+        "mp4ExportAndSharing": true
+      }
+    },
+    {
+      "id": "vintage-flash-groove",
+      "title": "Upbeat Acoustic Groove",
+      "artist": "mistermender",
+      "category": "Energetic",
+      "categories": [
+        "Energetic",
+        "Happy"
+      ],
+      "tempoBpm": 116,
+      "durationSec": 58,
+      "defaultStartSec": 4,
+      "fileUrl": "/audio/vintage-flash-groove.mp3",
+      "sourceUrl": "https://freesound.org/people/mistermender/sounds/512340",
+      "license": "CC0 1.0",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "attributionRequired": false,
+      "attributionText": "Upbeat Acoustic Groove (CC0 1.0)",
+      "permissions": {
+        "commercialUse": true,
+        "redistribution": true,
+        "videoSynchronization": true,
+        "trimmingAndModification": true,
+        "mp4ExportAndSharing": true
+      }
+    },
+    {
+      "id": "nocturne-chopin",
+      "title": "Chopin — Nocturne in C-sharp minor",
+      "artist": "Frédéric Chopin",
+      "category": "Piano",
+      "categories": [
+        "Piano",
+        "Romantic",
+        "Emotional"
+      ],
+      "tempoBpm": 68,
+      "durationSec": 240,
+      "defaultStartSec": 10,
+      "fileUrl": "/audio/nocturne-chopin.mp3",
+      "sourceUrl": "https://commons.wikimedia.org/wiki/File:Chopin,_Nocturne_in_C-sharp_minor,_Op._Posth.ogg",
+      "license": "CC BY 3.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/3.0/",
+      "attributionRequired": true,
+      "attributionText": "\"Chopin — Nocturne in C-sharp minor\" by Frédéric Chopin (CC BY 3.0)",
+      "permissions": {
+        "commercialUse": true,
+        "redistribution": true,
+        "videoSynchronization": true,
+        "trimmingAndModification": true,
+        "mp4ExportAndSharing": true
+      }
+    },
+    {
+      "id": "nostalgic-childhood-piano",
+      "title": "Nostalgic Childhood (Grand Piano)",
+      "artist": "akirawakira",
+      "category": "Nostalgic",
+      "categories": [
+        "Nostalgic",
+        "Piano",
+        "Emotional"
+      ],
+      "tempoBpm": 74,
+      "durationSec": 90,
+      "defaultStartSec": 8,
+      "fileUrl": "/audio/nostalgic-childhood-piano.mp3",
+      "sourceUrl": "https://freesound.org/people/akirawakira/sounds/488683",
+      "license": "CC0 1.0",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "attributionRequired": false,
+      "attributionText": "Nostalgic Childhood (Grand Piano) (CC0 1.0)",
+      "permissions": {
+        "commercialUse": true,
+        "redistribution": true,
+        "videoSynchronization": true,
+        "trimmingAndModification": true,
+        "mp4ExportAndSharing": true
+      }
+    },
+    {
+      "id": "sad-heaven-piano",
+      "title": "Soft Reflective Piano",
+      "artist": "PSOVOD",
+      "category": "Emotional",
+      "categories": [
+        "Emotional",
+        "Piano"
+      ],
+      "tempoBpm": 70,
+      "durationSec": 75,
+      "defaultStartSec": 6,
+      "fileUrl": "/audio/sad-heaven-piano.mp3",
+      "sourceUrl": "https://freesound.org/people/PSOVOD/sounds/415186",
+      "license": "BY 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+      "attributionRequired": true,
+      "attributionText": "\"Soft Reflective Piano\" by PSOVOD (BY 4.0)",
+      "permissions": {
+        "commercialUse": true,
+        "redistribution": true,
+        "videoSynchronization": true,
+        "trimmingAndModification": true,
+        "mp4ExportAndSharing": true
+      }
+    },
+    {
+      "id": "noir-minimalist-piano",
+      "title": "Noir Minimalist Piano",
+      "artist": "kjartan_abel",
+      "category": "Cinematic",
+      "categories": [
+        "Cinematic",
+        "Piano",
+        "Emotional"
+      ],
+      "tempoBpm": 72,
+      "durationSec": 64,
+      "defaultStartSec": 6,
+      "fileUrl": "/audio/noir-minimalist-piano.mp3",
+      "sourceUrl": "https://freesound.org/people/kjartan_abel/sounds/610678",
+      "license": "BY 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+      "attributionRequired": true,
+      "attributionText": "\"Noir Minimalist Piano\" by kjartan_abel (BY 4.0)",
+      "permissions": {
+        "commercialUse": true,
+        "redistribution": true,
+        "videoSynchronization": true,
+        "trimmingAndModification": true,
+        "mp4ExportAndSharing": true
+      }
+    },
+    {
+      "id": "dvorak-romantic",
+      "title": "Dvořák — Romantic Pieces III",
+      "artist": "Unknown authorUnknown author",
+      "category": "Romantic",
+      "categories": [
+        "Romantic",
+        "Cinematic"
+      ],
+      "tempoBpm": 78,
+      "durationSec": 170,
+      "defaultStartSec": 12,
+      "fileUrl": "/audio/dvorak-romantic.mp3",
+      "sourceUrl": "https://commons.wikimedia.org/w/index.php?curid=98751241",
+      "license": "CC0 1.0",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/deed.en/",
+      "attributionRequired": false,
+      "attributionText": "Dvořák — Romantic Pieces III (CC0 1.0)",
+      "permissions": {
+        "commercialUse": true,
+        "redistribution": true,
+        "videoSynchronization": true,
+        "trimmingAndModification": true,
+        "mp4ExportAndSharing": true
+      }
+    },
+    {
+      "id": "cheapskate-romantic",
+      "title": "Warm Acoustic Romance",
+      "artist": "Josh Woodward (Instrumental Versions)",
+      "category": "Romantic",
+      "categories": [
+        "Romantic",
+        "Acoustic",
+        "Happy"
+      ],
+      "tempoBpm": 88,
+      "durationSec": 193,
+      "defaultStartSec": 14,
+      "fileUrl": "/audio/cheapskate-romantic.mp3",
+      "sourceUrl": "https://www.jamendo.com/track/761858",
+      "license": "BY 3.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/3.0/",
+      "attributionRequired": true,
+      "attributionText": "\"Warm Acoustic Romance\" by Josh Woodward (Instrumental Versions) (BY 3.0)",
+      "permissions": {
+        "commercialUse": true,
+        "redistribution": true,
+        "videoSynchronization": true,
+        "trimmingAndModification": true,
+        "mp4ExportAndSharing": true
+      }
+    },
+    {
+      "id": "emotional-erkut",
+      "title": "Emotional Piano Instrumental",
+      "artist": "E. Erkut",
+      "category": "Emotional",
+      "categories": [
+        "Emotional",
+        "Piano",
+        "Romantic"
+      ],
+      "tempoBpm": 74,
+      "durationSec": 83,
+      "defaultStartSec": 8,
+      "fileUrl": "/audio/emotional-erkut.mp3",
+      "sourceUrl": "https://www.jamendo.com/track/1320221",
+      "license": "BY 3.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/3.0/",
+      "attributionRequired": true,
+      "attributionText": "\"Emotional Piano Instrumental\" by E. Erkut (BY 3.0)",
+      "permissions": {
+        "commercialUse": true,
+        "redistribution": true,
+        "videoSynchronization": true,
+        "trimmingAndModification": true,
+        "mp4ExportAndSharing": true
+      }
+    },
+    {
+      "id": "ambient-acoustic",
+      "title": "Ambient Acoustic Guitar",
+      "artist": "StrangerEight",
+      "category": "Acoustic",
+      "categories": [
+        "Acoustic",
+        "Dreamy",
+        "Travel"
+      ],
+      "tempoBpm": 80,
+      "durationSec": 111,
+      "defaultStartSec": 10,
+      "fileUrl": "/audio/ambient-acoustic.mp3",
+      "sourceUrl": "https://freesound.org/people/StrangerEight/sounds/148695",
+      "license": "BY 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+      "attributionRequired": true,
+      "attributionText": "\"Ambient Acoustic Guitar\" by StrangerEight (BY 4.0)",
+      "permissions": {
+        "commercialUse": true,
+        "redistribution": true,
+        "videoSynchronization": true,
+        "trimmingAndModification": true,
+        "mp4ExportAndSharing": true
+      }
+    },
+    {
+      "id": "summer-breeze-guitar",
+      "title": "Summer Breeze Acoustic",
+      "artist": "Seth_Makes_Sounds",
+      "category": "Travel",
+      "categories": [
+        "Travel",
+        "Happy",
+        "Acoustic"
+      ],
+      "tempoBpm": 102,
+      "durationSec": 110,
+      "defaultStartSec": 8,
+      "fileUrl": "/audio/summer-breeze-guitar.mp3",
+      "sourceUrl": "https://freesound.org/people/Seth_Makes_Sounds/sounds/686611",
+      "license": "CC0 1.0",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "attributionRequired": false,
+      "attributionText": "Summer Breeze Acoustic (CC0 1.0)",
+      "permissions": {
+        "commercialUse": true,
+        "redistribution": true,
+        "videoSynchronization": true,
+        "trimmingAndModification": true,
+        "mp4ExportAndSharing": true
+      }
+    },
+    {
+      "id": "cinematic-credits-2",
+      "title": "Warm Cinematic Strings",
+      "artist": "tyops",
+      "category": "Cinematic",
+      "categories": [
+        "Cinematic",
+        "Emotional"
+      ],
+      "tempoBpm": 82,
+      "durationSec": 104,
+      "defaultStartSec": 12,
+      "fileUrl": "/audio/cinematic-credits-2.mp3",
+      "sourceUrl": "https://freesound.org/people/tyops/sounds/616799",
+      "license": "BY 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+      "attributionRequired": true,
+      "attributionText": "\"Warm Cinematic Strings\" by tyops (BY 4.0)",
+      "permissions": {
+        "commercialUse": true,
+        "redistribution": true,
+        "videoSynchronization": true,
+        "trimmingAndModification": true,
+        "mp4ExportAndSharing": true
+      }
+    },
+    {
+      "id": "ambient-voyager",
+      "title": "Ambient Voyager",
+      "artist": "Zeropage",
+      "category": "Dreamy",
+      "categories": [
+        "Dreamy",
+        "Travel"
+      ],
+      "tempoBpm": 86,
+      "durationSec": 235,
+      "defaultStartSec": 20,
+      "fileUrl": "/audio/ambient-voyager.mp3",
+      "sourceUrl": "https://www.jamendo.com/track/20231",
+      "license": "BY 3.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/3.0/",
+      "attributionRequired": true,
+      "attributionText": "\"Ambient Voyager\" by Zeropage (BY 3.0)",
+      "permissions": {
+        "commercialUse": true,
+        "redistribution": true,
+        "videoSynchronization": true,
+        "trimmingAndModification": true,
+        "mp4ExportAndSharing": true
+      }
+    },
+    {
+      "id": "calm-elegant",
+      "title": "Calm Cinematic Piano",
+      "artist": "Endersniper123",
+      "category": "Piano",
+      "categories": [
+        "Piano",
+        "Emotional",
+        "Cinematic"
+      ],
+      "tempoBpm": 72,
+      "durationSec": 184,
+      "defaultStartSec": 8,
+      "fileUrl": "/audio/calm-elegant.mp3",
+      "sourceUrl": "https://freesound.org/people/Endersniper123/sounds/266415",
+      "license": "BY 3.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/3.0/",
+      "attributionRequired": true,
+      "attributionText": "\"Calm Cinematic Piano\" by Endersniper123 (BY 3.0)",
+      "permissions": {
+        "commercialUse": true,
+        "redistribution": true,
+        "videoSynchronization": true,
+        "trimmingAndModification": true,
+        "mp4ExportAndSharing": true
+      }
+    },
+    {
+      "id": "retro-instrumental",
+      "title": "Nostalgic Retro Credits",
+      "artist": "tyops",
+      "category": "Nostalgic",
+      "categories": [
+        "Nostalgic",
+        "Cinematic"
+      ],
+      "tempoBpm": 88,
+      "durationSec": 91,
+      "defaultStartSec": 10,
+      "fileUrl": "/audio/retro-instrumental.mp3",
+      "sourceUrl": "https://freesound.org/people/tyops/sounds/612887",
+      "license": "BY 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+      "attributionRequired": true,
+      "attributionText": "\"Nostalgic Retro Credits\" by tyops (BY 4.0)",
+      "permissions": {
+        "commercialUse": true,
+        "redistribution": true,
+        "videoSynchronization": true,
+        "trimmingAndModification": true,
+        "mp4ExportAndSharing": true
+      }
+    },
+    {
+      "id": "mysterious-piano",
+      "title": "Evening Reflective Piano",
+      "artist": "tyops",
+      "category": "Piano",
+      "categories": [
+        "Piano",
+        "Dreamy",
+        "Emotional"
+      ],
+      "tempoBpm": 70,
+      "durationSec": 86,
+      "defaultStartSec": 8,
+      "fileUrl": "/audio/mysterious-piano.mp3",
+      "sourceUrl": "https://freesound.org/people/tyops/sounds/615617",
+      "license": "BY 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+      "attributionRequired": true,
+      "attributionText": "\"Evening Reflective Piano\" by tyops (BY 4.0)",
+      "permissions": {
+        "commercialUse": true,
+        "redistribution": true,
+        "videoSynchronization": true,
+        "trimmingAndModification": true,
+        "mp4ExportAndSharing": true
+      }
+    }
+  ]
+}

@@ -26,7 +26,7 @@ import {
   Trash2,
   TrendingUp,
 } from "lucide-react";
-import { fetchCategories, fetchTemplates } from "@/lib/api";
+import { fetchCategories, fetchTemplates, isPublishedTemplate } from "@/lib/api";
 import templatesData from "@/data/templates.json";
 import {
   extractVideoThumbnail,
@@ -140,7 +140,7 @@ export function CreationWizard({
 
   const [categories, setCategories] = useState<Category[]>([]);
   const [templates, setTemplates] = useState<Template[]>(
-    () => templatesData as unknown as Template[]
+    () => (templatesData as unknown as Template[]).filter(isPublishedTemplate)
   );
   const [selectedTemplateId, setSelectedTemplateId] = useState<string>(
     initialTemplateId ?? session?.selectedTemplateId ?? ""
@@ -230,7 +230,7 @@ export function CreationWizard({
         ]);
         if (!cancelled) {
           setCategories(cats);
-          const bundled = templatesData as unknown as Template[];
+          const bundled = (templatesData as unknown as Template[]).filter(isPublishedTemplate);
           const seen = new Set(bundled.map((b) => b.id));
           const merged = [
             ...bundled,
@@ -240,7 +240,7 @@ export function CreationWizard({
         }
       } catch {
         if (!cancelled) {
-          setTemplates(templatesData as unknown as Template[]);
+          setTemplates((templatesData as unknown as Template[]).filter(isPublishedTemplate));
         }
       } finally {
         if (!cancelled) {
@@ -1460,13 +1460,66 @@ export function CreationWizard({
             </div>
           </div>
 
-          <div className="grid gap-6 lg:grid-cols-[1.15fr_1fr] lg:items-start">
-            <div>
-              <VideoPreviewPlayer
-                timeline={history.present}
-                imageSources={mediaLookup}
-                mediaTypes={mediaTypesLookup}
-              />
+          <div className="grid gap-4 lg:grid-cols-[1.15fr_1fr] lg:items-start lg:gap-6">
+            <div className="space-y-3">
+              <div className="mx-auto max-h-[65vh] w-full max-w-[360px] lg:max-h-none lg:max-w-none">
+                <VideoPreviewPlayer
+                  timeline={history.present}
+                  imageSources={mediaLookup}
+                  mediaTypes={mediaTypesLookup}
+                />
+              </div>
+
+              {/* Compact Mobile Editing Toolbar */}
+              <div className="no-scrollbar flex items-center gap-2 overflow-x-auto pb-1 lg:hidden">
+                <button
+                  type="button"
+                  onClick={() => setStep("photos")}
+                  className="inline-flex min-h-[40px] shrink-0 items-center gap-1.5 rounded-xl border border-[#B9A5D2]/60 bg-white px-3 text-xs font-semibold text-[#392C49]"
+                >
+                  <ImagePlus className="h-3.5 w-3.5 text-[#70518F]" />
+                  <span>Media</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setShowStudioMusic(true)}
+                  className="inline-flex min-h-[40px] shrink-0 items-center gap-1.5 rounded-xl border border-[#B9A5D2]/60 bg-white px-3 text-xs font-semibold text-[#392C49]"
+                >
+                  <Music className="h-3.5 w-3.5 text-[#70518F]" />
+                  <span>Music</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const el = document.getElementById("studio-title-input");
+                    el?.focus();
+                    el?.scrollIntoView({ behavior: "smooth", block: "center" });
+                  }}
+                  className="inline-flex min-h-[40px] shrink-0 items-center gap-1.5 rounded-xl border border-[#B9A5D2]/60 bg-white px-3 text-xs font-semibold text-[#392C49]"
+                >
+                  <span>Text</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowQuickEdit(true);
+                    editSectionRef.current?.scrollIntoView({ behavior: "smooth" });
+                  }}
+                  className="inline-flex min-h-[40px] shrink-0 items-center gap-1.5 rounded-xl border border-[#B9A5D2]/60 bg-white px-3 text-xs font-semibold text-[#392C49]"
+                >
+                  <span>Trim</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    exportSectionRef.current?.scrollIntoView({ behavior: "smooth" })
+                  }
+                  className="inline-flex min-h-[40px] shrink-0 items-center gap-1.5 rounded-xl bg-[#70518F] px-3.5 text-xs font-semibold text-white"
+                >
+                  <Film className="h-3.5 w-3.5" />
+                  <span>Download</span>
+                </button>
+              </div>
             </div>
 
             <div className="space-y-4 rounded-3xl border border-[#B9A5D2]/40 bg-white p-5 shadow-xs">
@@ -1535,17 +1588,19 @@ export function CreationWizard({
                   </button>
                 </div>
                 {showStudioMusic && (
-                  <div className="mt-3">
-                    <MusicPickerPanel
-                      currentMusic={history.present.music}
-                      onSelectMusic={(m) =>
-                        handleDispatchTimeline({
-                          type: "CHANGE_MUSIC",
-                          music: m,
-                        })
-                      }
-                    />
-                  </div>
+                  <MusicPickerPanel
+                    asSheet
+                    currentMusic={history.present.music}
+                    videoDurationSec={history.present.totalDurationSec}
+                    templateId={selectedTemplate.id}
+                    onClose={() => setShowStudioMusic(false)}
+                    onSelectMusic={(m) =>
+                      handleDispatchTimeline({
+                        type: "CHANGE_MUSIC",
+                        music: m,
+                      })
+                    }
+                  />
                 )}
               </div>
 

@@ -5,10 +5,14 @@ import templatesData from "@/data/templates.json";
 import { buildAdaptiveTimeline } from "@/features/timeline/adaptiveEngine";
 import type { Template } from "@/types/template";
 
-vi.mock("@/lib/api", () => ({
-  fetchCategories: vi.fn().mockResolvedValue([]),
-  fetchTemplates: vi.fn().mockResolvedValue([]),
-}));
+vi.mock("@/lib/api", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/api")>();
+  return {
+    ...actual,
+    fetchCategories: vi.fn().mockResolvedValue([]),
+    fetchTemplates: vi.fn().mockResolvedValue([]),
+  };
+});
 
 describe("New reels runtime safety", () => {
   it("renders CreationWizard without throwing for all new templates", () => {

@@ -16,6 +16,7 @@ import {
   X,
 } from "lucide-react";
 import type { Template } from "@/types/template";
+import { isPublishedTemplate } from "@/lib/api";
 import { VideoPreviewPlayer } from "@/features/editor/VideoPreviewPlayer";
 import { buildAdaptiveTimeline } from "@/features/timeline/adaptiveEngine";
 import { findMusicTrackByMood } from "@/features/music/tracks";
@@ -86,7 +87,7 @@ export function DiscoveryBoard({ templates }: DiscoveryBoardProps) {
   }, []);
 
   const registry = useMemo(
-    () => new DynamicStyleRegistry(templates),
+    () => new DynamicStyleRegistry(templates.filter(isPublishedTemplate)),
     [templates]
   );
   const publishedStyles = useMemo(() => registry.getPublished(), [registry]);

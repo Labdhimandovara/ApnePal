@@ -136,7 +136,6 @@ async function main() {
   fs.mkdirSync(TMP_DIR, { recursive: true });
   const templates = templatesData as unknown as Template[];
   const targetIds = [
-    "heart-full-of-memories",
     "counting-memories",
     "a-letter-for-you",
     "fast-film-roll",
@@ -147,7 +146,6 @@ async function main() {
     "nocturne-collage",
     "storybook-scrapbook",
     "noir-editorial",
-    "vows-trio",
   ];
 
   const width = 540;
@@ -216,7 +214,8 @@ async function main() {
     const demoMp4 = path.join(ARTIFACT_DIR, `${tid}-demo.mp4`);
     const demoArgs = ["-y", "-framerate", String(fps), "-i", path.join(framesDir, "frame-%04d.png")];
     if (fs.existsSync(audioPath)) {
-      demoArgs.push("-i", audioPath, "-shortest", "-c:a", "aac", "-b:a", "128k");
+      const audioStart = Math.max(0, timeline.music.startOffsetSec ?? 0);
+      demoArgs.push("-ss", String(audioStart), "-i", audioPath, "-shortest", "-c:a", "aac", "-b:a", "128k");
     }
     demoArgs.push("-c:v", "libx264", "-pix_fmt", "yuv420p", "-movflags", "+faststart", "-crf", "23", demoMp4);
     execFileSync("ffmpeg", demoArgs, { stdio: "ignore" });

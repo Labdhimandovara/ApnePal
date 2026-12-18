@@ -4,6 +4,7 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { ArrowRight, Play, Plus, Square, Volume2, VolumeX } from "lucide-react";
 import type { Template } from "@/types/template";
+import { isPublishedTemplate } from "@/lib/api";
 
 export type CreativeCategoryId =
   | "for-you"
@@ -137,7 +138,10 @@ function TemplateCardItem({
       onMouseLeave={onStopPreview}
       className="group flex flex-col overflow-hidden rounded-2xl bg-white/80 transition-transform duration-300 hover:-translate-y-0.5"
     >
-      <div className="relative aspect-[9/16] w-full overflow-hidden rounded-2xl bg-[#E8DFF3]/40">
+      <div
+        onClick={() => (isPlaying ? onStopPreview() : onStartPreview())}
+        className="relative aspect-[9/16] w-full cursor-pointer overflow-hidden rounded-2xl bg-[#E8DFF3]/40"
+      >
         {isPlaying && tpl.preview_video_url ? (
           <video
             ref={videoRef}
@@ -180,7 +184,10 @@ function TemplateCardItem({
           )}
           <button
             type="button"
-            onClick={() => (isPlaying ? onStopPreview() : onStartPreview())}
+            onClick={(e) => {
+              e.stopPropagation();
+              isPlaying ? onStopPreview() : onStartPreview();
+            }}
             aria-label={
               isPlaying ? `Pause ${tpl.name}` : `Preview ${tpl.name}`
             }
@@ -226,9 +233,7 @@ export function HomeGalleryExperience({ templates }: HomeGalleryExperienceProps)
   const [isMuted, setIsMuted] = useState(true);
 
   const visibleTemplates = useMemo(() => {
-    const published = templates.filter(
-      (t) => !(t as Template & { archived?: boolean }).archived
-    );
+    const published = templates.filter(isPublishedTemplate);
     if (activeCategory === "for-you") return published;
     const filtered = published.filter((t) =>
       classifyCreativeCategories(t).includes(activeCategory)
@@ -239,15 +244,15 @@ export function HomeGalleryExperience({ templates }: HomeGalleryExperienceProps)
   return (
     <div className="bg-[#FAF6EF] pb-16">
       {/* Compact Hero */}
-      <section className="mx-auto max-w-7xl px-4 pt-6 pb-5 text-center sm:px-6 lg:px-8">
-        <h1 className="font-editorial text-3xl font-semibold tracking-tight text-[#392C49] sm:text-4xl">
+      <section className="mx-auto max-w-7xl px-3 pt-4 pb-4 text-center sm:px-6 sm:pt-6 sm:pb-5 lg:px-8">
+        <h1 className="font-editorial text-2xl font-semibold tracking-tight text-[#392C49] sm:text-4xl">
           Make memories move.
         </h1>
-        <p className="mx-auto mt-2 max-w-xl text-sm text-[#392C49]/80 sm:text-base">
+        <p className="mx-auto mt-1.5 max-w-xl text-sm text-[#392C49]/80 sm:mt-2 sm:text-base">
           Your photos. Your moments. Beautiful films.
         </p>
 
-        <div className="mt-4 flex flex-col items-center gap-1.5">
+        <div className="mt-3 flex flex-col items-center gap-1.5 sm:mt-4">
           <Link
             href="/create"
             className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-2xl bg-[#70518F] px-6 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[#392C49]"
@@ -261,9 +266,9 @@ export function HomeGalleryExperience({ templates }: HomeGalleryExperienceProps)
       {/* Creative Categories & Visual Gallery */}
       <section
         aria-label="Template styles"
-        className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8"
+        className="mx-auto max-w-7xl px-3 sm:px-6 lg:px-8"
       >
-        <div className="mb-5 flex flex-wrap items-center justify-center gap-2">
+        <div className="no-scrollbar mb-4 flex flex-nowrap items-center justify-start gap-2 overflow-x-auto pb-1 sm:mb-5 sm:flex-wrap sm:justify-center sm:overflow-visible sm:pb-0">
           {CREATIVE_CATEGORIES.map((cat) => {
             const active = activeCategory === cat.id;
             return (
@@ -271,7 +276,7 @@ export function HomeGalleryExperience({ templates }: HomeGalleryExperienceProps)
                 key={cat.id}
                 type="button"
                 onClick={() => setActiveCategory(cat.id)}
-                className={`min-h-[36px] rounded-full px-3.5 py-1 text-xs font-semibold transition-colors sm:text-sm ${
+                className={`min-h-[36px] shrink-0 rounded-full px-3.5 py-1 text-xs font-semibold transition-colors sm:text-sm ${
                   active
                     ? "bg-[#392C49] text-white"
                     : "bg-[#E8DFF3]/70 text-[#392C49] hover:bg-[#E8DFF3]"
@@ -283,7 +288,7 @@ export function HomeGalleryExperience({ templates }: HomeGalleryExperienceProps)
           })}
         </div>
 
-        <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4 xl:grid-cols-5">
           {visibleTemplates.map((tpl) => (
             <TemplateCardItem
               key={tpl.id}

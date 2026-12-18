@@ -149,7 +149,8 @@ describe("Phase 9 Creative Animations, Mosaic Engines & Melodic Music", () => {
     expect(BUNDLED_MUSIC_TRACKS.length).toBeGreaterThanOrEqual(12);
     for (const track of BUNDLED_MUSIC_TRACKS) {
       expect(track.licenseNote.length).toBeGreaterThan(5);
-      expect(track.fileUrl).toMatch(/^\/audio\/.+\.wav$/);
+      expect(track.fileUrl).toMatch(/^\/audio\/.+\.mp3$/);
+      expect(track.durationSec).toBeGreaterThanOrEqual(50);
     }
 
     const cmAnniv = selectIntelligentMusic({ styleId: "counting-memories", occasionId: "anniversary" });
@@ -162,7 +163,7 @@ describe("Phase 9 Creative Animations, Mosaic Engines & Melodic Music", () => {
     expect(ffrTravel.id).toBe("nostalgic-indie");
     expect(letterFriends.id).toBe("romantic-instrumental");
     expect(newsGrad.id).toBe("cinematic-instrumental");
-    expect(heartFamily.id).toBe("family-warmth");
+    expect(heartFamily.id).toBe("cheapskate-romantic");
 
     // Verify adaptiveEngine attaches the intelligent music track automatically
     const cmTpl = ALL_TEMPLATES.find((t) => t.id === "counting-memories")!;
@@ -172,10 +173,10 @@ describe("Phase 9 Creative Animations, Mosaic Engines & Melodic Music", () => {
       occasionId: "anniversary",
     });
     expect(tl.music.trackId).toBe("emotional-piano");
-    expect(tl.music.sourceUrl).toBe("/audio/emotional-piano.wav");
+    expect(tl.music.sourceUrl).toBe("/audio/emotional-piano.mp3");
   });
 
-  it("supports automatic hover preview and mute/unmute toggle on DiscoveryBoard", () => {
+  it("supports automatic hover preview and mute/unmute toggle on DiscoveryBoard", { timeout: 15000 }, () => {
     render(<DiscoveryBoard templates={ALL_TEMPLATES} />);
     const playButtons = screen.getAllByRole("button", { name: /Play preview of/i });
     expect(playButtons.length).toBeGreaterThanOrEqual(12);

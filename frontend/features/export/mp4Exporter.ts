@@ -53,7 +53,9 @@ async function prepareMixedAudioPcm(
   sourceUrl: string,
   durationSec: number,
   volume: number,
-  fadeOutSec: number
+  fadeOutSec: number,
+  startOffsetSec = 0,
+  fadeInSec = 0.6
 ): Promise<{ left: Float32Array; right: Float32Array; sampleRate: number } | null> {
   try {
     const response = await fetch(sourceUrl);
@@ -65,13 +67,19 @@ async function prepareMixedAudioPcm(
     const audioCtx = new OfflineAudioContext(2, totalFrames, sampleRate);
     const decoded = await audioCtx.decodeAudioData(rawBuffer.slice(0));
 
+    const safeOffset = Math.min(
+      Math.max(0, startOffsetSec),
+      Math.max(0, decoded.duration - 0.5)
+    );
+    const remaining = decoded.duration - safeOffset;
+
     const source = audioCtx.createBufferSource();
     source.buffer = decoded;
-    source.loop = true;
+    source.loop = remaining < durationSec;
 
     const gain = audioCtx.createGain();
     const safeVol = Math.max(0, Math.min(1, volume));
-    const fadeInEnd = Math.min(0.5, durationSec * 0.15);
+    const fadeInEnd = Math.min(Math.max(0.25, fadeInSec), durationSec * 0.2);
     gain.gain.setValueAtTime(0.0001, 0);
     gain.gain.linearRampToValueAtTime(safeVol, fadeInEnd);
 
@@ -81,7 +89,7 @@ async function prepareMixedAudioPcm(
 
     source.connect(gain);
     gain.connect(audioCtx.destination);
-    source.start(0);
+    source.start(0, safeOffset);
 
     const rendered = await audioCtx.startRendering();
     return {
@@ -98,12 +106,13 @@ export async function exportTimelineVideo(params: {
   timeline: VideoProjectTimeline;
   imageSources: Record<string, string>;
   mediaTypes?: Record<string, "image" | "video">;
+  resolutionOverride?: { width: number; height: number };
   onProgress: (percent: number, stage: string) => void;
   signal: AbortSignal;
 }): Promise<ExportResult> {
-  const { timeline, imageSources, mediaTypes, onProgress, signal } = params;
+  const { timeline, imageSources, mediaTypes, resolutionOverride, onProgress, signal } = params;
   const startedAt = performance.now();
-  const { width, height } = timeline.resolution;
+  const { width, height } = resolutionOverride ?? timeline.resolution;
   const fps = timeline.fps;
   const totalFrames = Math.max(1, Math.round(timeline.totalDurationSec * fps));
 
@@ -194,7 +203,9 @@ async function exportWithWebCodecsMp4(params: {
       timeline.music.sourceUrl,
       timeline.totalDurationSec,
       timeline.music.volume,
-      timeline.music.fadeOutSec
+      timeline.music.fadeOutSec,
+      timeline.music.startOffsetSec ?? 0,
+      timeline.music.fadeInSec ?? 0.6
     );
   }
 

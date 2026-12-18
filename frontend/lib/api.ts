@@ -47,6 +47,19 @@ export async function fetchCategories(featuredOnly = false): Promise<Category[]>
   }
 }
 
+export const ARCHIVED_TEMPLATE_IDS = new Set([
+  "vows-trio",
+  "heart-full-of-memories",
+  "memory-carousel",
+]);
+
+export function isPublishedTemplate(t: Template): boolean {
+  return (
+    !ARCHIVED_TEMPLATE_IDS.has(t.id) &&
+    !(t as Template & { archived?: boolean }).archived
+  );
+}
+
 export async function fetchTemplates(params?: {
   occasion?: string;
   trending?: boolean;
@@ -58,9 +71,12 @@ export async function fetchTemplates(params?: {
   }
   const qs = search.toString();
   try {
-    return await fetchJson<Template[]>(`/api/v1/templates${qs ? `?${qs}` : ""}`);
+    const list = await fetchJson<Template[]>(
+      `/api/v1/templates${qs ? `?${qs}` : ""}`
+    );
+    return list.filter(isPublishedTemplate);
   } catch {
-    let templates = fallbackTemplates as Template[];
+    let templates = (fallbackTemplates as Template[]).filter(isPublishedTemplate);
     if (params?.occasion) {
       templates = templates.filter((t) => t.occasion === params.occasion);
     }

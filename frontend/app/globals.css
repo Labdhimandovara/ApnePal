@@ -6,11 +6,11 @@
   --bg-ivory: #FAF6EF;
   --surface-white: #FFFFFF;
   --accent-rose: #EBC6D4;
-  --accent-lavender: #D8C9ED;
+  --accent-lavender: #E8DFF3;
   --accent-blue: #CBD8EE;
-  --primary-plum: #692D50;
-  --primary-plum-hover: #53223F;
-  --text-ink: #302536;
+  --primary-plum: #70518F;
+  --primary-plum-hover: #392C49;
+  --text-ink: #392C49;
   --text-muted: #5B4B63;
   --border-warm: #E6DDD0;
 }
@@ -100,6 +100,18 @@ h1, h2, h3, .font-editorial {
 
 .apne-pressable:active {
   transform: scale(0.97);
+}
+
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+.pb-safe {
+  padding-bottom: max(1rem, env(safe-area-inset-bottom));
 }
 
 @media (prefers-reduced-motion: reduce) {

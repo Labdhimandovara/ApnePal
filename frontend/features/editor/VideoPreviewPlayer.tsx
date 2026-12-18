@@ -111,11 +111,16 @@ export function VideoPreviewPlayer({
     let lastTs = performance.now();
 
     const audio = audioRef.current;
+    const musicStartOffset = Math.max(0, timeline.music.startOffsetSec ?? 0);
     if (audio && timeline.music.sourceUrl) {
+      const safeOffset =
+        audio.duration && isFinite(audio.duration)
+          ? Math.min(musicStartOffset, Math.max(0, audio.duration - 1))
+          : musicStartOffset;
       audio.currentTime =
         audio.duration && isFinite(audio.duration)
-          ? currentTimeRef.current % audio.duration
-          : 0;
+          ? (safeOffset + currentTimeRef.current) % audio.duration
+          : safeOffset;
       audio.play().catch(() => {
         // Autoplay may be blocked until direct interaction; ignore silently
       });
@@ -187,7 +192,7 @@ export function VideoPreviewPlayer({
     currentTimeRef.current = 0;
     if (audioRef.current) {
       audioRef.current.pause();
-      audioRef.current.currentTime = 0;
+      audioRef.current.currentTime = Math.max(0, timeline.music.startOffsetSec ?? 0);
     }
     const canvas = canvasRef.current;
     const ctx = canvas?.getContext("2d");
@@ -200,7 +205,11 @@ export function VideoPreviewPlayer({
     setCurrentTime(value);
     currentTimeRef.current = value;
     if (audioRef.current && audioRef.current.duration) {
-      audioRef.current.currentTime = value % audioRef.current.duration;
+      const startOffset = Math.min(
+        Math.max(0, timeline.music.startOffsetSec ?? 0),
+        Math.max(0, audioRef.current.duration - 1)
+      );
+      audioRef.current.currentTime = (startOffset + value) % audioRef.current.duration;
     }
     const canvas = canvasRef.current;
     const ctx = canvas?.getContext("2d");

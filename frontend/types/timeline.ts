@@ -262,9 +262,13 @@ export interface TimelineMusic {
   sourceUrl: string | null;
   isCustomUpload: boolean;
   volume: number; // 0..1
+  startOffsetSec?: number; // selected start timestamp inside the music track
+  fadeInSec?: number;
   fadeOutSec: number;
   audioDuckingApplied?: boolean;
   originalAudioPreserved?: boolean;
+  originalAudioVolume?: number; // 0..1
+  muteOriginalAudio?: boolean;
   beatMarkersSec: number[];
 }
 
@@ -302,10 +306,17 @@ export interface VideoProjectTimeline {
 export interface MusicTrackOption {
   id: string;
   title: string;
+  artist?: string;
   mood: string;
+  category?: string;
+  categories?: string[];
   durationSec: number;
+  defaultStartSec?: number;
   tempoBpm: number;
   fileUrl: string;
+  sourceUrl?: string;
   licenseNote: string;
+  licenseUrl?: string;
+  attributionRequired?: boolean;
   beatMarkersSec: number[];
 }
