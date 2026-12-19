@@ -60,18 +60,24 @@ export function VideoPreviewPlayer({
   useEffect(() => {
     let cancelled = false;
     setReady(false);
-    preloadTimelineImages(imageSources, mediaTypes).then(async (map) => {
-      if (cancelled) return;
-      imagesRef.current = map;
-      await seekVideosForTime(timeline, currentTimeRef.current, map);
-      if (cancelled) return;
-      setReady(true);
-      const canvas = canvasRef.current;
-      const ctx = canvas?.getContext("2d");
-      if (canvas && ctx) {
-        renderTimelineFrame(ctx, timeline, currentTimeRef.current, map);
-      }
-    });
+    preloadTimelineImages(imageSources, mediaTypes)
+      .then(async (map) => {
+        if (cancelled) return;
+        imagesRef.current = map;
+        await seekVideosForTime(timeline, currentTimeRef.current, map).catch(
+          () => {}
+        );
+        if (cancelled) return;
+        setReady(true);
+        const canvas = canvasRef.current;
+        const ctx = canvas?.getContext("2d");
+        if (canvas && ctx) {
+          renderTimelineFrame(ctx, timeline, currentTimeRef.current, map);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) setReady(true);
+      });
     return () => {
       cancelled = true;
     };
@@ -251,10 +257,10 @@ export function VideoPreviewPlayer({
           className={`relative overflow-hidden rounded-2xl border border-[#E6DDD0] bg-[#FAF6EF] shadow-md ${
             compact
               ? isPortrait
-                ? "max-h-[320px] w-auto"
+                ? "max-h-[300px] w-auto"
                 : "w-full max-w-[420px]"
               : isPortrait
-                ? "max-h-[480px] w-auto"
+                ? "max-h-[42vh] w-auto sm:max-h-[480px]"
                 : "w-full max-w-[640px]"
           }`}
           style={{
@@ -288,7 +294,7 @@ export function VideoPreviewPlayer({
           step={0.05}
           value={currentTime}
           onChange={(e) => handleSeek(parseFloat(e.target.value))}
-          className="h-3 w-full cursor-pointer accent-[#692D50]"
+          className="h-3 w-full cursor-pointer accent-[#70518F]"
         />
         <div className="mt-1.5 flex items-center justify-between text-sm font-medium text-[#5B4B63]">
           <span>{formatTime(currentTime)}</span>
@@ -307,16 +313,16 @@ export function VideoPreviewPlayer({
             type="button"
             onClick={handleTogglePlay}
             disabled={!ready}
-            className="inline-flex min-h-[48px] items-center gap-2 rounded-xl bg-[#692D50] px-5 py-2.5 text-base font-semibold text-white transition-colors hover:bg-[#53223F] disabled:opacity-50"
+            className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl bg-[#70518F] px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-[#392C49] disabled:opacity-50 sm:min-h-[48px] sm:px-5 sm:text-base"
           >
             {isPlaying ? (
               <>
-                <Pause className="h-5 w-5" aria-hidden="true" />
+                <Pause className="h-4 w-4 sm:h-5 sm:w-5" aria-hidden="true" />
                 <span>Pause</span>
               </>
             ) : (
               <>
-                <Play className="h-5 w-5" aria-hidden="true" />
+                <Play className="h-4 w-4 sm:h-5 sm:w-5" aria-hidden="true" />
                 <span>Play</span>
               </>
             )}
@@ -325,7 +331,7 @@ export function VideoPreviewPlayer({
           <button
             type="button"
             onClick={handleRestart}
-            className="inline-flex min-h-[48px] items-center gap-2 rounded-xl border border-[#E6DDD0] bg-[#FAF6EF] px-4 py-2.5 text-base font-medium text-[#302536] hover:border-[#692D50]"
+            className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-[#E6DDD0] bg-[#FAF6EF] px-3.5 py-2 text-sm font-medium text-[#392C49] hover:border-[#70518F] sm:min-h-[48px] sm:px-4 sm:text-base"
           >
             <RotateCcw className="h-4 w-4" aria-hidden="true" />
             <span>Restart</span>
@@ -336,16 +342,16 @@ export function VideoPreviewPlayer({
           <button
             type="button"
             onClick={() => setIsMuted((m) => !m)}
-            className="inline-flex min-h-[48px] items-center gap-2 rounded-xl border border-[#E6DDD0] bg-white px-4 py-2.5 text-base font-medium text-[#302536] hover:border-[#692D50]"
+            className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-[#E6DDD0] bg-white px-3.5 py-2 text-sm font-medium text-[#392C49] hover:border-[#70518F] sm:min-h-[48px] sm:px-4 sm:text-base"
           >
             {isMuted ? (
               <>
-                <VolumeX className="h-5 w-5 text-[#692D50]" aria-hidden="true" />
+                <VolumeX className="h-4 w-4 text-[#70518F] sm:h-5 sm:w-5" aria-hidden="true" />
                 <span>Unmute</span>
               </>
             ) : (
               <>
-                <Volume2 className="h-5 w-5 text-[#692D50]" aria-hidden="true" />
+                <Volume2 className="h-4 w-4 text-[#70518F] sm:h-5 sm:w-5" aria-hidden="true" />
                 <span>Sound On</span>
               </>
             )}
@@ -355,7 +361,7 @@ export function VideoPreviewPlayer({
             <button
               type="button"
               onClick={handleFullscreen}
-              className="inline-flex min-h-[48px] items-center gap-2 rounded-xl border border-[#E6DDD0] bg-white px-4 py-2.5 text-base font-medium text-[#302536] hover:border-[#692D50]"
+              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-[#E6DDD0] bg-white px-3 py-2 text-sm font-medium text-[#392C49] hover:border-[#70518F] sm:min-h-[48px] sm:px-4 sm:text-base"
             >
               <Maximize2 className="h-4 w-4" aria-hidden="true" />
               <span className="hidden sm:inline">Fullscreen</span>

@@ -2,16 +2,28 @@ import type { LocalMediaItem } from "@/types/template";
 
 export const ALLOWED_IMAGE_TYPES = new Set([
   "image/jpeg",
+  "image/jpg",
   "image/png",
   "image/webp",
   "image/gif",
+  "image/heic",
+  "image/heif",
 ]);
 
 export const ALLOWED_VIDEO_TYPES = new Set([
   "video/mp4",
   "video/webm",
   "video/quicktime",
+  "video/x-m4v",
+  "video/3gpp",
 ]);
+
+function safeUuid(): string {
+  if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
+    return crypto.randomUUID();
+  }
+  return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+}
 
 export const MAX_FILE_SIZE_BYTES = 20 * 1024 * 1024; // 20 MB per photo
 export const MAX_VIDEO_SIZE_BYTES = 80 * 1024 * 1024; // 80 MB per video clip
@@ -44,12 +56,19 @@ export function validateAndCreateLocalMedia(
       break;
     }
 
-    const isImage = ALLOWED_IMAGE_TYPES.has(file.type);
-    const isVideo = ALLOWED_VIDEO_TYPES.has(file.type);
+    const lowerType = (file.type || "").toLowerCase();
+    const isImage =
+      ALLOWED_IMAGE_TYPES.has(lowerType) ||
+      (lowerType === "" && /\.(jpe?g|png|webp|gif|heic|heif)$/i.test(file.name)) ||
+      (lowerType.startsWith("image/") && /\.(jpe?g|png|webp|gif|heic|heif)$/i.test(file.name));
+    const isVideo =
+      ALLOWED_VIDEO_TYPES.has(lowerType) ||
+      (lowerType === "" && /\.(mp4|webm|mov|m4v|3gp)$/i.test(file.name)) ||
+      (lowerType.startsWith("video/") && /\.(mp4|webm|mov|m4v|3gp)$/i.test(file.name));
 
     if (!isImage && !isVideo) {
       errors.push(
-        `"${file.name}" was skipped. Please choose a JPG, PNG, WebP photo or an MP4/WebM/MOV video clip.`
+        `"${file.name}" was skipped. Please choose a JPG, PNG, WebP, HEIC photo or an MP4/WebM/MOV video clip.`
       );
       continue;
     }
@@ -63,11 +82,11 @@ export function validateAndCreateLocalMedia(
     }
 
     validItems.push({
-      id: `${file.name}-${file.size}-${crypto.randomUUID()}`,
+      id: `${file.name}-${file.size}-${safeUuid()}`,
       file,
       name: file.name,
       sizeBytes: file.size,
-      mimeType: file.type,
+      mimeType: lowerType || (isVideo ? "video/mp4" : "image/jpeg"),
       previewUrl: URL.createObjectURL(file),
       mediaType: isVideo ? "video" : "image",
       trimStartSec: 0,
@@ -131,11 +150,17 @@ export async function readVideoDuration(url: string): Promise<number | null> {
     const video = document.createElement("video");
     video.preload = "metadata";
     video.muted = true;
+    video.playsInline = true;
+    const timer = setTimeout(() => resolve(null), 2500);
     video.onloadedmetadata = () => {
+      clearTimeout(timer);
       const dur = isFinite(video.duration) ? Number(video.duration.toFixed(2)) : null;
       resolve(dur);
     };
-    video.onerror = () => resolve(null);
+    video.onerror = () => {
+      clearTimeout(timer);
+      resolve(null);
+    };
     video.src = url;
   });
 }

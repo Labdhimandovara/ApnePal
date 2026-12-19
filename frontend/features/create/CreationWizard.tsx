@@ -383,29 +383,41 @@ export function CreationWizard({
 
   const handleFilesAdded = async (fileList: FileList | null) => {
     if (!fileList || fileList.length === 0) return;
-    const { validItems, errors } = validateAndCreateLocalMedia(
-      fileList,
-      photos.length
-    );
-    if (validItems.length > 0) {
-      const enriched = await Promise.all(
-        validItems.map(async (item) => {
-          if (item.mediaType !== "video") return item;
-          const [dur, thumb] = await Promise.all([
-            readVideoDuration(item.previewUrl),
-            extractVideoThumbnail(item.previewUrl),
-          ]);
-          return {
-            ...item,
-            durationSec: dur ?? undefined,
-            trimEndSec: dur ? Math.min(dur, 10) : undefined,
-            thumbnailUrl: thumb ?? undefined,
-          };
-        })
+    try {
+      const { validItems, errors } = validateAndCreateLocalMedia(
+        fileList,
+        photos.length
       );
-      setPhotos((prev) => [...prev, ...enriched]);
+      if (validItems.length > 0) {
+        const enriched = await Promise.all(
+          validItems.map(async (item) => {
+            if (item.mediaType !== "video") return item;
+            try {
+              const [dur, thumb] = await Promise.all([
+                readVideoDuration(item.previewUrl),
+                extractVideoThumbnail(item.previewUrl),
+              ]);
+              return {
+                ...item,
+                durationSec: dur ?? undefined,
+                trimEndSec: dur ? Math.min(dur, 10) : undefined,
+                thumbnailUrl: thumb ?? undefined,
+              };
+            } catch {
+              return item;
+            }
+          })
+        );
+        setPhotos((prev) => [...prev, ...enriched]);
+      }
+      setUploadErrors(errors);
+    } catch {
+      setUploadErrors(["Could not read one of the selected files. Please try again."]);
+    } finally {
+      if (fileInputRef.current) {
+        fileInputRef.current.value = "";
+      }
     }
-    setUploadErrors(errors);
   };
 
   const handleRemovePhoto = (id: string) => {
@@ -1025,7 +1037,7 @@ export function CreationWizard({
                   ref={fileInputRef}
                   type="file"
                   multiple
-                  accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm,video/quicktime"
+                  accept="image/*,video/*"
                   onChange={(e) => handleFilesAdded(e.target.files)}
                   className="sr-only"
                   id="local-photo-input"
@@ -1336,7 +1348,7 @@ export function CreationWizard({
                         {formatFileSize(photo.sizeBytes)}
                       </p>
 
-                      <div className="mt-4 flex items-center justify-between gap-2">
+                      <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
                         <div className="flex gap-1.5">
                           <button
                             type="button"
@@ -1461,8 +1473,8 @@ export function CreationWizard({
           </div>
 
           <div className="grid gap-4 lg:grid-cols-[1.15fr_1fr] lg:items-start lg:gap-6">
-            <div className="space-y-3">
-              <div className="mx-auto max-h-[65vh] w-full max-w-[360px] lg:max-h-none lg:max-w-none">
+            <div className="min-w-0 space-y-3">
+              <div className="mx-auto w-full max-w-[400px] lg:max-w-none">
                 <VideoPreviewPlayer
                   timeline={history.present}
                   imageSources={mediaLookup}
