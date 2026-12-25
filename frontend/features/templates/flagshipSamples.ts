@@ -6,6 +6,22 @@ export interface FlagshipSampleSet {
 }
 
 export const FLAGSHIP_SAMPLE_MEDIA: Record<string, FlagshipSampleSet> = {
+  "year-in-grid": {
+    templateId: "year-in-grid",
+    photos: Array.from({ length: 12 }, (_, i) => ({
+      id: `yig-${i + 1}`,
+      url: `/samples/curated/curated-${String(i + 1).padStart(2, "0")}.jpg`,
+      label: `Month ${i + 1}`,
+    })),
+  },
+  "camera-rewind": {
+    templateId: "camera-rewind",
+    photos: Array.from({ length: 16 }, (_, i) => ({
+      id: `cr-${i + 1}`,
+      url: `/samples/curated/curated-${String(i + 17).padStart(2, "0")}.jpg`,
+      label: `Moment ${i + 1}`,
+    })),
+  },
   "now-streaming": {
     templateId: "now-streaming",
     photos: [

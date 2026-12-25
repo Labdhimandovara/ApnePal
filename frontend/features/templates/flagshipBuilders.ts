@@ -645,6 +645,230 @@ export function buildFlagshipTemplate(params: FlagshipBuildParams): FlagshipBuil
     };
   }
 
+  // 01B2. Year in Grid (year-in-grid) — Sequential JAN..DEC 3x4 monthly grid -> rapid full-screen 2026 RECAP cuts
+  if (styleId === "year-in-grid") {
+    const activeFilter = filterPreset ?? "cinematic";
+    const layers: CompositionLayer[] = [bg("#09090C", dur)];
+    const cursor = createMediaCursor(mediaItems, mediaAnalyses);
+    const sc = (t: number) => Number(((t / 14) * dur).toFixed(2));
+
+    const gridEnd = sc(6.2);
+    const months = ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"];
+    const cols = 3;
+    const rows = 4;
+    const cellW = 0.315;
+    const cellH = 0.225;
+    const gapX = 0.015;
+    const gapY = 0.014;
+    const gridStartX = 0.5 - ((cols * cellW + (cols - 1) * gapX) * 0.5) + cellW * 0.5;
+    const gridStartY = 0.5 - ((rows * cellH + (rows - 1) * gapY) * 0.5) + cellH * 0.5;
+    const stagger = (gridEnd - 1.1) / 12;
+
+    const monthItems: LocalMediaItem[] = [];
+    for (let i = 0; i < 12; i++) {
+      const item = nextMediaItem(cursor);
+      if (!item) break;
+      monthItems.push(item);
+      const col = i % cols;
+      const row = Math.floor(i / cols);
+      const cx = Number((gridStartX + col * (cellW + gapX)).toFixed(3));
+      const cy = Number((gridStartY + row * (cellH + gapY)).toFixed(3));
+      const appearAt = Number((i * stagger).toFixed(2));
+      const span = Math.max(0.4, gridEnd - appearAt);
+
+      layers.push({
+        id: `yig-tile-${i + 1}`,
+        kind: "media",
+        zIndex: 18,
+        startTimeSec: appearAt,
+        endTimeSec: gridEnd,
+        widthNorm: cellW,
+        heightNorm: cellH,
+        mediaId: item.id,
+        frameStyle: "none",
+        mask: "none",
+        filterPreset: activeFilter,
+        filterIntensity,
+        crop: { mode: "cover", focalX: 0.5, focalY: 0.42, scale: 1 },
+        keyframes: [
+          { timeOffsetSec: 0, x: cx, y: cy, scale: 0.86, rotationDeg: 0, opacity: 0, clipProgress: 1, easing: "ease-out-cubic" },
+          { timeOffsetSec: 0.18, x: cx, y: cy, scale: 1.0, rotationDeg: 0, opacity: 1, clipProgress: 1, easing: "ease-out-cubic" },
+          { timeOffsetSec: span, x: cx, y: cy, scale: 1.02, rotationDeg: 0, opacity: 1, clipProgress: 1, easing: "linear" },
+        ],
+      });
+
+      layers.push({
+        id: `yig-label-${i + 1}`,
+        kind: "text",
+        zIndex: 35,
+        startTimeSec: appearAt,
+        endTimeSec: gridEnd,
+        widthNorm: cellW,
+        heightNorm: 0.08,
+        text: months[i],
+        textStyle: { fontFamily: "serif", color: "#FFFFFF", position: "center", animation: "fade-in", sizeScale: 0.55 },
+        keyframes: [
+          { timeOffsetSec: 0, x: cx, y: cy, scale: 0.9, rotationDeg: 0, opacity: 0, clipProgress: 1, easing: "linear" },
+          { timeOffsetSec: 0.18, x: cx, y: cy, scale: 1, rotationDeg: 0, opacity: 0.95, clipProgress: 1, easing: "ease-out-cubic" },
+          { timeOffsetSec: span, x: cx, y: cy, scale: 1, rotationDeg: 0, opacity: 0.95, clipProgress: 1, easing: "linear" },
+        ],
+      });
+    }
+
+    // 6.2s..dur: Rapid full-screen recap cuts
+    const recapCount = Math.max(12, Math.min(24, Math.max(mediaItems.length, 12)));
+    const recapSpan = Math.max(1.5, dur - gridEnd);
+    const slotDur = recapSpan / recapCount;
+    for (let i = 0; i < recapCount; i++) {
+      const item = monthItems[i] ?? nextMediaItem(cursor);
+      if (!item) break;
+      const s = Number((gridEnd + i * slotDur).toFixed(2));
+      const e = Number(Math.min(dur, s + slotDur + 0.04).toFixed(2));
+      const span = Math.max(0.25, e - s);
+      layers.push({
+        id: `yig-full-${i + 1}`,
+        kind: "media",
+        zIndex: 24 + (i % 3),
+        startTimeSec: s,
+        endTimeSec: e,
+        widthNorm: 1,
+        heightNorm: 1,
+        mediaId: item.id,
+        frameStyle: "none",
+        mask: "none",
+        filterPreset: activeFilter,
+        filterIntensity,
+        crop: { mode: "cover", focalX: 0.5, focalY: 0.42, scale: 1 },
+        keyframes: [
+          { timeOffsetSec: 0, x: 0.5, y: 0.5, scale: 1.02, rotationDeg: 0, opacity: 1, clipProgress: 1, easing: "ease-out-cubic" },
+          { timeOffsetSec: span, x: 0.5, y: 0.5, scale: 1.07, rotationDeg: 0, opacity: 1, clipProgress: 1, easing: "linear" },
+        ],
+      });
+    }
+
+    layers.push(
+      titleLayer("yig-recap-title", titleText || "2026 RECAP", gridEnd, dur, "#FFFFFF", 0.5, 1.05, 65)
+    );
+
+    return {
+      compositionLayers: layers,
+      scenes: companionScenes(mediaItems, dur, titleText || "2026 RECAP", gridEnd),
+      totalDurationSec: dur,
+      defaultFilter: activeFilter,
+      flashTimesSec: [],
+    };
+  }
+
+  // 01B3. Camera Rewind (camera-rewind) — Floating progressive collage around centered prompt -> panoramic rewind wall
+  if (styleId === "camera-rewind") {
+    const activeFilter = filterPreset ?? "warm-editorial";
+    const layers: CompositionLayer[] = [bg("#0A0A0D", dur)];
+    const cursor = createMediaCursor(mediaItems, mediaAnalyses);
+    const sc = (t: number) => Number(((t / 14) * dur).toFixed(2));
+
+    const buildEnd = sc(5.6);
+    const floatPositions = [
+      { x: 0.16, y: 0.36, w: 0.22, h: 0.16 },
+      { x: 0.48, y: 0.14, w: 0.22, h: 0.16 },
+      { x: 0.82, y: 0.20, w: 0.24, h: 0.17 },
+      { x: 0.20, y: 0.18, w: 0.22, h: 0.16 },
+      { x: 0.80, y: 0.46, w: 0.24, h: 0.18 },
+      { x: 0.18, y: 0.68, w: 0.24, h: 0.17 },
+      { x: 0.78, y: 0.74, w: 0.24, h: 0.18 },
+      { x: 0.46, y: 0.82, w: 0.24, h: 0.17 },
+      { x: 0.36, y: 0.28, w: 0.22, h: 0.16 },
+      { x: 0.64, y: 0.32, w: 0.22, h: 0.16 },
+      { x: 0.34, y: 0.64, w: 0.22, h: 0.16 },
+      { x: 0.66, y: 0.66, w: 0.22, h: 0.16 },
+      { x: 0.14, y: 0.52, w: 0.20, h: 0.15 },
+      { x: 0.86, y: 0.32, w: 0.20, h: 0.15 },
+      { x: 0.50, y: 0.48, w: 0.24, h: 0.17 },
+      { x: 0.26, y: 0.86, w: 0.22, h: 0.15 },
+    ];
+    const floatStagger = (buildEnd - 0.8) / floatPositions.length;
+
+    for (let i = 0; i < floatPositions.length; i++) {
+      const item = nextMediaItem(cursor);
+      if (!item) break;
+      const pos = floatPositions[i];
+      const s = Number((i * floatStagger).toFixed(2));
+      const span = Math.max(0.4, buildEnd - s);
+      layers.push({
+        id: `cr-float-${i + 1}`,
+        kind: "media",
+        zIndex: 16 + (i % 6),
+        startTimeSec: s,
+        endTimeSec: buildEnd,
+        widthNorm: pos.w,
+        heightNorm: pos.h,
+        mediaId: item.id,
+        frameStyle: "none",
+        mask: "none",
+        filterPreset: activeFilter,
+        filterIntensity,
+        crop: { mode: "cover", focalX: 0.5, focalY: 0.42, scale: 1 },
+        keyframes: [
+          { timeOffsetSec: 0, x: pos.x, y: pos.y + 0.02, scale: 0.72, rotationDeg: 0, opacity: 0, clipProgress: 1, easing: "ease-out-cubic" },
+          { timeOffsetSec: 0.22, x: pos.x, y: pos.y, scale: 1.0, rotationDeg: 0, opacity: 1, clipProgress: 1, easing: "ease-out-cubic" },
+          { timeOffsetSec: span, x: pos.x, y: pos.y, scale: 1.04, rotationDeg: 0, opacity: 1, clipProgress: 1, easing: "linear" },
+        ],
+      });
+    }
+
+    layers.push(
+      titleLayer("cr-intro-title", titleText || "let me grab my camera", 0.15, buildEnd, "#F5D76E", 0.5, 0.92, 55)
+    );
+
+    // 5.6s..dur: Dense 4x5 panoramic rewind wall drifting smoothly
+    const wCols = 4;
+    const wRows = 5;
+    const wallSpan = Math.max(1.5, dur - buildEnd);
+    const tileW = 0.235;
+    const tileH = 0.182;
+    for (let r = 0; r < wRows; r++) {
+      for (let c = 0; c < wCols; c++) {
+        const item = nextMediaItem(cursor);
+        if (!item) break;
+        const idx = r * wCols + c;
+        const cx = 0.13 + c * 0.246;
+        const cy = 0.12 + r * 0.19;
+        const drift = r % 2 === 0 ? -0.025 : 0.025;
+        layers.push({
+          id: `cr-wall-${idx + 1}`,
+          kind: "media",
+          zIndex: 20,
+          startTimeSec: buildEnd,
+          endTimeSec: dur,
+          widthNorm: tileW,
+          heightNorm: tileH,
+          mediaId: item.id,
+          frameStyle: "none",
+          mask: "none",
+          filterPreset: activeFilter,
+          filterIntensity,
+          crop: { mode: "cover", focalX: 0.5, focalY: 0.42, scale: 1 },
+          keyframes: [
+            { timeOffsetSec: 0, x: cx - drift, y: cy, scale: 0.94, rotationDeg: 0, opacity: 0.2, clipProgress: 1, easing: "ease-out-cubic" },
+            { timeOffsetSec: 0.35, x: cx, y: cy, scale: 1.0, rotationDeg: 0, opacity: 1, clipProgress: 1, easing: "ease-out-cubic" },
+            { timeOffsetSec: wallSpan, x: cx + drift, y: cy, scale: 1.03, rotationDeg: 0, opacity: 1, clipProgress: 1, easing: "linear" },
+          ],
+        });
+      }
+    }
+
+    layers.push(
+      titleLayer("cr-rewind-title", closingText || "rewind 2026", buildEnd + 0.15, dur, "#FFFFFF", 0.5, 1.15, 65)
+    );
+
+    return {
+      compositionLayers: layers,
+      scenes: companionScenes(mediaItems, dur, titleText || "let me grab my camera", buildEnd),
+      totalDurationSec: dur,
+      defaultFilter: activeFilter,
+      flashTimesSec: [],
+    };
+  }
+
   // 01C. Rolling Stack (rolling-stack) — Exact continuous upward-scrolling 3-panel stack + centered title
   if (styleId === "rolling-stack") {
     const activeFilter = filterPreset ?? "warm-editorial";

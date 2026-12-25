@@ -37,6 +37,8 @@ export interface CoverGenerationResult {
  */
 export const DEVELOPER_COVER_TIMESTAMP_OVERRIDES: Record<string, number> = {
   "now-streaming": 6.5,
+  "year-in-grid": 5.8,
+  "camera-rewind": 8.0,
   "flash-recap": 3.0,
   "sunlit-days": 13.3,
   "vows-trio": 5.5,

@@ -1,5 +1,117 @@
 ﻿[
     {
+        "id":  "year-in-grid",
+        "name":  "Year in Grid",
+        "occasion":  "custom",
+        "mood":  "Monthly Grid \u0026 Fast Recap",
+        "description":  "Sequential JAN-to-DEC 3x4 monthly grid reveal followed by rapid full-screen recap cuts.",
+        "preview_asset":  "/templates/year-in-grid/cover.webp",
+        "preview_video_url":  "/templates/year-in-grid/preview.mp4",
+        "accent_color":  "#E8DFF3",
+        "min_photos":  6,
+        "recommended_photos":  12,
+        "max_photos":  48,
+        "suggested_duration_sec":  14,
+        "aspect_ratio":  "9:16",
+        "is_trending":  true,
+        "scenes":  [
+                       {
+                           "id":  "grid",
+                           "duration_sec":  6,
+                           "animation":  "pop-in",
+                           "text_overlay_hint":  "JAN - DEC",
+                           "role":  "collage",
+                           "title":  "Monthly Grid",
+                           "transition":  "fade"
+                       },
+                       {
+                           "id":  "recap",
+                           "duration_sec":  8,
+                           "animation":  "zoom-in",
+                           "text_overlay_hint":  "2026 RECAP",
+                           "role":  "photo",
+                           "title":  "Full-Screen Recap",
+                           "transition":  "hard-cut"
+                       }
+                   ],
+        "animation_settings":  {
+                                   "pacing":  "lively",
+                                   "motion_style":  "cinematic-zoom",
+                                   "ken_burns_intensity":  "medium"
+                               },
+        "adaptive_behaviour":  {
+                                   "min_photos":  6,
+                                   "max_photos":  48,
+                                   "recommended_photos":  12,
+                                   "collage_fallback":  true
+                               },
+        "music_metadata":  {
+                               "beat_sync_enabled":  true,
+                               "mood":  "Nostalgic Indie",
+                               "suggested_track_title":  "Nostalgic Melody",
+                               "tempo_bpm":  92
+                           },
+        "guided_photo_instructions":  [
+
+                                      ]
+    },
+    {
+        "id":  "camera-rewind",
+        "name":  "Camera Rewind",
+        "occasion":  "custom",
+        "mood":  "Floating Collage \u0026 Rewind Wall",
+        "description":  "Progressive floating photo collage around a centered prompt that opens into a panoramic rewind wall.",
+        "preview_asset":  "/templates/camera-rewind/cover.webp",
+        "preview_video_url":  "/templates/camera-rewind/preview.mp4",
+        "accent_color":  "#F5D76E",
+        "min_photos":  8,
+        "recommended_photos":  20,
+        "max_photos":  60,
+        "suggested_duration_sec":  14,
+        "aspect_ratio":  "9:16",
+        "is_trending":  true,
+        "scenes":  [
+                       {
+                           "id":  "float",
+                           "duration_sec":  6,
+                           "animation":  "pop-in",
+                           "text_overlay_hint":  "let me grab my camera",
+                           "role":  "collage",
+                           "title":  "Grab My Camera",
+                           "transition":  "fade"
+                       },
+                       {
+                           "id":  "wall",
+                           "duration_sec":  8,
+                           "animation":  "ken-burns",
+                           "text_overlay_hint":  "rewind 2026",
+                           "role":  "collage",
+                           "title":  "Rewind Wall",
+                           "transition":  "cross-dissolve"
+                       }
+                   ],
+        "animation_settings":  {
+                                   "pacing":  "lively",
+                                   "motion_style":  "cinematic-zoom",
+                                   "ken_burns_intensity":  "medium"
+                               },
+        "adaptive_behaviour":  {
+                                   "min_photos":  8,
+                                   "max_photos":  60,
+                                   "recommended_photos":  20,
+                                   "collage_fallback":  true
+                               },
+        "music_metadata":  {
+                               "beat_sync_enabled":  true,
+                               "mood":  "Upbeat",
+                               "suggested_track_title":  "Path To Victory (Optimistic)",
+                               "tempo_bpm":  112
+                           },
+        "guided_photo_instructions":  [
+
+                                      ]
+    },
+    {
         "id":  "now-streaming",
         "name":  "Now Streaming",
         "occasion":  "custom",

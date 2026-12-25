@@ -534,7 +534,11 @@ export class ReferenceAnalysisEngine {
         });
       }
 
-      const contentRegion = detectReferenceContentRegion(rawFrames, vw, vh);
+      const regionFrames =
+        rawFrames.length > 6
+          ? rawFrames.slice(Math.floor(rawFrames.length * 0.15))
+          : rawFrames;
+      const contentRegion = detectReferenceContentRegion(regionFrames, vw, vh);
       const effectiveAspect: AspectRatio = contentRegion.contentAspectRatio;
       const croppedFrames = rawFrames.map((rf) =>
         cropImageDataToRegion(rf, contentRegion.contentBox)

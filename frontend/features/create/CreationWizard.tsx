@@ -205,6 +205,7 @@ export function CreationWizard({
   const [refProgress, setRefProgress] = useState(0);
   const [refStage, setRefStage] = useState("");
   const [refError, setRefError] = useState<string | null>(null);
+  const [localBlueprint, setLocalBlueprint] = useState<typeof session extends { referenceBlueprint?: infer B } ? B : any>(session?.referenceBlueprint ?? null);
 
   const handleReferenceSelected = async (files: FileList | null) => {
     if (!files || files.length === 0) return;
@@ -233,10 +234,12 @@ export function CreationWizard({
           setRefStage(p.message);
         },
       });
-      session?.setReferenceBlueprint({
+      const finalBp = {
         ...blueprint,
-        recreationMode: blueprint.recreationMode || "match_reference",
-      });
+        recreationMode: blueprint.recreationMode || ("match_reference" as const),
+      };
+      setLocalBlueprint(finalBp);
+      session?.setReferenceBlueprint(finalBp);
       setRefProgress(100);
       setRefStage("Layout & clips extracted!");
     } catch (err) {
@@ -530,7 +533,7 @@ export function CreationWizard({
   };
 
   const handleGenerateVideo = async () => {
-    const activeBlueprint = session?.referenceBlueprint ?? null;
+    const activeBlueprint = localBlueprint ?? session?.referenceBlueprint ?? null;
     if ((!selectedTemplate && !activeBlueprint) || photos.length === 0) return;
 
     const isMatchReference =
@@ -792,7 +795,8 @@ export function CreationWizard({
           <div className="mb-5 flex flex-wrap gap-2">
             <button
               type="button"
-              onClick={() => { setMethod("template"); session?.setReferenceBlueprint(null); }}
+              onClick={() => { setMethod("template"); setLocalBlueprint(null);
+      session?.setReferenceBlueprint(null); }}
               className={`min-h-[42px] rounded-full px-4 text-sm font-semibold transition-colors ${
                 method !== "reference"
                   ? "bg-[#392C49] text-white"
@@ -1580,7 +1584,7 @@ export function CreationWizard({
             <button
               type="button"
               onClick={handleGenerateVideo}
-              disabled={photos.length === 0 || (!selectedTemplate && !session?.referenceBlueprint)}
+              disabled={photos.length === 0 || (!selectedTemplate && !localBlueprint && !session?.referenceBlueprint)}
               className="inline-flex min-h-[56px] items-center gap-2.5 rounded-2xl bg-[#70518F] px-9 py-3.5 text-lg font-semibold text-white shadow-sm transition-colors hover:bg-[#392C49] disabled:cursor-not-allowed disabled:opacity-50"
             >
               <Film className="h-5 w-5" aria-hidden="true" />
@@ -1591,7 +1595,7 @@ export function CreationWizard({
       )}
 
       {/* STEP 4: Live Preview, Conversational Changes & Download */}
-      {step === "studio" && history && (selectedTemplate || session?.referenceBlueprint) && (
+      {step === "studio" && history && (selectedTemplate || localBlueprint || session?.referenceBlueprint) && (
         <section
           aria-labelledby="step-studio-heading"
           className="apne-fade-slide space-y-6"

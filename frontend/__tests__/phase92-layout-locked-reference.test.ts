@@ -113,6 +113,8 @@ describe("Phase 9.2 Layout-Locked Reference Recreation & Template Renames", () =
       "beige-grid": "Beige Minimal",
       "noir-editorial": "Noir Editorial",
       "now-streaming": "Now Streaming",
+      "year-in-grid": "Year in Grid",
+      "camera-rewind": "Camera Rewind",
       "flash-recap": "Flash Recap",
       "sunlit-days": "Sunlit Days",
       "vows-trio": "Vows & Trio",

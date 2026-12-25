@@ -65,6 +65,8 @@ export function classifyCreativeCategories(tpl: Template): CreativeCategoryId[] 
     text.includes("flash") ||
     text.includes("fast") ||
     text.includes("rolling") ||
+    text.includes("year-in-grid") ||
+    text.includes("camera-rewind") ||
     text.includes("dump")
   ) {
     cats.push("fast-cuts");

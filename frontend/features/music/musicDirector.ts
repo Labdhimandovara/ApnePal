@@ -9,6 +9,12 @@ const STYLE_OCCASION_MUSIC_MAP: Record<string, Record<string, string>> = {
   "now-streaming": {
     default: "cinematic-instrumental",
   },
+  "year-in-grid": {
+    default: "nostalgic-indie",
+  },
+  "camera-rewind": {
+    default: "upbeat-celebration",
+  },
   "sunlit-days": {
     default: "summer-breeze-guitar",
   },

@@ -192,6 +192,8 @@ export function recalculateSceneTimings(
 
 export const FLAGSHIP_12_IDS = new Set([
   "now-streaming",
+  "year-in-grid",
+  "camera-rewind",
   "beyond-the-frame",
   "memoir",
   "rolling-stack",
