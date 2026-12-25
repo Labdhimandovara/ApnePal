@@ -487,18 +487,21 @@ export function buildFlagshipTemplate(params: FlagshipBuildParams): FlagshipBuil
       ],
     });
 
-    // 2. "Who's watching?" 4 rounded-square profile tiles (tile 1 zooms to center)
+    // 2. "Who's watching?" 4 rounded-square profile tiles (cursor clicks tile 2 -> others vanish -> tile 2 zooms to center)
     const profileXs = [0.16, 0.386, 0.613, 0.84];
     for (let i = 0; i < 4; i++) {
       const item = nextMediaItem(cursor);
       if (!item) continue;
       const isSelected = i === 1;
+      const tileEnd = isSelected
+        ? profileEnd
+        : Number((profileStart + selectAt).toFixed(2));
       layers.push({
         id: `stream-profile-${i + 1}`,
         kind: "media",
         zIndex: isSelected ? 26 : 22,
         startTimeSec: profileStart,
-        endTimeSec: profileEnd,
+        endTimeSec: tileEnd,
         widthNorm: 0.19,
         heightNorm: 0.11,
         mediaId: item.id,
@@ -517,14 +520,14 @@ export function buildFlagshipTemplate(params: FlagshipBuildParams): FlagshipBuil
               { timeOffsetSec: 0, x: profileXs[i], y: 0.48, scale: 0.9, rotationDeg: 0, opacity: 0, clipProgress: 1, easing: "ease-out-cubic" },
               { timeOffsetSec: 0.3, x: profileXs[i], y: 0.48, scale: 1, rotationDeg: 0, opacity: 1, clipProgress: 1, easing: "ease-out-cubic" },
               { timeOffsetSec: selectAt, x: profileXs[i], y: 0.48, scale: 1.04, rotationDeg: 0, opacity: 1, clipProgress: 1, easing: "ease-out-cubic" },
-              { timeOffsetSec: Math.min(profileSpan - 0.2, selectAt + 0.45), x: 0.5, y: 0.46, scale: 1.38, rotationDeg: 0, opacity: 1, clipProgress: 1, easing: "ease-out-cubic" },
-              { timeOffsetSec: profileSpan, x: 0.5, y: 0.46, scale: 1.42, rotationDeg: 0, opacity: 0, clipProgress: 1, easing: "linear" },
+              { timeOffsetSec: Math.min(profileSpan - 0.2, selectAt + 0.45), x: 0.5, y: 0.46, scale: 1.42, rotationDeg: 0, opacity: 1, clipProgress: 1, easing: "ease-out-cubic" },
+              { timeOffsetSec: profileSpan, x: 0.5, y: 0.46, scale: 1.46, rotationDeg: 0, opacity: 0, clipProgress: 1, easing: "linear" },
             ]
           : [
               { timeOffsetSec: 0, x: profileXs[i], y: 0.48, scale: 0.9, rotationDeg: 0, opacity: 0, clipProgress: 1, easing: "ease-out-cubic" },
               { timeOffsetSec: 0.3, x: profileXs[i], y: 0.48, scale: 1, rotationDeg: 0, opacity: 1, clipProgress: 1, easing: "ease-out-cubic" },
-              { timeOffsetSec: selectAt, x: profileXs[i], y: 0.48, scale: 1, rotationDeg: 0, opacity: 1, clipProgress: 1, easing: "ease-out-cubic" },
-              { timeOffsetSec: Math.min(profileSpan, selectAt + 0.3), x: profileXs[i], y: 0.48, scale: 0.9, rotationDeg: 0, opacity: 0, clipProgress: 1, easing: "linear" },
+              { timeOffsetSec: Math.max(0.32, selectAt - 0.08), x: profileXs[i], y: 0.48, scale: 1, rotationDeg: 0, opacity: 1, clipProgress: 1, easing: "linear" },
+              { timeOffsetSec: selectAt, x: profileXs[i], y: 0.48, scale: 0.95, rotationDeg: 0, opacity: 0, clipProgress: 1, easing: "linear" },
             ],
       });
     }

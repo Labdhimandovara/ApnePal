@@ -1560,6 +1560,40 @@ export function renderTimelineFrame(
   drawSingleScene(ctx, activeScene, localTime, width, height, images);
 }
 
+function drawPointerCursor(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  scale = 1,
+  clickRing = 0
+) {
+  ctx.save();
+  ctx.translate(x, y);
+  if (clickRing > 0) {
+    ctx.strokeStyle = `rgba(255,255,255,${Math.max(0, 1 - clickRing)})`;
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.arc(0, 0, 8 + clickRing * 18, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+  ctx.scale(scale, scale);
+  ctx.beginPath();
+  ctx.moveTo(0, 0);
+  ctx.lineTo(0, 22);
+  ctx.lineTo(6, 17);
+  ctx.lineTo(11, 26);
+  ctx.lineTo(14.5, 24.5);
+  ctx.lineTo(9.5, 15.5);
+  ctx.lineTo(16.5, 15);
+  ctx.closePath();
+  ctx.fillStyle = "#FFFFFF";
+  ctx.strokeStyle = "#0B0B0E";
+  ctx.lineWidth = 1.8;
+  ctx.fill();
+  ctx.stroke();
+  ctx.restore();
+}
+
 function drawStreamingIntroLayer(
   ctx: CanvasRenderingContext2D,
   width: number,
@@ -1569,48 +1603,87 @@ function drawStreamingIntroLayer(
   const bandTop = height * 0.25;
   const bandH = height * 0.48;
 
-  // Phase 1 (0..0.28): crimson vertical beam grows; Phase 2 (0.28..0.78): spectrum streaks expand; Phase 3: collapse/fade
-  const expand =
-    progress < 0.28
-      ? 0.04 + (progress / 0.28) * 0.14
-      : progress < 0.78
-        ? 0.18 + ((progress - 0.28) / 0.5) * 0.82
-        : 1.0 - ((progress - 0.78) / 0.22) * 0.94;
-  const alpha = progress > 0.85 ? Math.max(0, 1 - (progress - 0.85) / 0.15) : 1;
+  // Phase 1 (0..0.44): Iconic glowing crimson 3D ribbon "N" scales up and dissolves into light streaks
+  if (progress < 0.48) {
+    const nAlpha = progress < 0.34 ? Math.min(1, progress / 0.1) : Math.max(0, 1 - (progress - 0.34) / 0.14);
+    const nScale = 0.88 + progress * 0.55;
+    const nw = width * 0.22;
+    const nh = height * 0.20;
+    const legW = nw * 0.28;
 
-  ctx.save();
-  ctx.globalAlpha = alpha;
-  const colors = [
-    "#E50914",
-    "#FF3B30",
-    "#FF9500",
-    "#FFCC00",
-    "#34C759",
-    "#00C7BE",
-    "#007AFF",
-    "#5856D6",
-    "#AF52DE",
-    "#FF2D55",
-    "#FFFFFF",
-  ];
-  const streakCount = 32;
-  const spreadW = width * Math.max(0.05, expand);
-  const startX = (width - spreadW) * 0.5;
+    ctx.save();
+    ctx.globalAlpha = nAlpha;
+    ctx.translate(width * 0.5, height * 0.49);
+    ctx.scale(nScale, nScale);
 
-  for (let i = 0; i < streakCount; i++) {
-    const ratio = i / (streakCount - 1);
-    const sx = startX + ratio * spreadW;
-    const sw = Math.max(2, (spreadW / streakCount) * (0.45 + ((i * 7) % 5) * 0.18));
-    const col = progress < 0.26 ? "#E50914" : colors[(i * 3) % colors.length];
-    const grad = ctx.createLinearGradient(sx, bandTop, sx, bandTop + bandH);
-    grad.addColorStop(0, "rgba(0,0,0,0)");
-    grad.addColorStop(0.18, col);
-    grad.addColorStop(0.82, col);
-    grad.addColorStop(1, "rgba(0,0,0,0)");
-    ctx.fillStyle = grad;
-    ctx.fillRect(sx - sw * 0.5, bandTop, sw, bandH);
+    // Left vertical leg
+    ctx.fillStyle = "#B20710";
+    ctx.fillRect(-nw * 0.5, -nh * 0.5, legW, nh);
+    // Right vertical leg
+    ctx.fillRect(nw * 0.5 - legW, -nh * 0.5, legW, nh);
+
+    // Diagonal bright crimson ribbon with subtle shadow
+    ctx.shadowColor = "rgba(0,0,0,0.65)";
+    ctx.shadowBlur = 14;
+    ctx.fillStyle = "#E50914";
+    ctx.beginPath();
+    ctx.moveTo(-nw * 0.5, -nh * 0.5);
+    ctx.lineTo(-nw * 0.5 + legW, -nh * 0.5);
+    ctx.lineTo(nw * 0.5, nh * 0.5);
+    ctx.lineTo(nw * 0.5 - legW, nh * 0.5);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
   }
-  ctx.restore();
+
+  // Phase 2 (0.28..1.0): Vertical multi-color cinema light streaks expand & fade out
+  if (progress >= 0.24) {
+    const streakP = (progress - 0.24) / 0.76;
+    const expand =
+      streakP < 0.65
+        ? 0.10 + (streakP / 0.65) * 0.90
+        : 1.0 - ((streakP - 0.65) / 0.35) * 0.92;
+    const alpha =
+      streakP < 0.15
+        ? streakP / 0.15
+        : streakP > 0.75
+          ? Math.max(0, 1 - (streakP - 0.75) / 0.25)
+          : 1;
+
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    const colors = [
+      "#E50914",
+      "#FF3B30",
+      "#FF9500",
+      "#FFCC00",
+      "#34C759",
+      "#00C7BE",
+      "#007AFF",
+      "#5856D6",
+      "#AF52DE",
+      "#FF2D55",
+      "#FFFFFF",
+    ];
+    const streakCount = 32;
+    const spreadW = width * Math.max(0.05, expand);
+    const startX = (width - spreadW) * 0.5;
+
+    for (let i = 0; i < streakCount; i++) {
+      const ratio = i / (streakCount - 1);
+      const sx = startX + ratio * spreadW;
+      const sw = Math.max(2, (spreadW / streakCount) * (0.45 + ((i * 7) % 5) * 0.18));
+      const col = colors[(i * 3) % colors.length];
+      const grad = ctx.createLinearGradient(sx, bandTop, sx, bandTop + bandH);
+      grad.addColorStop(0, "rgba(0,0,0,0)");
+      grad.addColorStop(0.18, col);
+      grad.addColorStop(0.82, col);
+      grad.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = grad;
+      ctx.fillRect(sx - sw * 0.5, bandTop, sw, bandH);
+    }
+    ctx.restore();
+  }
 }
 
 function drawStreamingProfileHudLayer(
@@ -1646,6 +1719,14 @@ function drawStreamingProfileHudLayer(
     ctx.fillStyle = "rgba(245,245,247,0.48)";
     ctx.font = `600 ${Math.round(width * 0.02)}px system-ui, -apple-system, sans-serif`;
     ctx.fillText(subtitle || "MEMORIES FAVORITE", width * 0.5, height * 0.62);
+
+    // Animated white pointer cursor gliding onto tile #2 (2024) and clicking it
+    const moveP = Math.max(0, Math.min(1, (localTime - 0.35) / Math.max(0.4, selectStart - 0.45)));
+    const curX = width * (0.62 + (0.39 - 0.62) * moveP);
+    const curY = height * (0.63 + (0.49 - 0.63) * moveP);
+    const clickP = localTime >= selectStart - 0.15 ? Math.min(1, (localTime - (selectStart - 0.15)) / 0.25) : 0;
+    const curScale = (width / 540) * (clickP > 0 && clickP < 0.5 ? 0.85 : 1);
+    drawPointerCursor(ctx, curX, curY, curScale, clickP);
   }
 
   // Loading spinner under zoomed profile tile
@@ -1750,6 +1831,13 @@ function drawStreamingHeroHudLayer(
   ctx.textAlign = "center";
   ctx.font = `600 ${Math.round(width * 0.024)}px system-ui, sans-serif`;
   ctx.fillText("↓  Download", padX + playW + width * 0.025 + dlW * 0.5, btnY + btnH * 0.5 + 1);
+
+  // Pointer cursor hovering & clicking Play button
+  const heroCurP = Math.max(0, Math.min(1, (localTime - span * 0.35) / Math.max(0.4, span * 0.42)));
+  const hCurX = padX + playW * (1.5 - 0.95 * heroCurP);
+  const hCurY = btnY + btnH * (1.9 - 1.35 * heroCurP);
+  const hClickP = localTime > span * 0.78 ? Math.min(1, (localTime - span * 0.78) / 0.22) : 0;
+  drawPointerCursor(ctx, hCurX, hCurY, (width / 540) * (hClickP > 0 && hClickP < 0.5 ? 0.85 : 1), hClickP);
 
   ctx.restore();
 }
