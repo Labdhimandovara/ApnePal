@@ -645,7 +645,7 @@ export function buildFlagshipTemplate(params: FlagshipBuildParams): FlagshipBuil
     };
   }
 
-  // 01B2. Year in Grid (year-in-grid) — Sequential JAN..DEC 3x4 monthly grid -> rapid full-screen 2026 RECAP cuts
+  // 01B2. Year in Grid (year-in-grid) — Exact edge-to-edge JAN..DEC 3x4 monthly grid -> rapid full-screen 2-line 2026 / RECAP cuts
   if (styleId === "year-in-grid") {
     const activeFilter = filterPreset ?? "cinematic";
     const layers: CompositionLayer[] = [bg("#09090C", dur)];
@@ -656,13 +656,13 @@ export function buildFlagshipTemplate(params: FlagshipBuildParams): FlagshipBuil
     const months = ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"];
     const cols = 3;
     const rows = 4;
-    const cellW = 0.315;
-    const cellH = 0.225;
-    const gapX = 0.015;
-    const gapY = 0.014;
+    const cellW = 0.326;
+    const cellH = 0.242;
+    const gapX = 0.008;
+    const gapY = 0.008;
     const gridStartX = 0.5 - ((cols * cellW + (cols - 1) * gapX) * 0.5) + cellW * 0.5;
     const gridStartY = 0.5 - ((rows * cellH + (rows - 1) * gapY) * 0.5) + cellH * 0.5;
-    const stagger = (gridEnd - 1.1) / 12;
+    const stagger = (gridEnd - 0.9) / 12;
 
     const monthItems: LocalMediaItem[] = [];
     for (let i = 0; i < 12; i++) {
@@ -691,8 +691,8 @@ export function buildFlagshipTemplate(params: FlagshipBuildParams): FlagshipBuil
         filterIntensity,
         crop: { mode: "cover", focalX: 0.5, focalY: 0.42, scale: 1 },
         keyframes: [
-          { timeOffsetSec: 0, x: cx, y: cy, scale: 0.86, rotationDeg: 0, opacity: 0, clipProgress: 1, easing: "ease-out-cubic" },
-          { timeOffsetSec: 0.18, x: cx, y: cy, scale: 1.0, rotationDeg: 0, opacity: 1, clipProgress: 1, easing: "ease-out-cubic" },
+          { timeOffsetSec: 0, x: cx, y: cy, scale: 0.92, rotationDeg: 0, opacity: 0, clipProgress: 1, easing: "ease-out-cubic" },
+          { timeOffsetSec: 0.16, x: cx, y: cy, scale: 1.0, rotationDeg: 0, opacity: 1, clipProgress: 1, easing: "ease-out-cubic" },
           { timeOffsetSec: span, x: cx, y: cy, scale: 1.02, rotationDeg: 0, opacity: 1, clipProgress: 1, easing: "linear" },
         ],
       });
@@ -706,16 +706,16 @@ export function buildFlagshipTemplate(params: FlagshipBuildParams): FlagshipBuil
         widthNorm: cellW,
         heightNorm: 0.08,
         text: months[i],
-        textStyle: { fontFamily: "serif", color: "#FFFFFF", position: "center", animation: "fade-in", sizeScale: 0.55 },
+        textStyle: { fontFamily: "serif", color: "#FFFFFF", position: "center", animation: "fade-in", sizeScale: 0.62 },
         keyframes: [
-          { timeOffsetSec: 0, x: cx, y: cy, scale: 0.9, rotationDeg: 0, opacity: 0, clipProgress: 1, easing: "linear" },
-          { timeOffsetSec: 0.18, x: cx, y: cy, scale: 1, rotationDeg: 0, opacity: 0.95, clipProgress: 1, easing: "ease-out-cubic" },
-          { timeOffsetSec: span, x: cx, y: cy, scale: 1, rotationDeg: 0, opacity: 0.95, clipProgress: 1, easing: "linear" },
+          { timeOffsetSec: 0, x: cx, y: cy, scale: 0.92, rotationDeg: 0, opacity: 0, clipProgress: 1, easing: "linear" },
+          { timeOffsetSec: 0.16, x: cx, y: cy, scale: 1, rotationDeg: 0, opacity: 0.98, clipProgress: 1, easing: "ease-out-cubic" },
+          { timeOffsetSec: span, x: cx, y: cy, scale: 1, rotationDeg: 0, opacity: 0.98, clipProgress: 1, easing: "linear" },
         ],
       });
     }
 
-    // 6.2s..dur: Rapid full-screen recap cuts
+    // 6.2s..dur: Rapid full-screen recap cuts with 2-line "2026 / RECAP"
     const recapCount = Math.max(12, Math.min(24, Math.max(mediaItems.length, 12)));
     const recapSpan = Math.max(1.5, dur - gridEnd);
     const slotDur = recapSpan / recapCount;
@@ -746,8 +746,12 @@ export function buildFlagshipTemplate(params: FlagshipBuildParams): FlagshipBuil
       });
     }
 
+    const recapMain = titleText?.trim() || "RECAP";
     layers.push(
-      titleLayer("yig-recap-title", titleText || "2026 RECAP", gridEnd, dur, "#FFFFFF", 0.5, 1.05, 65)
+      titleLayer("yig-recap-year", "2026", gridEnd, dur, "#FFFFFF", 0.465, 0.72, 65)
+    );
+    layers.push(
+      titleLayer("yig-recap-title", recapMain, gridEnd, dur, "#FFFFFF", 0.515, 1.18, 65)
     );
 
     return {
@@ -759,7 +763,7 @@ export function buildFlagshipTemplate(params: FlagshipBuildParams): FlagshipBuil
     };
   }
 
-  // 01B3. Camera Rewind (camera-rewind) — Floating progressive collage around centered prompt -> panoramic rewind wall
+  // 01B3. Camera Rewind (camera-rewind) — Floating collage around clear centered "let me grab / my camera / wait" -> 5x5 curved panoramic "rewind / 2026" wall
   if (styleId === "camera-rewind") {
     const activeFilter = filterPreset ?? "warm-editorial";
     const layers: CompositionLayer[] = [bg("#0A0A0D", dur)];
@@ -767,23 +771,24 @@ export function buildFlagshipTemplate(params: FlagshipBuildParams): FlagshipBuil
     const sc = (t: number) => Number(((t / 14) * dur).toFixed(2));
 
     const buildEnd = sc(5.6);
+    // Keep center zone (x: 0.30..0.70, y: 0.42..0.58) open so "let me grab / my camera / wait" is always crisp
     const floatPositions = [
-      { x: 0.16, y: 0.36, w: 0.22, h: 0.16 },
-      { x: 0.48, y: 0.14, w: 0.22, h: 0.16 },
-      { x: 0.82, y: 0.20, w: 0.24, h: 0.17 },
-      { x: 0.20, y: 0.18, w: 0.22, h: 0.16 },
-      { x: 0.80, y: 0.46, w: 0.24, h: 0.18 },
-      { x: 0.18, y: 0.68, w: 0.24, h: 0.17 },
-      { x: 0.78, y: 0.74, w: 0.24, h: 0.18 },
-      { x: 0.46, y: 0.82, w: 0.24, h: 0.17 },
-      { x: 0.36, y: 0.28, w: 0.22, h: 0.16 },
-      { x: 0.64, y: 0.32, w: 0.22, h: 0.16 },
-      { x: 0.34, y: 0.64, w: 0.22, h: 0.16 },
-      { x: 0.66, y: 0.66, w: 0.22, h: 0.16 },
-      { x: 0.14, y: 0.52, w: 0.20, h: 0.15 },
-      { x: 0.86, y: 0.32, w: 0.20, h: 0.15 },
-      { x: 0.50, y: 0.48, w: 0.24, h: 0.17 },
-      { x: 0.26, y: 0.86, w: 0.22, h: 0.15 },
+      { x: 0.16, y: 0.34, w: 0.21, h: 0.15 },
+      { x: 0.48, y: 0.13, w: 0.21, h: 0.15 },
+      { x: 0.82, y: 0.18, w: 0.22, h: 0.16 },
+      { x: 0.19, y: 0.16, w: 0.21, h: 0.15 },
+      { x: 0.82, y: 0.44, w: 0.22, h: 0.17 },
+      { x: 0.18, y: 0.68, w: 0.22, h: 0.16 },
+      { x: 0.80, y: 0.72, w: 0.22, h: 0.17 },
+      { x: 0.48, y: 0.84, w: 0.22, h: 0.16 },
+      { x: 0.35, y: 0.26, w: 0.20, h: 0.15 },
+      { x: 0.66, y: 0.29, w: 0.20, h: 0.15 },
+      { x: 0.34, y: 0.68, w: 0.20, h: 0.15 },
+      { x: 0.66, y: 0.69, w: 0.20, h: 0.15 },
+      { x: 0.14, y: 0.51, w: 0.19, h: 0.14 },
+      { x: 0.86, y: 0.31, w: 0.19, h: 0.14 },
+      { x: 0.24, y: 0.85, w: 0.21, h: 0.14 },
+      { x: 0.76, y: 0.87, w: 0.21, h: 0.14 },
     ];
     const floatStagger = (buildEnd - 0.8) / floatPositions.length;
 
@@ -816,23 +821,33 @@ export function buildFlagshipTemplate(params: FlagshipBuildParams): FlagshipBuil
     }
 
     layers.push(
-      titleLayer("cr-intro-title", titleText || "let me grab my camera", 0.15, buildEnd, "#F5D76E", 0.5, 0.92, 55)
+      titleLayer("cr-intro-top", "let me grab", 0.12, buildEnd, "#FAF6EF", 0.455, 0.58, 60)
+    );
+    layers.push(
+      titleLayer("cr-intro-main", titleText || "my camera", 0.15, buildEnd, "#F5D76E", 0.50, 1.05, 60)
+    );
+    layers.push(
+      titleLayer("cr-intro-sub", "wait", 0.25, buildEnd, "#FAF6EF", 0.542, 0.52, 60)
     );
 
-    // 5.6s..dur: Dense 4x5 panoramic rewind wall drifting smoothly
-    const wCols = 4;
+    // 5.6s..dur: Curved 5x5 panoramic rewind wall (25 tiles with curved perspective & horizontal drift)
+    const wCols = 5;
     const wRows = 5;
     const wallSpan = Math.max(1.5, dur - buildEnd);
-    const tileW = 0.235;
-    const tileH = 0.182;
+    const tileW = 0.188;
+    const tileH = 0.178;
     for (let r = 0; r < wRows; r++) {
       for (let c = 0; c < wCols; c++) {
         const item = nextMediaItem(cursor);
         if (!item) break;
         const idx = r * wCols + c;
-        const cx = 0.13 + c * 0.246;
-        const cy = 0.12 + r * 0.19;
-        const drift = r % 2 === 0 ? -0.025 : 0.025;
+        const colNorm = c - 2; // -2..2
+        const rowNorm = r - 2; // -2..2
+        const cx = 0.5 + colNorm * 0.198;
+        const curveBowY = (Math.abs(colNorm) * Math.abs(colNorm)) * (rowNorm * -0.004);
+        const cy = 0.5 + rowNorm * 0.188 + curveBowY;
+        const skewYDeg = colNorm * rowNorm * 1.8;
+        const drift = r % 2 === 0 ? -0.028 : 0.028;
         layers.push({
           id: `cr-wall-${idx + 1}`,
           kind: "media",
@@ -848,21 +863,24 @@ export function buildFlagshipTemplate(params: FlagshipBuildParams): FlagshipBuil
           filterIntensity,
           crop: { mode: "cover", focalX: 0.5, focalY: 0.42, scale: 1 },
           keyframes: [
-            { timeOffsetSec: 0, x: cx - drift, y: cy, scale: 0.94, rotationDeg: 0, opacity: 0.2, clipProgress: 1, easing: "ease-out-cubic" },
-            { timeOffsetSec: 0.35, x: cx, y: cy, scale: 1.0, rotationDeg: 0, opacity: 1, clipProgress: 1, easing: "ease-out-cubic" },
-            { timeOffsetSec: wallSpan, x: cx + drift, y: cy, scale: 1.03, rotationDeg: 0, opacity: 1, clipProgress: 1, easing: "linear" },
+            { timeOffsetSec: 0, x: cx - drift, y: cy, scale: 1.12, rotationDeg: 0, skewYDeg, opacity: 0.25, clipProgress: 1, easing: "ease-out-cubic" },
+            { timeOffsetSec: 0.35, x: cx, y: cy, scale: 1.0, rotationDeg: 0, skewYDeg, opacity: 1, clipProgress: 1, easing: "ease-out-cubic" },
+            { timeOffsetSec: wallSpan, x: cx + drift, y: cy, scale: 1.03, rotationDeg: 0, skewYDeg, opacity: 1, clipProgress: 1, easing: "linear" },
           ],
         });
       }
     }
 
     layers.push(
-      titleLayer("cr-rewind-title", closingText || "rewind 2026", buildEnd + 0.15, dur, "#FFFFFF", 0.5, 1.15, 65)
+      titleLayer("cr-rewind-title", closingText || "rewind", buildEnd + 0.12, dur, "#FFFFFF", 0.48, 1.22, 65)
+    );
+    layers.push(
+      titleLayer("cr-rewind-year", "2026", buildEnd + 0.18, dur, "#F5D76E", 0.53, 0.72, 65)
     );
 
     return {
       compositionLayers: layers,
-      scenes: companionScenes(mediaItems, dur, titleText || "let me grab my camera", buildEnd),
+      scenes: companionScenes(mediaItems, dur, titleText || "my camera", buildEnd),
       totalDurationSec: dur,
       defaultFilter: activeFilter,
       flashTimesSec: [],
