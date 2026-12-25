@@ -531,6 +531,40 @@ function renderCompositionLayers(
       continue;
     }
 
+    if (layer.kind === "streaming-intro") {
+      const span = Math.max(0.2, layer.endTimeSec - layer.startTimeSec);
+      drawStreamingIntroLayer(ctx, width, height, Math.max(0, Math.min(1, localTime / span)));
+      ctx.restore();
+      continue;
+    }
+
+    if (layer.kind === "streaming-profile-hud") {
+      const span = Math.max(0.2, layer.endTimeSec - layer.startTimeSec);
+      drawStreamingProfileHudLayer(ctx, width, height, localTime, span, layer.text || "");
+      ctx.restore();
+      continue;
+    }
+
+    if (layer.kind === "streaming-hero-hud") {
+      const span = Math.max(0.2, layer.endTimeSec - layer.startTimeSec);
+      drawStreamingHeroHudLayer(ctx, width, height, localTime, span, layer.text || "2026 RECAP");
+      ctx.restore();
+      continue;
+    }
+
+    if (layer.kind === "streaming-player-hud") {
+      const span = Math.max(0.2, layer.endTimeSec - layer.startTimeSec);
+      drawStreamingPlayerHudLayer(
+        ctx,
+        width,
+        height,
+        Math.max(0, Math.min(1, localTime / span)),
+        layer.text || "2026 RECAP"
+      );
+      ctx.restore();
+      continue;
+    }
+
     if ((layer.kind === "media" || layer.kind === "double-exposure") && layer.mediaId) {
       if (layer.kind === "double-exposure" && layer.blendMode) {
         ctx.globalCompositeOperation =
@@ -1524,4 +1558,253 @@ export function renderTimelineFrame(
   }
 
   drawSingleScene(ctx, activeScene, localTime, width, height, images);
+}
+
+function drawStreamingIntroLayer(
+  ctx: CanvasRenderingContext2D,
+  width: number,
+  height: number,
+  progress: number
+) {
+  const bandTop = height * 0.25;
+  const bandH = height * 0.48;
+
+  // Phase 1 (0..0.28): crimson vertical beam grows; Phase 2 (0.28..0.78): spectrum streaks expand; Phase 3: collapse/fade
+  const expand =
+    progress < 0.28
+      ? 0.04 + (progress / 0.28) * 0.14
+      : progress < 0.78
+        ? 0.18 + ((progress - 0.28) / 0.5) * 0.82
+        : 1.0 - ((progress - 0.78) / 0.22) * 0.94;
+  const alpha = progress > 0.85 ? Math.max(0, 1 - (progress - 0.85) / 0.15) : 1;
+
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  const colors = [
+    "#E50914",
+    "#FF3B30",
+    "#FF9500",
+    "#FFCC00",
+    "#34C759",
+    "#00C7BE",
+    "#007AFF",
+    "#5856D6",
+    "#AF52DE",
+    "#FF2D55",
+    "#FFFFFF",
+  ];
+  const streakCount = 32;
+  const spreadW = width * Math.max(0.05, expand);
+  const startX = (width - spreadW) * 0.5;
+
+  for (let i = 0; i < streakCount; i++) {
+    const ratio = i / (streakCount - 1);
+    const sx = startX + ratio * spreadW;
+    const sw = Math.max(2, (spreadW / streakCount) * (0.45 + ((i * 7) % 5) * 0.18));
+    const col = progress < 0.26 ? "#E50914" : colors[(i * 3) % colors.length];
+    const grad = ctx.createLinearGradient(sx, bandTop, sx, bandTop + bandH);
+    grad.addColorStop(0, "rgba(0,0,0,0)");
+    grad.addColorStop(0.18, col);
+    grad.addColorStop(0.82, col);
+    grad.addColorStop(1, "rgba(0,0,0,0)");
+    ctx.fillStyle = grad;
+    ctx.fillRect(sx - sw * 0.5, bandTop, sw, bandH);
+  }
+  ctx.restore();
+}
+
+function drawStreamingProfileHudLayer(
+  ctx: CanvasRenderingContext2D,
+  width: number,
+  height: number,
+  localTime: number,
+  span: number,
+  subtitle: string
+) {
+  const selectStart = span * 0.52;
+  const preAlpha = localTime < selectStart ? 1 : Math.max(0, 1 - (localTime - selectStart) / 0.35);
+  const postAlpha = localTime >= selectStart + 0.15 ? Math.min(1, (localTime - (selectStart + 0.15)) / 0.25) : 0;
+
+  ctx.save();
+  // "Who's watching?" heading + 4 year labels
+  if (preAlpha > 0.01) {
+    ctx.globalAlpha = preAlpha;
+    ctx.fillStyle = "#F5F5F7";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.font = `600 ${Math.round(width * 0.048)}px system-ui, -apple-system, sans-serif`;
+    ctx.fillText("Who's watching?", width * 0.5, height * 0.37);
+
+    const years = ["2023", "2024", "2025", "2026"];
+    const xs = [0.16, 0.386, 0.613, 0.84];
+    ctx.fillStyle = "rgba(245,245,247,0.72)";
+    ctx.font = `500 ${Math.round(width * 0.024)}px system-ui, -apple-system, sans-serif`;
+    for (let i = 0; i < 4; i++) {
+      ctx.fillText(years[i], width * xs[i], height * 0.555);
+    }
+
+    ctx.fillStyle = "rgba(245,245,247,0.48)";
+    ctx.font = `600 ${Math.round(width * 0.02)}px system-ui, -apple-system, sans-serif`;
+    ctx.fillText(subtitle || "MEMORIES FAVORITE", width * 0.5, height * 0.62);
+  }
+
+  // Loading spinner under zoomed profile tile
+  if (postAlpha > 0.01) {
+    ctx.globalAlpha = postAlpha;
+    const cx = width * 0.5;
+    const cy = height * 0.57;
+    const r = width * 0.032;
+    const angle = (localTime - selectStart) * Math.PI * 3.5;
+    ctx.strokeStyle = "#E50914";
+    ctx.lineWidth = Math.max(2.5, width * 0.005);
+    ctx.lineCap = "round";
+    ctx.beginPath();
+    ctx.arc(cx, cy, r, angle, angle + Math.PI * 1.35);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+function drawStreamingHeroHudLayer(
+  ctx: CanvasRenderingContext2D,
+  width: number,
+  height: number,
+  localTime: number,
+  span: number,
+  title: string
+) {
+  const frameTop = height * 0.35;
+  const frameH = height * 0.30;
+  const frameLeft = width * 0.03;
+  const frameW = width * 0.94;
+
+  ctx.save();
+  // Top streaming nav bar above hero frame
+  ctx.fillStyle = "#E50914";
+  ctx.textAlign = "left";
+  ctx.textBaseline = "middle";
+  ctx.font = `800 ${Math.round(width * 0.036)}px system-ui, -apple-system, sans-serif`;
+  ctx.fillText("MEMORIES", frameLeft + width * 0.02, frameTop - height * 0.025);
+
+  ctx.fillStyle = "rgba(255,255,255,0.78)";
+  ctx.textAlign = "right";
+  ctx.font = `500 ${Math.round(width * 0.023)}px system-ui, -apple-system, sans-serif`;
+  ctx.fillText("Vlogs   Series   Films", frameLeft + frameW - width * 0.02, frameTop - height * 0.025);
+
+  // Dark gradient scrim over left side of hero banner
+  const scrim = ctx.createLinearGradient(frameLeft, frameTop, frameLeft + frameW * 0.72, frameTop);
+  scrim.addColorStop(0, "rgba(11,11,14,0.82)");
+  scrim.addColorStop(1, "rgba(11,11,14,0)");
+  ctx.fillStyle = scrim;
+  ctx.fillRect(frameLeft, frameTop, frameW, frameH);
+
+  // "#1 in Memories" badge
+  const padX = frameLeft + width * 0.04;
+  ctx.fillStyle = "#E50914";
+  ctx.fillRect(padX, frameTop + frameH * 0.22, width * 0.045, width * 0.035);
+  ctx.fillStyle = "#FFFFFF";
+  ctx.textAlign = "center";
+  ctx.font = `700 ${Math.round(width * 0.019)}px system-ui, sans-serif`;
+  ctx.fillText("#1", padX + width * 0.0225, frameTop + frameH * 0.22 + width * 0.018);
+
+  ctx.textAlign = "left";
+  ctx.fillStyle = "rgba(255,255,255,0.92)";
+  ctx.font = `600 ${Math.round(width * 0.022)}px system-ui, sans-serif`;
+  ctx.fillText("Top Memories", padX + width * 0.06, frameTop + frameH * 0.22 + width * 0.018);
+
+  // Hero Title
+  ctx.fillStyle = "#FFFFFF";
+  ctx.font = `italic 800 ${Math.round(width * 0.064)}px Georgia, serif`;
+  ctx.fillText((title || "2026 RECAP").toUpperCase(), padX, frameTop + frameH * 0.45);
+
+  // Metadata line
+  ctx.fillStyle = "rgba(255,255,255,0.75)";
+  ctx.font = `500 ${Math.round(width * 0.02)}px system-ui, sans-serif`;
+  ctx.fillText("RECAP MEMORY  ·  HD  ·  ALL MOMENTS", padX, frameTop + frameH * 0.59);
+
+  // Play + Download buttons (Play pulses near the end of hero scene)
+  const btnY = frameTop + frameH * 0.70;
+  const btnH = height * 0.038;
+  const playW = width * 0.22;
+  const dlW = width * 0.26;
+  const clickPulse = localTime > span * 0.78 ? 0.94 : 1;
+
+  ctx.save();
+  ctx.translate(padX + playW * 0.5, btnY + btnH * 0.5);
+  ctx.scale(clickPulse, clickPulse);
+  ctx.fillStyle = "#E50914";
+  ctx.beginPath();
+  ctx.roundRect(-playW * 0.5, -btnH * 0.5, playW, btnH, 6);
+  ctx.fill();
+  ctx.fillStyle = "#FFFFFF";
+  ctx.textAlign = "center";
+  ctx.font = `700 ${Math.round(width * 0.026)}px system-ui, sans-serif`;
+  ctx.fillText("▶  Play", 0, 1);
+  ctx.restore();
+
+  ctx.fillStyle = "rgba(255,255,255,0.22)";
+  ctx.beginPath();
+  ctx.roundRect(padX + playW + width * 0.025, btnY, dlW, btnH, 6);
+  ctx.fill();
+  ctx.fillStyle = "#FFFFFF";
+  ctx.textAlign = "center";
+  ctx.font = `600 ${Math.round(width * 0.024)}px system-ui, sans-serif`;
+  ctx.fillText("↓  Download", padX + playW + width * 0.025 + dlW * 0.5, btnY + btnH * 0.5 + 1);
+
+  ctx.restore();
+}
+
+function drawStreamingPlayerHudLayer(
+  ctx: CanvasRenderingContext2D,
+  width: number,
+  height: number,
+  progress: number,
+  title: string
+) {
+  const frameLeft = width * 0.03;
+  const frameW = width * 0.94;
+  const frameTop = height * 0.30;
+  const frameH = height * 0.36;
+
+  ctx.save();
+  // Subtle top & bottom cinema vignette inside player frame
+  const topVig = ctx.createLinearGradient(0, frameTop, 0, frameTop + frameH * 0.22);
+  topVig.addColorStop(0, "rgba(0,0,0,0.65)");
+  topVig.addColorStop(1, "rgba(0,0,0,0)");
+  ctx.fillStyle = topVig;
+  ctx.fillRect(frameLeft, frameTop, frameW, frameH * 0.22);
+
+  const botVig = ctx.createLinearGradient(0, frameTop + frameH * 0.72, 0, frameTop + frameH);
+  botVig.addColorStop(0, "rgba(0,0,0,0)");
+  botVig.addColorStop(1, "rgba(0,0,0,0.75)");
+  ctx.fillStyle = botVig;
+  ctx.fillRect(frameLeft, frameTop + frameH * 0.72, frameW, frameH * 0.28);
+
+  // Top-left red accent bar + title
+  ctx.fillStyle = "#E50914";
+  ctx.fillRect(frameLeft + width * 0.03, frameTop + height * 0.018, 3, height * 0.02);
+  ctx.fillStyle = "#FFFFFF";
+  ctx.textAlign = "left";
+  ctx.textBaseline = "middle";
+  ctx.font = `700 ${Math.round(width * 0.026)}px system-ui, sans-serif`;
+  ctx.fillText((title || "2026 RECAP").toUpperCase(), frameLeft + width * 0.048, frameTop + height * 0.028);
+
+  // Bottom red streaming progress bar
+  const barLeft = frameLeft + width * 0.03;
+  const barW = frameW - width * 0.06;
+  const barY = frameTop + frameH - height * 0.042;
+  ctx.fillStyle = "rgba(255,255,255,0.28)";
+  ctx.fillRect(barLeft, barY, barW, 3);
+  ctx.fillStyle = "#E50914";
+  ctx.fillRect(barLeft, barY, barW * progress, 3);
+  ctx.beginPath();
+  ctx.arc(barLeft + barW * progress, barY + 1.5, 5, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Player controls row
+  ctx.fillStyle = "rgba(255,255,255,0.85)";
+  ctx.textAlign = "center";
+  ctx.font = `500 ${Math.round(width * 0.021)}px system-ui, sans-serif`;
+  ctx.fillText("Episodes     ·     Audio & Subtitles     ·     Next Episode", width * 0.5, frameTop + frameH - height * 0.018);
+  ctx.restore();
 }

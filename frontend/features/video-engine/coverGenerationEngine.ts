@@ -36,6 +36,7 @@ export interface CoverGenerationResult {
  * best showcases the signature animation mechanism.
  */
 export const DEVELOPER_COVER_TIMESTAMP_OVERRIDES: Record<string, number> = {
+  "now-streaming": 6.5,
   "flash-recap": 3.0,
   "sunlit-days": 13.3,
   "vows-trio": 5.5,

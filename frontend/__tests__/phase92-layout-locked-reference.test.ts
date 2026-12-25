@@ -112,6 +112,7 @@ describe("Phase 9.2 Layout-Locked Reference Recreation & Template Renames", () =
       "storybook-scrapbook": "Storybook",
       "beige-grid": "Beige Minimal",
       "noir-editorial": "Noir Editorial",
+      "now-streaming": "Now Streaming",
       "flash-recap": "Flash Recap",
       "sunlit-days": "Sunlit Days",
       "vows-trio": "Vows & Trio",

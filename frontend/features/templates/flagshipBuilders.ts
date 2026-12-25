@@ -455,6 +455,193 @@ export function buildFlagshipTemplate(params: FlagshipBuildParams): FlagshipBuil
     };
   }
 
+  // 01B. Now Streaming (now-streaming) — Cinema light-streaks intro -> "Who's watching?" 4 profiles -> Hero banner -> Rapid streaming playback montage
+  if (styleId === "now-streaming") {
+    const activeFilter = filterPreset ?? "cinematic";
+    const layers: CompositionLayer[] = [bg("#0B0B0E", dur)];
+    const cursor = createMediaCursor(mediaItems, mediaAnalyses);
+    const sc = (t: number) => Number(((t / 22) * dur).toFixed(2));
+
+    const introEnd = sc(1.8);
+    const profileStart = introEnd;
+    const profileEnd = sc(5.0);
+    const profileSpan = Math.max(1.2, profileEnd - profileStart);
+    const selectAt = profileSpan * 0.52;
+    const heroStart = profileEnd;
+    const heroEnd = sc(8.2);
+    const heroSpan = Math.max(1.0, heroEnd - heroStart);
+    const montageStart = heroEnd;
+    const montageSpan = Math.max(1.5, dur - montageStart);
+
+    // 1. Cinema vertical light-streaks intro
+    layers.push({
+      id: "streaming-intro",
+      kind: "streaming-intro",
+      zIndex: 20,
+      startTimeSec: 0,
+      endTimeSec: introEnd,
+      widthNorm: 1,
+      heightNorm: 1,
+      keyframes: [
+        { timeOffsetSec: 0, x: 0.5, y: 0.5, scale: 1, rotationDeg: 0, opacity: 1, clipProgress: 1, easing: "linear" },
+      ],
+    });
+
+    // 2. "Who's watching?" 4 rounded-square profile tiles (tile 1 zooms to center)
+    const profileXs = [0.16, 0.386, 0.613, 0.84];
+    for (let i = 0; i < 4; i++) {
+      const item = nextMediaItem(cursor);
+      if (!item) continue;
+      const isSelected = i === 1;
+      layers.push({
+        id: `stream-profile-${i + 1}`,
+        kind: "media",
+        zIndex: isSelected ? 26 : 22,
+        startTimeSec: profileStart,
+        endTimeSec: profileEnd,
+        widthNorm: 0.19,
+        heightNorm: 0.11,
+        mediaId: item.id,
+        frameStyle: "none",
+        mask: "none",
+        filterPreset: activeFilter,
+        filterIntensity,
+        crop: {
+          mode: "cover",
+          focalX: 0.5,
+          focalY: 0.5,
+          scale: 1,
+        },
+        keyframes: isSelected
+          ? [
+              { timeOffsetSec: 0, x: profileXs[i], y: 0.48, scale: 0.9, rotationDeg: 0, opacity: 0, clipProgress: 1, easing: "ease-out-cubic" },
+              { timeOffsetSec: 0.3, x: profileXs[i], y: 0.48, scale: 1, rotationDeg: 0, opacity: 1, clipProgress: 1, easing: "ease-out-cubic" },
+              { timeOffsetSec: selectAt, x: profileXs[i], y: 0.48, scale: 1.04, rotationDeg: 0, opacity: 1, clipProgress: 1, easing: "ease-out-cubic" },
+              { timeOffsetSec: Math.min(profileSpan - 0.2, selectAt + 0.45), x: 0.5, y: 0.46, scale: 1.38, rotationDeg: 0, opacity: 1, clipProgress: 1, easing: "ease-out-cubic" },
+              { timeOffsetSec: profileSpan, x: 0.5, y: 0.46, scale: 1.42, rotationDeg: 0, opacity: 0, clipProgress: 1, easing: "linear" },
+            ]
+          : [
+              { timeOffsetSec: 0, x: profileXs[i], y: 0.48, scale: 0.9, rotationDeg: 0, opacity: 0, clipProgress: 1, easing: "ease-out-cubic" },
+              { timeOffsetSec: 0.3, x: profileXs[i], y: 0.48, scale: 1, rotationDeg: 0, opacity: 1, clipProgress: 1, easing: "ease-out-cubic" },
+              { timeOffsetSec: selectAt, x: profileXs[i], y: 0.48, scale: 1, rotationDeg: 0, opacity: 1, clipProgress: 1, easing: "ease-out-cubic" },
+              { timeOffsetSec: Math.min(profileSpan, selectAt + 0.3), x: profileXs[i], y: 0.48, scale: 0.9, rotationDeg: 0, opacity: 0, clipProgress: 1, easing: "linear" },
+            ],
+      });
+    }
+    layers.push({
+      id: "streaming-profile-hud",
+      kind: "streaming-profile-hud",
+      zIndex: 40,
+      startTimeSec: profileStart,
+      endTimeSec: profileEnd,
+      widthNorm: 1,
+      heightNorm: 1,
+      text: "MEMORIES FAVORITE",
+      keyframes: [
+        { timeOffsetSec: 0, x: 0.5, y: 0.5, scale: 1, rotationDeg: 0, opacity: 1, clipProgress: 1, easing: "linear" },
+      ],
+    });
+
+    // 3. Hero Feature Banner
+    const heroItem = nextMediaItem(cursor);
+    if (heroItem) {
+      layers.push({
+        id: "stream-hero-bg",
+        kind: "media",
+        zIndex: 22,
+        startTimeSec: heroStart,
+        endTimeSec: heroEnd,
+        widthNorm: 0.94,
+        heightNorm: 0.30,
+        mediaId: heroItem.id,
+        frameStyle: "none",
+        mask: "none",
+        filterPreset: activeFilter,
+        filterIntensity,
+        crop: {
+          mode: "cover",
+          focalX: 0.5,
+          focalY: 0.5,
+          scale: 1,
+        },
+        keyframes: [
+          { timeOffsetSec: 0, x: 0.5, y: 0.5, scale: 0.98, rotationDeg: 0, opacity: 0, clipProgress: 1, easing: "ease-out-cubic" },
+          { timeOffsetSec: 0.35, x: 0.5, y: 0.5, scale: 1.0, rotationDeg: 0, opacity: 1, clipProgress: 1, easing: "ease-out-cubic" },
+          { timeOffsetSec: heroSpan, x: 0.5, y: 0.5, scale: 1.05, rotationDeg: 0, opacity: 1, clipProgress: 1, easing: "linear" },
+        ],
+      });
+    }
+    layers.push({
+      id: "streaming-hero-hud",
+      kind: "streaming-hero-hud",
+      zIndex: 42,
+      startTimeSec: heroStart,
+      endTimeSec: heroEnd,
+      widthNorm: 1,
+      heightNorm: 1,
+      text: titleText || "2026 RECAP",
+      keyframes: [
+        { timeOffsetSec: 0, x: 0.5, y: 0.5, scale: 1, rotationDeg: 0, opacity: 1, clipProgress: 1, easing: "linear" },
+      ],
+    });
+
+    // 4. Rapid Streaming Player Montage across all remaining photos & video clips
+    const montageCount = Math.max(8, Math.min(24, Math.max(mediaItems.length, 15)));
+    const slotDur = montageSpan / montageCount;
+    for (let i = 0; i < montageCount; i++) {
+      const item = nextMediaItem(cursor);
+      if (!item) break;
+      const s = Number((montageStart + i * slotDur).toFixed(2));
+      const e = Number(Math.min(dur, s + slotDur + 0.04).toFixed(2));
+      const span = Math.max(0.25, e - s);
+      layers.push({
+        id: `stream-clip-${i + 1}`,
+        kind: "media",
+        zIndex: 24 + (i % 4),
+        startTimeSec: s,
+        endTimeSec: e,
+        widthNorm: 0.94,
+        heightNorm: 0.36,
+        mediaId: item.id,
+        frameStyle: "none",
+        mask: "none",
+        filterPreset: activeFilter,
+        filterIntensity,
+        crop: {
+          mode: "cover",
+          focalX: 0.5,
+          focalY: 0.5,
+          scale: 1,
+        },
+        keyframes: [
+          { timeOffsetSec: 0, x: 0.5, y: 0.48, scale: 1.02, rotationDeg: 0, opacity: i === 0 ? 0.85 : 1, clipProgress: 1, easing: "ease-out-cubic" },
+          { timeOffsetSec: span, x: 0.5, y: 0.48, scale: 1.08, rotationDeg: 0, opacity: 1, clipProgress: 1, easing: "linear" },
+        ],
+      });
+    }
+    layers.push({
+      id: "streaming-player-hud",
+      kind: "streaming-player-hud",
+      zIndex: 60,
+      startTimeSec: montageStart,
+      endTimeSec: dur,
+      widthNorm: 1,
+      heightNorm: 1,
+      text: titleText || "2026 RECAP",
+      keyframes: [
+        { timeOffsetSec: 0, x: 0.5, y: 0.5, scale: 1, rotationDeg: 0, opacity: 1, clipProgress: 1, easing: "linear" },
+      ],
+    });
+
+    return {
+      compositionLayers: layers,
+      scenes: companionScenes(mediaItems, dur, titleText || "2026 RECAP", introEnd),
+      totalDurationSec: dur,
+      defaultFilter: activeFilter,
+      flashTimesSec: [],
+    };
+  }
+
   // 01C. Rolling Stack (rolling-stack) — Exact continuous upward-scrolling 3-panel stack + centered title
   if (styleId === "rolling-stack") {
     const activeFilter = filterPreset ?? "warm-editorial";

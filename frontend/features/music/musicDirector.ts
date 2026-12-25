@@ -6,6 +6,9 @@ import {
 import type { MusicTrackOption } from "@/types/timeline";
 
 const STYLE_OCCASION_MUSIC_MAP: Record<string, Record<string, string>> = {
+  "now-streaming": {
+    default: "cinematic-instrumental",
+  },
   "sunlit-days": {
     default: "summer-breeze-guitar",
   },

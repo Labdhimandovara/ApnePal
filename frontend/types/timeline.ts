@@ -147,7 +147,11 @@ export interface CompositionLayer {
     | "light-leak"
     | "journal-page"
     | "washi-tape"
-    | "double-exposure";
+    | "double-exposure"
+    | "streaming-intro"
+    | "streaming-profile-hud"
+    | "streaming-hero-hud"
+    | "streaming-player-hud";
   zIndex: number;
   startTimeSec: number;
   endTimeSec: number;

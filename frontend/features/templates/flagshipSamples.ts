@@ -6,6 +6,23 @@ export interface FlagshipSampleSet {
 }
 
 export const FLAGSHIP_SAMPLE_MEDIA: Record<string, FlagshipSampleSet> = {
+  "now-streaming": {
+    templateId: "now-streaming",
+    photos: [
+      { id: "ns-1", url: "/samples/curated/curated-49.jpg", label: "Chapter 2023" },
+      { id: "ns-2", url: "/samples/curated/curated-50.jpg", label: "Chapter 2024" },
+      { id: "ns-3", url: "/samples/curated/curated-51.jpg", label: "Chapter 2025" },
+      { id: "ns-4", url: "/samples/curated/curated-52.jpg", label: "Chapter 2026" },
+      { id: "ns-5", url: "/samples/curated/curated-53.jpg", label: "Hero Feature" },
+      { id: "ns-6", url: "/samples/curated/curated-54.jpg", label: "Highlight 1" },
+      { id: "ns-7", url: "/samples/curated/curated-55.jpg", label: "Highlight 2" },
+      { id: "ns-8", url: "/samples/curated/curated-56.jpg", label: "Highlight 3" },
+      { id: "ns-9", url: "/samples/curated/curated-57.jpg", label: "Highlight 4" },
+      { id: "ns-10", url: "/samples/curated/curated-58.jpg", label: "Highlight 5" },
+      { id: "ns-11", url: "/samples/curated/curated-59.jpg", label: "Highlight 6" },
+      { id: "ns-12", url: "/samples/curated/curated-60.jpg", label: "Highlight 7" },
+    ],
+  },
   "flash-recap": {
     templateId: "flash-recap",
     photos: [

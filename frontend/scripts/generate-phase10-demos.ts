@@ -135,7 +135,9 @@ async function loadThemeMedia(themeFolder: string, idPrefix: string): Promise<{
 async function main() {
   fs.mkdirSync(TMP_DIR, { recursive: true });
   const templates = templatesData as unknown as Template[];
-  const targetIds = [
+  const onlyId = process.argv[2];
+  const allTargetIds = [
+    "now-streaming",
     "counting-memories",
     "a-letter-for-you",
     "fast-film-roll",
@@ -147,6 +149,7 @@ async function main() {
     "storybook-scrapbook",
     "noir-editorial",
   ];
+  const targetIds = onlyId ? allTargetIds.filter((x) => x === onlyId) : allTargetIds;
 
   const width = 540;
   const height = 960;

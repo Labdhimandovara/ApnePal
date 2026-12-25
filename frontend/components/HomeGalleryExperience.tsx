@@ -32,6 +32,7 @@ export function classifyCreativeCategories(tpl: Template): CreativeCategoryId[] 
     text.includes("cinematic") ||
     text.includes("reelora") ||
     text.includes("beyond-the-frame") ||
+    text.includes("now-streaming") ||
     text.includes("orbit")
   ) {
     cats.push("cinematic");

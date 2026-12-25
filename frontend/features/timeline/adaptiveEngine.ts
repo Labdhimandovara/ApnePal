@@ -191,6 +191,7 @@ export function recalculateSceneTimings(
 }
 
 export const FLAGSHIP_12_IDS = new Set([
+  "now-streaming",
   "beyond-the-frame",
   "memoir",
   "rolling-stack",

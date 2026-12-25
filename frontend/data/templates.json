@@ -1,5 +1,74 @@
 ﻿[
     {
+        "id":  "now-streaming",
+        "name":  "Now Streaming",
+        "occasion":  "custom",
+        "mood":  "Cinematic Streaming Recap",
+        "description":  "Cinema light-streaks intro, Who\u0027s watching profile selector, hero feature banner, and rapid widescreen memory playback.",
+        "preview_asset":  "/templates/now-streaming/cover.webp",
+        "preview_video_url":  "/templates/now-streaming/preview.mp4",
+        "accent_color":  "#E50914",
+        "min_photos":  4,
+        "recommended_photos":  15,
+        "max_photos":  60,
+        "suggested_duration_sec":  22,
+        "aspect_ratio":  "9:16",
+        "is_trending":  true,
+        "scenes":  [
+                       {
+                           "id":  "intro",
+                           "duration_sec":  2,
+                           "animation":  "pop-in",
+                           "text_overlay_hint":  "2026 RECAP",
+                           "role":  "intro",
+                           "title":  "Cinema Intro",
+                           "transition":  "fade"
+                       },
+                       {
+                           "id":  "profiles",
+                           "duration_sec":  3,
+                           "animation":  "zoom-in",
+                           "text_overlay_hint":  "MEMORIES",
+                           "role":  "collage",
+                           "title":  "Who\u0027s watching?",
+                           "transition":  "fade"
+                       },
+                       {
+                           "id":  "hero",
+                           "duration_sec":  3,
+                           "animation":  "ken-burns",
+                           "text_overlay_hint":  "2026 RECAP",
+                           "role":  "photo",
+                           "title":  "Feature Banner",
+                           "transition":  "fade"
+                       },
+                       {
+                           "id":  "playback",
+                           "duration_sec":  14,
+                           "animation":  "zoom-in",
+                           "text_overlay_hint":  "",
+                           "role":  "photo",
+                           "title":  "Rapid Playback",
+                           "transition":  "hard-cut"
+                       }
+                   ],
+        "music_metadata":  {
+                               "mood":  "Cinematic",
+                               "suggested_track_title":  "Cinematic Ending Credits",
+                               "tempo_bpm":  84,
+                               "beat_sync_enabled":  true
+                           },
+        "guided_photo_instructions":  [
+
+                                      ],
+        "adaptive_behaviour":  {
+                                   "min_photos":  4,
+                                   "max_photos":  60,
+                                   "recommended_photos":  15,
+                                   "collage_fallback":  false
+                               }
+    },
+    {
         "id":  "flash-recap",
         "name":  "Flash Recap",
         "occasion":  "birthday",
