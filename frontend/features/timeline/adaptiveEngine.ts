@@ -553,7 +553,7 @@ export function buildAdaptiveTimeline(
         endTimeSec: 2.2,
         durationSec: 2.2,
         animation: mapTemplateAnimation(
-          template.animation_settings.motion_style,
+          template.animation_settings?.motion_style ?? "cinematic-zoom",
           i
         ),
         animationSpeed: 1.0,
@@ -585,7 +585,7 @@ export function buildAdaptiveTimeline(
 
     if (adaptationMode === "smart_adjust") {
       const ideal =
-        template.animation_settings.pacing === "lively" ? 2.1 : 3.2;
+        template.animation_settings?.pacing === "lively" ? 2.1 : 3.2;
       perPhotoSec =
         photoCount <= 4
           ? Math.min(4.5, Math.max(2.6, ideal))
@@ -594,7 +594,7 @@ export function buildAdaptiveTimeline(
             : Math.min(4.0, Math.max(2.0, ideal));
     } else if (adaptationMode === "adjust_duration") {
       perPhotoSec =
-        template.animation_settings.pacing === "lively" ? 2.1 : 3.2;
+        template.animation_settings?.pacing === "lively" ? 2.1 : 3.2;
     } else {
       perPhotoSec = Math.min(
         maxComfortablePerPhoto,
@@ -625,7 +625,7 @@ export function buildAdaptiveTimeline(
         endTimeSec: sceneDur,
         durationSec: sceneDur,
         animation: mapTemplateAnimation(
-          template.animation_settings.motion_style,
+          template.animation_settings?.motion_style ?? "cinematic-zoom",
           idx
         ),
         animationSpeed: 1.0,

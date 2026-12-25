@@ -3,6 +3,7 @@ import { render } from "@testing-library/react";
 import { CreationWizard } from "@/features/create/CreationWizard";
 import templatesData from "@/data/templates.json";
 import { buildAdaptiveTimeline } from "@/features/timeline/adaptiveEngine";
+import { buildSmartCompositionPlan } from "@/features/media-analysis/smartCompositionPlanner";
 import type { Template } from "@/types/template";
 
 vi.mock("@/lib/api", async (importOriginal) => {
@@ -36,6 +37,22 @@ describe("New reels runtime safety", () => {
       file: new File([], `p-${i}.jpg`),
     }));
     for (const tpl of tpls) {
+      const plan = buildSmartCompositionPlan({
+        items: dummyMedia,
+        analyses: {},
+        template: tpl,
+        occasion: tpl.occasion || "custom",
+        targetDurationSec: tpl.suggested_duration_sec,
+        preferences: {
+          smartCropping: true,
+          autoEnhance: true,
+          keepOriginalColors: false,
+          musicSync: true,
+          removeDuplicates: false,
+          chronologicalOrder: false,
+        },
+      });
+      expect(plan.orderedMediaIds.length).toBe(5);
       const tl = buildAdaptiveTimeline({
         template: tpl,
         mediaItems: dummyMedia,

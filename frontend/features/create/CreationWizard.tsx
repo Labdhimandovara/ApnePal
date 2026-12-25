@@ -585,12 +585,16 @@ export function CreationWizard({
     }
 
     if (!selectedTemplate) return;
-    const track = findMusicTrackByMood(selectedTemplate.music_metadata.mood);
-    const audioAnalysis = await analyzeLocalAudioUrl(
-      track.fileUrl,
-      track.id,
-      selectedTemplate.music_metadata.tempo_bpm
-    ).catch(() => undefined);
+    try {
+    const track = findMusicTrackByMood(selectedTemplate.music_metadata?.mood ?? "Cinematic");
+    const audioAnalysis = await Promise.race([
+      analyzeLocalAudioUrl(
+        track.fileUrl,
+        track.id,
+        selectedTemplate.music_metadata?.tempo_bpm ?? 84
+      ).catch(() => undefined),
+      new Promise<undefined>((resolve) => setTimeout(() => resolve(undefined), 1800)),
+    ]);
 
     const effectivePrefs: SmartPreferences = {
       ...smartPrefs,
@@ -648,6 +652,12 @@ export function CreationWizard({
     });
     setShowQuickEdit(false);
     setStep("studio");
+    } catch (err) {
+      setAnalysisStatusMsg(null);
+      setUploadErrors([
+        err instanceof Error ? err.message : "Could not build video timeline. Please try again.",
+      ]);
+    }
   };
 
   const handleDispatchTimeline = (op: TimelineOperation) => {
@@ -782,7 +792,7 @@ export function CreationWizard({
           <div className="mb-5 flex flex-wrap gap-2">
             <button
               type="button"
-              onClick={() => setMethod("template")}
+              onClick={() => { setMethod("template"); session?.setReferenceBlueprint(null); }}
               className={`min-h-[42px] rounded-full px-4 text-sm font-semibold transition-colors ${
                 method !== "reference"
                   ? "bg-[#392C49] text-white"
@@ -1058,6 +1068,7 @@ export function CreationWizard({
                       <button
                         type="button"
                         onClick={() => {
+                          session?.setReferenceBlueprint(null);
                           setSelectedTemplateId(tpl.id);
                           setStep("photos");
                         }}
@@ -1569,7 +1580,7 @@ export function CreationWizard({
             <button
               type="button"
               onClick={handleGenerateVideo}
-              disabled={photos.length === 0 || !selectedTemplate}
+              disabled={photos.length === 0 || (!selectedTemplate && !session?.referenceBlueprint)}
               className="inline-flex min-h-[56px] items-center gap-2.5 rounded-2xl bg-[#70518F] px-9 py-3.5 text-lg font-semibold text-white shadow-sm transition-colors hover:bg-[#392C49] disabled:cursor-not-allowed disabled:opacity-50"
             >
               <Film className="h-5 w-5" aria-hidden="true" />

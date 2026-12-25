@@ -97,7 +97,7 @@ export function buildSmartCompositionPlan(params: {
     chronologicalOrder: preferences.chronologicalOrder,
   });
 
-  const pacingText = `${template.animation_settings.pacing} ${template.mood} ${preferences.moodOverride ?? ""}`.toLowerCase();
+  const pacingText = `${template.animation_settings?.pacing ?? "lively"} ${template.mood} ${preferences.moodOverride ?? ""}`.toLowerCase();
   const pacingStyle: SmartCompositionPlan["pacingStyle"] =
     /fast|energetic|beat|fun/.test(pacingText)
       ? "fast-energetic"
