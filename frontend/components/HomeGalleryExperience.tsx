@@ -253,13 +253,19 @@ export function HomeGalleryExperience({ templates }: HomeGalleryExperienceProps)
           Your photos. Your moments. Beautiful films.
         </p>
 
-        <div className="mt-3 flex flex-col items-center gap-1.5 sm:mt-4">
+        <div className="mt-3 flex flex-wrap items-center justify-center gap-2.5 sm:mt-4">
           <Link
             href="/create"
             className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-2xl bg-[#70518F] px-6 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[#392C49]"
           >
             <Plus className="h-4 w-4" aria-hidden="true" />
             <span>Create a Video</span>
+          </Link>
+          <Link
+            href="/create?method=reference"
+            className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-2xl border border-[#B9A5D2] bg-white px-5 py-2.5 text-sm font-semibold text-[#392C49] transition-colors hover:border-[#70518F] hover:bg-[#E8DFF3]/50"
+          >
+            <span>Recreate from Reference</span>
           </Link>
         </div>
       </section>

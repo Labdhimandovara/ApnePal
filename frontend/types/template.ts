@@ -85,7 +85,7 @@ export interface Template {
   reference_blueprint?: ReferenceAnalysisBlueprint;
 }
 
-export type CreationMethod = "template" | "describe" | "trending";
+export type CreationMethod = "template" | "describe" | "trending" | "reference";
 
 export interface LocalMediaItem {
   id: string;

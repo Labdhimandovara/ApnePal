@@ -492,7 +492,7 @@ export class ReferenceAnalysisEngine {
         throw new Error("Could not initialize frame analysis canvas.");
       }
 
-      const sampleCount = Math.max(16, Math.min(64, Math.ceil(refDuration * 4.0)));
+      const sampleCount = Math.max(16, Math.min(96, Math.ceil(refDuration * 4.0)));
       const step = refDuration / sampleCount;
       const rawFrames: ImageData[] = [];
       const timestamps: number[] = [];

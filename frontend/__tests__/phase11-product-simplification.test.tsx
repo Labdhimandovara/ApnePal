@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { HomeGalleryExperience } from "@/components/HomeGalleryExperience";
+import { CreationWizard } from "@/features/create/CreationWizard";
 import { MusicPickerPanel } from "@/features/music/MusicPickerPanel";
 import { splitVideoIntoNonOverlappingSegments } from "@/features/media-analysis/videoIntelligenceEngine";
 import { buildAdaptiveTimeline } from "@/features/timeline/adaptiveEngine";
@@ -134,5 +135,12 @@ describe("Phase 11 Product Simplification, Mixed-Media & Gallery", () => {
     expect(onSelect).toHaveBeenCalledWith(
       expect.objectContaining({ trackId: null, sourceUrl: null })
     );
+  });
+
+  it("renders From Reference Video upload flow in CreationWizard when method=reference", () => {
+    render(<CreationWizard initialMethod="reference" />);
+    expect(screen.getByRole("button", { name: /from reference video/i })).toBeInTheDocument();
+    expect(screen.getByText(/upload any reference video/i)).toBeInTheDocument();
+    expect(screen.getByLabelText(/upload reference video/i)).toBeInTheDocument();
   });
 });
