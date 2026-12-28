@@ -269,43 +269,14 @@ export function DiscoveryBoard({ templates }: DiscoveryBoardProps) {
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-10 sm:px-6 lg:px-8">
-      {/* Header */}
-      <div className="flex flex-col justify-between gap-6 md:flex-row md:items-end">
-        <div className="max-w-2xl">
-          <p className="text-sm font-semibold tracking-wider text-[#70518F] uppercase">
-            Creative Style Library
-          </p>
-          <h1 className="font-editorial mt-2 text-3xl font-semibold text-[#302536] sm:text-5xl">
-            Pick an editing style for any occasion
-          </h1>
-          <p className="mt-3 text-lg text-[#5B4B63]">
-            Every style works for birthdays, weddings, anniversaries,
-            friendship, or family memories. Watch any preview below, then
-            personalize it with your own photos.
-          </p>
-        </div>
-
-        {/* Independent Occasion Selector */}
-        <div className="rounded-2xl border border-[#E6DDD0] bg-white p-4 shadow-xs">
-          <label
-            htmlFor="discover-occasion-select"
-            className="block text-xs font-semibold tracking-wide text-[#70518F] uppercase"
-          >
-            Your Occasion
-          </label>
-          <select
-            id="discover-occasion-select"
-            value={selectedOccasionId}
-            onChange={(e) => setSelectedOccasionId(e.target.value)}
-            className="mt-1.5 min-h-[44px] w-full rounded-xl border border-[#E6DDD0] bg-[#FAF6EF] px-3 text-base font-medium text-[#302536] sm:w-56"
-          >
-            {OCCASION_PRESETS.map((occ) => (
-              <option key={occ.id} value={occ.id}>
-                {occ.name}
-              </option>
-            ))}
-          </select>
-        </div>
+      {/* Compact Instagram-style Explore Header (less text) */}
+      <div className="flex flex-col gap-1">
+        <h1 className="font-editorial text-2xl font-semibold text-[#302536] sm:text-3xl">
+          Explore
+        </h1>
+        <p className="text-sm text-[#5B4B63]">
+          Tap any reel to preview, then add your photos.
+        </p>
       </div>
 
       {/* Search & Duration Filter Pills */}
@@ -402,36 +373,51 @@ export function DiscoveryBoard({ templates }: DiscoveryBoardProps) {
           </button>
         </div>
       ) : (
-        <div className="mt-5 grid grid-cols-3 gap-1.5 sm:gap-4 md:grid-cols-4 lg:grid-cols-5">
-          {filtered.map((tpl) => {
+        <div className="mt-4 grid grid-cols-3 gap-1 sm:gap-2.5 md:grid-cols-4 lg:grid-cols-5">
+          {[...filtered]
+            .sort(
+              (a, b) =>
+                Number(Boolean(b.is_trending)) - Number(Boolean(a.is_trending))
+            )
+            .map((tpl) => {
             const isSaved = savedIds.includes(tpl.id);
             const isHoverPlaying = hoveredPreviewId === tpl.id && Boolean(tpl.preview_video_url);
             const coverSrc = personalizedCovers[tpl.id] ?? tpl.preview_asset;
             return (
               <article
                 key={tpl.id}
-                className="group overflow-hidden rounded-3xl border border-[#E6DDD0] bg-white shadow-xs transition-shadow hover:shadow-md"
+                className="group relative aspect-[9/16] w-full overflow-hidden rounded-lg bg-[#1B1420] sm:rounded-xl"
+                onMouseEnter={() => {
+                  if (!prefersReducedMotion && tpl.preview_video_url) {
+                    setHoveredPreviewId(tpl.id);
+                  }
+                }}
+                onMouseLeave={() => {
+                  if (hoveredPreviewId === tpl.id) setHoveredPreviewId(null);
+                }}
+                onFocus={() => {
+                  if (!prefersReducedMotion && tpl.preview_video_url) {
+                    setHoveredPreviewId(tpl.id);
+                  }
+                }}
+                onBlur={(e) => {
+                  if (!e.currentTarget.contains(e.relatedTarget as Node | null)) {
+                    if (hoveredPreviewId === tpl.id) setHoveredPreviewId(null);
+                  }
+                }}
               >
                 <div
-                  className="relative aspect-[9/16] w-full overflow-hidden bg-[#1B1420]"
-                  onMouseEnter={() => {
-                    if (!prefersReducedMotion && tpl.preview_video_url) {
-                      setHoveredPreviewId(tpl.id);
+                  onClick={() => setViewerTemplateId(tpl.id)}
+                  role="button"
+                  tabIndex={0}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" || e.key === " ") {
+                      e.preventDefault();
+                      setViewerTemplateId(tpl.id);
                     }
                   }}
-                  onMouseLeave={() => {
-                    if (hoveredPreviewId === tpl.id) setHoveredPreviewId(null);
-                  }}
-                  onFocus={() => {
-                    if (!prefersReducedMotion && tpl.preview_video_url) {
-                      setHoveredPreviewId(tpl.id);
-                    }
-                  }}
-                  onBlur={(e) => {
-                    if (!e.currentTarget.contains(e.relatedTarget as Node | null)) {
-                      if (hoveredPreviewId === tpl.id) setHoveredPreviewId(null);
-                    }
-                  }}
+                  aria-label={`Play preview of ${tpl.name}`}
+                  className="h-full w-full cursor-pointer"
                 >
                   {isHoverPlaying && tpl.preview_video_url ? (
                     <video
@@ -441,7 +427,7 @@ export function DiscoveryBoard({ templates }: DiscoveryBoardProps) {
                       loop
                       playsInline
                       preload="metadata"
-                      className="h-full w-full object-cover transition-opacity duration-300"
+                      className="h-full w-full object-cover"
                     />
                   ) : (
                     /* eslint-disable-next-line @next/next/no-img-element */
@@ -449,10 +435,13 @@ export function DiscoveryBoard({ templates }: DiscoveryBoardProps) {
                       src={coverSrc}
                       alt={`${tpl.name} cover`}
                       loading="lazy"
-                      className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.02]"
+                      className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.03]"
                     />
                   )}
+                </div>
 
+                {/* Top-right compact controls (no overlap) */}
+                <div className="absolute top-1.5 right-1.5 z-20 flex items-center gap-1 sm:top-2 sm:right-2">
                   {isHoverPlaying && (
                     <button
                       type="button"
@@ -461,71 +450,65 @@ export function DiscoveryBoard({ templates }: DiscoveryBoardProps) {
                         setPreviewMuted((m) => !m);
                       }}
                       aria-label={previewMuted ? "Unmute preview" : "Mute preview"}
-                      className="absolute right-3 bottom-3 z-20 inline-flex min-h-[40px] min-w-[40px] items-center justify-center rounded-full bg-[#302536]/85 text-white shadow-sm hover:bg-[#70518F]"
+                      className="inline-flex h-6 w-6 items-center justify-center rounded-full bg-black/50 text-white backdrop-blur-xs hover:bg-black/75 sm:h-7 sm:w-7"
                     >
                       {previewMuted ? (
-                        <VolumeX className="h-4 w-4" aria-hidden="true" />
+                        <VolumeX className="h-3 w-3" aria-hidden="true" />
                       ) : (
-                        <Volume2 className="h-4 w-4" aria-hidden="true" />
+                        <Volume2 className="h-3 w-3" aria-hidden="true" />
                       )}
                     </button>
                   )}
-
-                  <div className="absolute top-3 right-3 left-3 flex items-center justify-between gap-2">
-                    <span className="inline-flex items-center gap-1 rounded-full bg-[#302536]/80 px-3 py-1 text-xs font-semibold text-white">
-                      <Clock className="h-3 w-3" aria-hidden="true" />
-                      {tpl.suggested_duration_sec}s
-                    </span>
-
-                    <button
-                      type="button"
-                      onClick={() => toggleSave(tpl.id)}
-                      aria-label={
-                        isSaved
-                          ? `Remove ${tpl.name} from saved`
-                          : `Save ${tpl.name} to inspiration`
-                      }
-                      aria-pressed={isSaved}
-                      className={`inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-full border transition-colors ${
-                        isSaved
-                          ? "border-[#70518F] bg-[#70518F] text-white"
-                          : "border-white/50 bg-white/90 text-[#302536] hover:bg-white"
-                      }`}
-                    >
-                      <Bookmark
-                        className={`h-4 w-4 ${isSaved ? "fill-current" : ""}`}
-                      />
-                    </button>
-                  </div>
-
                   <button
                     type="button"
-                    onClick={() => setViewerTemplateId(tpl.id)}
-                    aria-label={`Play preview of ${tpl.name}`}
-                    className="absolute inset-0 flex items-center justify-center bg-black/10 opacity-100 transition-opacity sm:opacity-0 sm:group-hover:opacity-100 focus-visible:opacity-100"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      toggleSave(tpl.id);
+                    }}
+                    aria-label={
+                      isSaved
+                        ? `Remove ${tpl.name} from saved`
+                        : `Save ${tpl.name} to inspiration`
+                    }
+                    aria-pressed={isSaved}
+                    className={`inline-flex h-6 w-6 items-center justify-center rounded-full backdrop-blur-xs transition-colors sm:h-7 sm:w-7 ${
+                      isSaved
+                        ? "bg-[#70518F] text-white"
+                        : "bg-black/50 text-white hover:bg-black/75"
+                    }`}
                   >
-                    <span className="flex h-14 w-14 items-center justify-center rounded-full bg-white/95 text-[#70518F] shadow-lg">
-                      <Play className="ml-0.5 h-6 w-6 fill-current" />
-                    </span>
+                    <Bookmark
+                      className={`h-3 w-3 ${isSaved ? "fill-current" : ""}`}
+                    />
                   </button>
                 </div>
 
-                <div className="flex items-center justify-between gap-3 p-4">
-                  <h2 className="font-editorial text-xl font-semibold text-[#302536]">
-                    {tpl.name}
-                  </h2>
+                {/* Bottom Instagram-style overlay: minimal title + Use pill */}
+                <div className="pointer-events-none absolute inset-x-0 bottom-0 z-10 bg-gradient-to-t from-black/80 via-black/30 to-transparent px-1.5 pt-7 pb-1.5 sm:px-2.5 sm:pb-2.5">
+                  <div className="flex items-end justify-between gap-1">
+                    <div className="min-w-0">
+                      <h2 className="truncate text-[11px] leading-tight font-semibold text-white sm:text-xs">
+                        {tpl.name}
+                      </h2>
+                      <p className="text-[10px] text-white/75 sm:text-[11px]">
+                        {tpl.suggested_duration_sec}s
+                      </p>
+                    </div>
 
-                  <Link
-                    href={`/create?method=template&occasion=${encodeURIComponent(selectedOccasionId)}&template=${encodeURIComponent(tpl.id)}`}
-                    className="inline-flex min-h-[44px] shrink-0 items-center justify-center gap-1.5 rounded-2xl bg-[#70518F] px-4 text-sm font-semibold text-white hover:bg-[#392C49]"
-                  >
-                    <span>
-                      {selectedOccasionId === "custom"
-                        ? "Use Style"
-                        : `Use · ${activeOccasionName}`}
-                    </span>
-                    <ArrowRight className="h-4 w-4" aria-hidden="true" />
-                  </Link>
+                    <Link
+                      href={`/create?method=template&occasion=${encodeURIComponent(selectedOccasionId)}&template=${encodeURIComponent(tpl.id)}`}
+                      aria-label={`Use Style ${tpl.name}`}
+                      className="pointer-events-auto inline-flex h-6 shrink-0 items-center gap-0.5 rounded-full bg-white/95 px-2 text-[10px] font-semibold text-[#392C49] shadow-xs transition-colors hover:bg-[#70518F] hover:text-white sm:h-7 sm:px-2.5 sm:text-xs"
+                    >
+                      <span className="sm:hidden">Use</span>
+                      <span className="hidden sm:inline">
+                        {selectedOccasionId === "custom"
+                          ? "Use Style"
+                          : `Use · ${activeOccasionName}`}
+                      </span>
+                      <ArrowRight className="h-2.5 w-2.5 sm:h-3 sm:w-3" aria-hidden="true" />
+                    </Link>
+                  </div>
                 </div>
               </article>
             );

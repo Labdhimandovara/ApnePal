@@ -4,13 +4,13 @@ import { ProjectSessionProvider } from "@/context/ProjectSessionContext";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "अपने Pal — From Memories to Movies in Minutes",
+  title: "igedits_ai — Instagram-Style Reel & Video Templates",
   description:
-    "अपने Pal is a warm, privacy-first personal video director that turns your favourite photos and clips into meaningful keepsakes—no editing skills needed.",
+    "igedits_ai turns your favourite photos and clips into aesthetic Instagram-style reels in seconds—privately on your device.",
   openGraph: {
-    title: "अपने Pal — From Memories to Movies in Minutes",
+    title: "igedits_ai — Instagram-Style Reel & Video Templates",
     description:
-      "Turn your favourite photos and clips into emotional, cinematic videos in minutes—privately on your device.",
+      "Turn your favourite photos and clips into aesthetic reels in seconds—privately on your device.",
     type: "website",
   },
 };

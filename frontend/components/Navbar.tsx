@@ -24,14 +24,17 @@ export function Navbar() {
         {/* Brand Logo */}
         <Link
           href="/"
-          className="flex min-h-[44px] items-center rounded-xl px-1 transition-opacity hover:opacity-85"
+          className="flex min-h-[44px] items-center gap-2 rounded-xl px-1 transition-opacity hover:opacity-85"
         >
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
-            src="/apne-pal-logo.webp"
-            alt={t.brandWordmark}
-            className="h-9 w-auto object-contain sm:h-11"
+            src="/igedits-icon.png"
+            alt="igedits_ai"
+            className="h-9 w-9 rounded-xl bg-black object-cover sm:h-10 sm:w-10"
           />
+          <span className="text-lg font-bold tracking-tight text-[#392C49] sm:text-xl">
+            igedits_ai
+          </span>
         </Link>
 
         {/* Minimal Desktop Navigation: Explore, My Creation, Language */}

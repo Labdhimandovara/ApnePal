@@ -771,24 +771,22 @@ export function buildFlagshipTemplate(params: FlagshipBuildParams): FlagshipBuil
     const sc = (t: number) => Number(((t / 14) * dur).toFixed(2));
 
     const buildEnd = sc(5.6);
-    // Keep center zone (x: 0.30..0.70, y: 0.42..0.58) open so "let me grab / my camera / wait" is always crisp
+    // Non-overlapping floating collage around open center zone (x: 0.28..0.72, y: 0.40..0.60)
     const floatPositions = [
-      { x: 0.16, y: 0.34, w: 0.21, h: 0.15 },
-      { x: 0.48, y: 0.13, w: 0.21, h: 0.15 },
-      { x: 0.82, y: 0.18, w: 0.22, h: 0.16 },
-      { x: 0.19, y: 0.16, w: 0.21, h: 0.15 },
-      { x: 0.82, y: 0.44, w: 0.22, h: 0.17 },
-      { x: 0.18, y: 0.68, w: 0.22, h: 0.16 },
-      { x: 0.80, y: 0.72, w: 0.22, h: 0.17 },
-      { x: 0.48, y: 0.84, w: 0.22, h: 0.16 },
-      { x: 0.35, y: 0.26, w: 0.20, h: 0.15 },
-      { x: 0.66, y: 0.29, w: 0.20, h: 0.15 },
-      { x: 0.34, y: 0.68, w: 0.20, h: 0.15 },
-      { x: 0.66, y: 0.69, w: 0.20, h: 0.15 },
-      { x: 0.14, y: 0.51, w: 0.19, h: 0.14 },
-      { x: 0.86, y: 0.31, w: 0.19, h: 0.14 },
-      { x: 0.24, y: 0.85, w: 0.21, h: 0.14 },
-      { x: 0.76, y: 0.87, w: 0.21, h: 0.14 },
+      { x: 0.17, y: 0.13, w: 0.21, h: 0.14 },
+      { x: 0.49, y: 0.12, w: 0.21, h: 0.14 },
+      { x: 0.82, y: 0.14, w: 0.21, h: 0.14 },
+      { x: 0.16, y: 0.31, w: 0.20, h: 0.14 },
+      { x: 0.49, y: 0.29, w: 0.20, h: 0.13 },
+      { x: 0.83, y: 0.32, w: 0.20, h: 0.14 },
+      { x: 0.14, y: 0.50, w: 0.19, h: 0.14 },
+      { x: 0.86, y: 0.50, w: 0.19, h: 0.14 },
+      { x: 0.16, y: 0.69, w: 0.20, h: 0.14 },
+      { x: 0.50, y: 0.71, w: 0.20, h: 0.13 },
+      { x: 0.84, y: 0.69, w: 0.20, h: 0.14 },
+      { x: 0.17, y: 0.87, w: 0.21, h: 0.14 },
+      { x: 0.50, y: 0.88, w: 0.21, h: 0.14 },
+      { x: 0.83, y: 0.87, w: 0.21, h: 0.14 },
     ];
     const floatStagger = (buildEnd - 0.8) / floatPositions.length;
 
@@ -808,14 +806,14 @@ export function buildFlagshipTemplate(params: FlagshipBuildParams): FlagshipBuil
         heightNorm: pos.h,
         mediaId: item.id,
         frameStyle: "none",
-        mask: "none",
+        mask: "rounded",
         filterPreset: activeFilter,
         filterIntensity,
         crop: { mode: "cover", focalX: 0.5, focalY: 0.42, scale: 1 },
         keyframes: [
-          { timeOffsetSec: 0, x: pos.x, y: pos.y + 0.02, scale: 0.72, rotationDeg: 0, opacity: 0, clipProgress: 1, easing: "ease-out-cubic" },
-          { timeOffsetSec: 0.22, x: pos.x, y: pos.y, scale: 1.0, rotationDeg: 0, opacity: 1, clipProgress: 1, easing: "ease-out-cubic" },
-          { timeOffsetSec: span, x: pos.x, y: pos.y, scale: 1.04, rotationDeg: 0, opacity: 1, clipProgress: 1, easing: "linear" },
+          { timeOffsetSec: 0, x: pos.x, y: pos.y + 0.02, scale: 0.74, rotationDeg: 0, opacity: 0, clipProgress: 1, easing: "ease-out-cubic" },
+          { timeOffsetSec: 0.22, x: pos.x, y: pos.y, scale: 0.98, rotationDeg: 0, opacity: 1, clipProgress: 1, easing: "ease-out-cubic" },
+          { timeOffsetSec: span, x: pos.x, y: pos.y, scale: 1.0, rotationDeg: 0, opacity: 1, clipProgress: 1, easing: "linear" },
         ],
       });
     }
@@ -830,12 +828,10 @@ export function buildFlagshipTemplate(params: FlagshipBuildParams): FlagshipBuil
       titleLayer("cr-intro-sub", "wait", 0.25, buildEnd, "#FAF6EF", 0.542, 0.52, 60)
     );
 
-    // 5.6s..dur: Curved 5x5 panoramic rewind wall (25 tiles with curved perspective & horizontal drift)
+    // 5.6s..dur: 3D Globe-curved 5x5 panoramic rewind wall (25 rounded tiles, zero overlap)
     const wCols = 5;
     const wRows = 5;
     const wallSpan = Math.max(1.5, dur - buildEnd);
-    const tileW = 0.188;
-    const tileH = 0.178;
     for (let r = 0; r < wRows; r++) {
       for (let c = 0; c < wCols; c++) {
         const item = nextMediaItem(cursor);
@@ -843,29 +839,35 @@ export function buildFlagshipTemplate(params: FlagshipBuildParams): FlagshipBuil
         const idx = r * wCols + c;
         const colNorm = c - 2; // -2..2
         const rowNorm = r - 2; // -2..2
-        const cx = 0.5 + colNorm * 0.198;
-        const curveBowY = (Math.abs(colNorm) * Math.abs(colNorm)) * (rowNorm * -0.004);
-        const cy = 0.5 + rowNorm * 0.188 + curveBowY;
-        const skewYDeg = colNorm * rowNorm * 1.8;
-        const drift = r % 2 === 0 ? -0.028 : 0.028;
+        const absCol = Math.abs(colNorm);
+        // Taper outer columns slightly for globe perspective + clean black gutters (no overlap)
+        const tileW = Number((0.174 * (1 - 0.075 * absCol)).toFixed(3));
+        const tileH = Number((0.156 * (1 - 0.045 * absCol)).toFixed(3));
+        const colOffset = colNorm * 0.198 - Math.sign(colNorm) * (absCol === 2 ? 0.012 : 0);
+        const curveBowX = -(rowNorm * rowNorm) * colNorm * 0.005;
+        const cx = Number((0.5 + colOffset + curveBowX).toFixed(4));
+        const curveBowY = -(colNorm * colNorm) * rowNorm * 0.015;
+        const cy = Number((0.5 + rowNorm * 0.184 + curveBowY).toFixed(4));
+        const skewYDeg = Number((colNorm * rowNorm * 4.8).toFixed(2));
+        const drift = r % 2 === 0 ? -0.018 : 0.018;
         layers.push({
           id: `cr-wall-${idx + 1}`,
           kind: "media",
-          zIndex: 20,
+          zIndex: 20 + (2 - absCol),
           startTimeSec: buildEnd,
           endTimeSec: dur,
           widthNorm: tileW,
           heightNorm: tileH,
           mediaId: item.id,
           frameStyle: "none",
-          mask: "none",
+          mask: "rounded",
           filterPreset: activeFilter,
           filterIntensity,
           crop: { mode: "cover", focalX: 0.5, focalY: 0.42, scale: 1 },
           keyframes: [
-            { timeOffsetSec: 0, x: cx - drift, y: cy, scale: 1.12, rotationDeg: 0, skewYDeg, opacity: 0.25, clipProgress: 1, easing: "ease-out-cubic" },
-            { timeOffsetSec: 0.35, x: cx, y: cy, scale: 1.0, rotationDeg: 0, skewYDeg, opacity: 1, clipProgress: 1, easing: "ease-out-cubic" },
-            { timeOffsetSec: wallSpan, x: cx + drift, y: cy, scale: 1.03, rotationDeg: 0, skewYDeg, opacity: 1, clipProgress: 1, easing: "linear" },
+            { timeOffsetSec: 0, x: cx - drift, y: cy, scale: 0.90, rotationDeg: 0, skewYDeg, opacity: 0.25, clipProgress: 1, easing: "ease-out-cubic" },
+            { timeOffsetSec: 0.35, x: cx, y: cy, scale: 0.98, rotationDeg: 0, skewYDeg, opacity: 1, clipProgress: 1, easing: "ease-out-cubic" },
+            { timeOffsetSec: wallSpan, x: cx + drift, y: cy, scale: 1.0, rotationDeg: 0, skewYDeg, opacity: 1, clipProgress: 1, easing: "linear" },
           ],
         });
       }

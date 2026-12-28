@@ -14,7 +14,7 @@ export const LOCALE_OPTIONS: LocaleOption[] = [
 
 export const UI_COPY = {
   en: {
-    brandWordmark: "अपने Pal",
+    brandWordmark: "igedits_ai",
     tagline: "From Memories to Movies in Minutes.",
     navHome: "Home",
     navExplore: "Explore",
@@ -44,7 +44,7 @@ export const UI_COPY = {
     moreOptions: "Edit Details & More Options",
   },
   hi: {
-    brandWordmark: "अपने Pal",
+    brandWordmark: "igedits_ai",
     tagline: "From Memories to Movies in Minutes.",
     navHome: "होम",
     navExplore: "स्टाइल्स देखें",

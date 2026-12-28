@@ -7,14 +7,19 @@ export function Footer() {
       <div className="mx-auto max-w-6xl px-4 py-10 sm:px-6 lg:px-8">
         <div className="flex flex-col justify-between gap-8 md:flex-row md:items-center">
           <div>
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src="/apne-pal-logo.webp"
-              alt="अपने Pal"
-              className="h-12 w-auto object-contain"
-            />
-            <p className="mt-1 text-sm font-medium text-[#692D50]">
-              From Memories to Movies in Minutes.
+            <div className="flex items-center gap-2.5">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src="/igedits-icon.png"
+                alt="igedits_ai"
+                className="h-10 w-10 rounded-xl bg-black object-cover"
+              />
+              <span className="text-xl font-bold tracking-tight text-[#392C49]">
+                igedits_ai
+              </span>
+            </div>
+            <p className="mt-1.5 text-sm font-medium text-[#692D50]">
+              Reel &amp; Video Templates in Seconds.
             </p>
             <div className="mt-3 inline-flex items-center gap-2 rounded-full border border-[#E6DDD0] bg-[#FAF6EF] px-3.5 py-1.5 text-xs font-medium text-[#302536]">
               <ShieldCheck className="h-4 w-4 text-[#692D50]" aria-hidden="true" />
@@ -45,7 +50,7 @@ export function Footer() {
         </div>
 
         <div className="mt-8 border-t border-[#E6DDD0] pt-5 text-xs text-[#5B4B63]">
-          © {new Date().getFullYear()} अपने Pal · From Memories to Movies in Minutes.
+          © {new Date().getFullYear()} igedits_ai · Private, fast reel templates.
         </div>
       </div>
     </footer>
