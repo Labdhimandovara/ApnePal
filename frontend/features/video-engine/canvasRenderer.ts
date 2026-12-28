@@ -565,6 +565,12 @@ function renderCompositionLayers(
       continue;
     }
 
+    if (layer.kind === "date-calendar-hud") {
+      drawDateCalendarHudLayer(ctx, width, height, layer.text || "11");
+      ctx.restore();
+      continue;
+    }
+
     if ((layer.kind === "media" || layer.kind === "double-exposure") && layer.mediaId) {
       if (layer.kind === "double-exposure" && layer.blendMode) {
         ctx.globalCompositeOperation =
@@ -650,6 +656,9 @@ function renderCompositionLayers(
         ctx.rect(left, top + (boxH - visH), boxW, visH);
       } else if (layer.mask === "wipe-left") {
         ctx.rect(left, top, boxW * cp, boxH);
+      } else if (layer.mask === "pill") {
+        const r = Math.min(boxW, boxH) * 0.5;
+        ctx.roundRect(left, top, boxW, boxH, r);
       } else if (layer.mask === "rounded") {
         const r = Math.min(24, Math.min(boxW, boxH) * 0.06);
         ctx.roundRect(left, top, boxW, boxH, r);
@@ -1894,5 +1903,60 @@ function drawStreamingPlayerHudLayer(
   ctx.textAlign = "center";
   ctx.font = `500 ${Math.round(width * 0.021)}px system-ui, sans-serif`;
   ctx.fillText("Episodes     ·     Audio & Subtitles     ·     Next Episode", width * 0.5, frameTop + frameH - height * 0.018);
+  ctx.restore();
+}
+
+function drawDateCalendarHudLayer(
+  ctx: CanvasRenderingContext2D,
+  width: number,
+  height: number,
+  highlightDay: string
+) {
+  ctx.save();
+  const daysHeader = ["Mo", "Tu", "We", "Th", "Fr", "Sa"];
+  const rows = [
+    ["", "1", "2", "3", "4", "5"],
+    ["7", "8", "9", "10", "11", "12"],
+    ["14", "15", "16", "17", "18", "19"],
+    ["21", "22", "23", "24", "25", "26"],
+    ["28", "29", "30", "31", "", ""],
+  ];
+  const startX = width * 0.08;
+  const colStep = width * 0.068;
+  const startY = height * 0.60;
+  const rowStep = height * 0.030;
+  const targetDay = highlightDay.trim() || "11";
+
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.font = `600 ${Math.round(width * 0.026)}px Georgia, serif`;
+  ctx.fillStyle = "rgba(255,255,255,0.82)";
+  for (let c = 0; c < daysHeader.length; c++) {
+    ctx.fillText(daysHeader[c], startX + c * colStep, startY);
+  }
+
+  ctx.font = `500 ${Math.round(width * 0.024)}px Georgia, serif`;
+  for (let r = 0; r < rows.length; r++) {
+    for (let c = 0; c < rows[r].length; c++) {
+      const val = rows[r][c];
+      if (!val) continue;
+      const dx = startX + c * colStep;
+      const dy = startY + (r + 1) * rowStep;
+      if (val === targetDay) {
+        ctx.save();
+        ctx.strokeStyle = "rgba(255,255,255,0.9)";
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.arc(dx, dy, width * 0.024, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.fillStyle = "#FFFFFF";
+        ctx.fillText(val, dx, dy);
+        ctx.restore();
+      } else {
+        ctx.fillStyle = "rgba(255,255,255,0.72)";
+        ctx.fillText(val, dx, dy);
+      }
+    }
+  }
   ctx.restore();
 }

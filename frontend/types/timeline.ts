@@ -113,7 +113,8 @@ export type LayerMaskType =
   | "horizontal-window"
   | "vertical-window"
   | "heart"
-  | "torn-paper";
+  | "torn-paper"
+  | "pill";
 
 export interface CompositionKeyframe {
   timeOffsetSec: number;
@@ -151,7 +152,8 @@ export interface CompositionLayer {
     | "streaming-intro"
     | "streaming-profile-hud"
     | "streaming-hero-hud"
-    | "streaming-player-hud";
+    | "streaming-player-hud"
+    | "date-calendar-hud";
   zIndex: number;
   startTimeSec: number;
   endTimeSec: number;

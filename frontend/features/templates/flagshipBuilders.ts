@@ -918,7 +918,7 @@ export function buildFlagshipTemplate(params: FlagshipBuildParams): FlagshipBuil
         heightNorm: 0.145,
         mediaId: item.id,
         frameStyle: "none",
-        mask: "rounded",
+        mask: "pill",
         filterPreset: activeFilter,
         filterIntensity,
         crop: { mode: "cover", focalX: 0.5, focalY: 0.45, scale: 1 },
@@ -1203,7 +1203,7 @@ export function buildFlagshipTemplate(params: FlagshipBuildParams): FlagshipBuil
         const cy = 0.5 + (r - 2) * (cellH + gapY);
         const s = Number((cardEnd + idx * fillStagger).toFixed(2));
         // Phase A: Monochrome spring pop-in
-        const colorAt = Number((colorSnap + idx * 0.065).toFixed(2));
+        const colorAt = Number((colorSnap + idx * 0.02).toFixed(2));
         layers.push({
           id: `bwc-bw-${idx + 1}`,
           kind: "media",
@@ -1507,9 +1507,9 @@ export function buildFlagshipTemplate(params: FlagshipBuildParams): FlagshipBuil
     const morphAt = sc(3.8);
 
     const rings = [
-      { count: 14, rx: 0.42, ry: 0.36, w: 0.135, h: 0.105 },
-      { count: 12, rx: 0.29, ry: 0.24, w: 0.11, h: 0.088 },
-      { count: 8, rx: 0.16, ry: 0.13, w: 0.085, h: 0.068 },
+      { count: 16, rx: 0.48, ry: 0.44, w: 0.21, h: 0.16 },
+      { count: 14, rx: 0.32, ry: 0.29, w: 0.17, h: 0.13 },
+      { count: 10, rx: 0.17, ry: 0.15, w: 0.125, h: 0.095 },
     ];
     rings.forEach((ring, rIdx) => {
       for (let i = 0; i < ring.count; i++) {
@@ -1685,6 +1685,20 @@ export function buildFlagshipTemplate(params: FlagshipBuildParams): FlagshipBuil
         { timeOffsetSec: 0.35, x: 0.28, y: 0.53, scale: 1.0, rotationDeg: 0, opacity: 1, clipProgress: 1, easing: "linear" },
       ],
     });
+    layers.push({
+      id: "dc-cal-grid",
+      kind: "date-calendar-hud",
+      zIndex: 46,
+      startTimeSec: 0.65,
+      endTimeSec: calEnd,
+      widthNorm: 1,
+      heightNorm: 1,
+      text: dateLabel || "11",
+      keyframes: [
+        { timeOffsetSec: 0, x: 0.5, y: 0.5, scale: 1, rotationDeg: 0, opacity: 0, clipProgress: 1, easing: "ease-out-cubic" },
+        { timeOffsetSec: 0.35, x: 0.5, y: 0.5, scale: 1, rotationDeg: 0, opacity: 1, clipProgress: 1, easing: "linear" },
+      ],
+    });
 
     const cutCount = Math.max(8, Math.min(16, Math.max(mediaItems.length, 10)));
     const cutSpan = Math.max(1.5, dur - calEnd);
@@ -1765,6 +1779,30 @@ export function buildFlagshipTemplate(params: FlagshipBuildParams): FlagshipBuil
       titleLayer("pf-header", titleText || "Our 2026 recap", 0.15, dur, "#FFFFFF", 0.165, 1.05, 65)
     );
 
+    // Fanned stack of Polaroids behind the active deck (matches reference card fan)
+    for (let d = 0; d < 4; d++) {
+      const fanItem = mediaItems[(d + 2) % Math.max(1, mediaItems.length)];
+      if (!fanItem) continue;
+      layers.push({
+        id: `pf-fan-${d + 1}`,
+        kind: "media",
+        zIndex: 14 + d,
+        startTimeSec: 0,
+        endTimeSec: dur,
+        widthNorm: 0.60,
+        heightNorm: 0.50,
+        mediaId: fanItem.id,
+        frameStyle: "polaroid",
+        mask: "rounded",
+        filterPreset: activeFilter,
+        filterIntensity,
+        crop: { mode: "cover", focalX: 0.5, focalY: 0.38, scale: 1 },
+        keyframes: [
+          { timeOffsetSec: 0, x: 0.53 + d * 0.024, y: 0.53 + d * 0.01, scale: 0.95 - d * 0.02, rotationDeg: 4 + d * 3, opacity: 0.92, clipProgress: 1, easing: "linear" },
+        ],
+      });
+    }
+
     const cardDur = dur / months.length;
     for (let i = 0; i < months.length; i++) {
       const item = nextMediaItem(cursor);
@@ -1776,7 +1814,7 @@ export function buildFlagshipTemplate(params: FlagshipBuildParams): FlagshipBuil
       layers.push({
         id: `pf-card-${i + 1}`,
         kind: "media",
-        zIndex: 20 + i,
+        zIndex: 25 + i,
         startTimeSec: s,
         endTimeSec: e,
         widthNorm: 0.62,
@@ -1803,10 +1841,10 @@ export function buildFlagshipTemplate(params: FlagshipBuildParams): FlagshipBuil
         widthNorm: 0.50,
         heightNorm: 0.06,
         text: months[i],
-        textStyle: { fontFamily: "serif", color: "#2A2130", position: "center", animation: "letter-reveal", sizeScale: 0.65 },
+        textStyle: { fontFamily: "serif", color: "#2A2130", position: "center", animation: "letter-reveal", sizeScale: 0.62 },
         keyframes: [
-          { timeOffsetSec: 0, x: 0.5, y: 0.725, scale: 0.95, rotationDeg: tilt, opacity: 0, clipProgress: 1, easing: "ease-out-cubic" },
-          { timeOffsetSec: 0.22, x: 0.5, y: 0.725, scale: 1.0, rotationDeg: tilt, opacity: 1, clipProgress: 1, easing: "linear" },
+          { timeOffsetSec: 0, x: 0.5, y: 0.745, scale: 0.95, rotationDeg: tilt, opacity: 0, clipProgress: 1, easing: "ease-out-cubic" },
+          { timeOffsetSec: 0.22, x: 0.5, y: 0.745, scale: 1.0, rotationDeg: tilt, opacity: 1, clipProgress: 1, easing: "linear" },
         ],
       });
     }
