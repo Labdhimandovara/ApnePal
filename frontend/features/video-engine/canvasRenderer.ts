@@ -620,6 +620,50 @@ function renderCompositionLayers(
         ctx.restore();
       }
 
+      if (layer.id.startsWith("dc-wedge-")) {
+        const wIdx = Math.max(0, Math.min(4, Number(layer.id.replace("dc-wedge-", "")) - 1));
+        const arcCx = width * 0.14 - width * 0.5;
+        const arcCy = height * 0.43 - height * 0.5;
+        const rInner = width * 0.34;
+        const rOuter = width * 0.88;
+        const totalDeg = 96;
+        const stepDeg = totalDeg / 5;
+        const a0 = ((-92 + wIdx * stepDeg) * Math.PI) / 180;
+        const a1 = ((-92 + (wIdx + 1) * stepDeg) * Math.PI) / 180;
+        const buildWedge = () => {
+          ctx.beginPath();
+          ctx.arc(arcCx, arcCy, rOuter, a0, a1, false);
+          ctx.arc(arcCx, arcCy, rInner, a1, a0, true);
+          ctx.closePath();
+        };
+        buildWedge();
+        ctx.save();
+        ctx.clip();
+        const midA = (a0 + a1) * 0.5;
+        const midR = (rInner + rOuter) * 0.5;
+        const wCx = arcCx + Math.cos(midA) * midR;
+        const wCy = arcCy + Math.sin(midA) * midR;
+        const patchSize = (rOuter - rInner) * 1.18;
+        drawImageCover(
+          ctx,
+          el,
+          wCx - patchSize * 0.5,
+          wCy - patchSize * 0.5,
+          patchSize,
+          patchSize,
+          layer.crop?.focalX ?? 0.5,
+          layer.crop?.focalY ?? 0.38,
+          layer.crop?.scale ?? 1.0
+        );
+        ctx.restore();
+        buildWedge();
+        ctx.strokeStyle = "#FFFFFF";
+        ctx.lineWidth = Math.max(2, width * 0.0045);
+        ctx.stroke();
+        ctx.restore();
+        continue;
+      }
+
       // Clipping mask & wipe reveal
       ctx.beginPath();
       const left = -boxW * 0.5;

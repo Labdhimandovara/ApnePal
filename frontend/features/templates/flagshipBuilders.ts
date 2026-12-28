@@ -1595,123 +1595,161 @@ export function buildFlagshipTemplate(params: FlagshipBuildParams): FlagshipBuil
     };
   }
 
-  // 01B12. Special Date (date-calendar) — Split calendar ("Happy Anniversary / 11 / December") + sweeping arc of 7 photo cards -> rapid full-screen cuts ("I love you.")
+  // 01B12. Special Date (date-calendar) — Exact match: Black arch calendar ("Happy Anniversary / 11 / December" + Mo-Sa grid + 5 radial wedges + 3 white-bordered tiles) -> cream flash -> cross-dissolved "I love you." montage
   if (styleId === "date-calendar") {
-    const activeFilter = filterPreset ?? "natural";
-    const layers: CompositionLayer[] = [bg("#050507", dur)];
+    const activeFilter = filterPreset ?? "golden-glow";
+    const layers: CompositionLayer[] = [bg("#000000", dur)];
     const cursor = createMediaCursor(mediaItems, mediaAnalyses);
     const sc = (t: number) => Number(((t / 19) * dur).toFixed(2));
-    const calEnd = sc(5.5);
+    const calEnd = sc(6.8);
 
-    // Sweeping arc of 7 rounded photo cards on the right half
-    const arcCards = [
-      { x: 0.54, y: 0.14, w: 0.24, h: 0.15, rot: -14 },
-      { x: 0.78, y: 0.19, w: 0.24, h: 0.15, rot: -4 },
-      { x: 0.86, y: 0.35, w: 0.24, h: 0.15, rot: 8 },
-      { x: 0.62, y: 0.34, w: 0.22, h: 0.14, rot: -6 },
-      { x: 0.84, y: 0.54, w: 0.24, h: 0.16, rot: 0 },
-      { x: 0.84, y: 0.73, w: 0.24, h: 0.16, rot: 0 },
-      { x: 0.62, y: 0.56, w: 0.20, h: 0.14, rot: 3 },
-    ];
-    arcCards.forEach((c, idx) => {
+    // 5 sequential radial arch wedges sweeping from top-left around to the right
+    for (let w = 0; w < 5; w++) {
       const item = nextMediaItem(cursor);
-      if (!item) return;
-      const s = Number((idx * 0.22).toFixed(2));
+      if (!item) break;
+      const s = Number((0.2 + w * 0.62).toFixed(2));
       layers.push({
-        id: `dc-arc-${idx + 1}`,
+        id: `dc-wedge-${w + 1}`,
         kind: "media",
-        zIndex: 20 + idx,
+        zIndex: 20 + w,
         startTimeSec: s,
         endTimeSec: calEnd,
-        widthNorm: c.w,
-        heightNorm: c.h,
+        widthNorm: 1,
+        heightNorm: 1,
         mediaId: item.id,
         frameStyle: "none",
-        mask: "rounded",
-        filterPreset: activeFilter,
-        filterIntensity,
-        crop: { mode: "cover", focalX: 0.5, focalY: 0.42, scale: 1 },
+        mask: "none",
+        filterPreset: "natural",
+        filterIntensity: 1,
+        crop: { mode: "cover", focalX: 0.5, focalY: 0.38, scale: 1 },
         keyframes: [
-          { timeOffsetSec: 0, x: c.x + 0.06, y: c.y + 0.03, scale: 0.78, rotationDeg: c.rot - 4, opacity: 0, clipProgress: 1, easing: "ease-out-cubic" },
-          { timeOffsetSec: 0.32, x: c.x, y: c.y, scale: 1.0, rotationDeg: c.rot, opacity: 1, clipProgress: 1, easing: "ease-out-cubic" },
-          { timeOffsetSec: Math.max(0.35, calEnd - s), x: c.x, y: c.y, scale: 1.04, rotationDeg: c.rot, opacity: 1, clipProgress: 1, easing: "linear" },
+          { timeOffsetSec: 0, x: 0.5, y: 0.5, scale: 0.96, rotationDeg: 0, opacity: 0, clipProgress: 1, easing: "ease-out-cubic" },
+          { timeOffsetSec: 0.30, x: 0.5, y: 0.5, scale: 1.0, rotationDeg: 0, opacity: 1, clipProgress: 1, easing: "linear" },
+        ],
+      });
+    }
+
+    // 3 white-bordered rectangular tiles on lower-right appearing after the arch
+    const rightTiles = [
+      { x: 0.66, y: 0.535, w: 0.20, h: 0.125, s: 3.35 },
+      { x: 0.87, y: 0.545, w: 0.21, h: 0.155, s: 3.95 },
+      { x: 0.87, y: 0.715, w: 0.21, h: 0.155, s: 4.55 },
+    ];
+    rightTiles.forEach((rt, idx) => {
+      const item = nextMediaItem(cursor);
+      if (!item) return;
+      layers.push({
+        id: `dc-rect-${idx + 1}`,
+        kind: "media",
+        zIndex: 28 + idx,
+        startTimeSec: rt.s,
+        endTimeSec: calEnd,
+        widthNorm: rt.w,
+        heightNorm: rt.h,
+        mediaId: item.id,
+        frameStyle: "editorial-border",
+        mask: "none",
+        filterPreset: "natural",
+        filterIntensity: 1,
+        crop: { mode: "cover", focalX: 0.5, focalY: 0.38, scale: 1 },
+        keyframes: [
+          { timeOffsetSec: 0, x: rt.x, y: rt.y + 0.02, scale: 0.88, rotationDeg: 0, opacity: 0, clipProgress: 1, easing: "ease-out-cubic" },
+          { timeOffsetSec: 0.28, x: rt.x, y: rt.y, scale: 1.0, rotationDeg: 0, opacity: 1, clipProgress: 1, easing: "linear" },
         ],
       });
     });
 
-    // Left-column special date typography & month calendar text
+    // Left-column typography & calendar grid ("11" pops in dramatically right before the flash!)
     layers.push({
       id: "dc-header",
       kind: "text",
       zIndex: 45,
-      startTimeSec: 0.15,
+      startTimeSec: 0.12,
       endTimeSec: calEnd,
       widthNorm: 0.44,
       heightNorm: 0.14,
       text: titleText || "Happy Anniversary",
       textStyle: { fontFamily: "serif", color: "#FFFFFF", position: "center", animation: "letter-reveal", sizeScale: 0.78 },
       keyframes: [
-        { timeOffsetSec: 0, x: 0.28, y: 0.32, scale: 0.9, rotationDeg: 0, opacity: 0, clipProgress: 1, easing: "ease-out-cubic" },
-        { timeOffsetSec: 0.35, x: 0.28, y: 0.32, scale: 1.0, rotationDeg: 0, opacity: 1, clipProgress: 1, easing: "linear" },
+        { timeOffsetSec: 0, x: 0.24, y: 0.34, scale: 0.94, rotationDeg: 0, opacity: 0, clipProgress: 1, easing: "ease-out-cubic" },
+        { timeOffsetSec: 0.30, x: 0.24, y: 0.34, scale: 1.0, rotationDeg: 0, opacity: 1, clipProgress: 1, easing: "linear" },
       ],
     });
     layers.push({
       id: "dc-day",
       kind: "text",
-      zIndex: 45,
-      startTimeSec: 0.45,
+      zIndex: 46,
+      startTimeSec: Math.max(1.2, calEnd - 1.1),
       endTimeSec: calEnd,
       widthNorm: 0.35,
       heightNorm: 0.12,
       text: dateLabel || "11",
-      textStyle: { fontFamily: "serif", color: "#FFFFFF", position: "center", animation: "letter-reveal", sizeScale: 1.35 },
+      textStyle: { fontFamily: "serif", color: "#FFFFFF", position: "center", animation: "letter-reveal", sizeScale: 1.42 },
       keyframes: [
-        { timeOffsetSec: 0, x: 0.28, y: 0.44, scale: 0.75, rotationDeg: 0, opacity: 0, clipProgress: 1, easing: "ease-out-cubic" },
-        { timeOffsetSec: 0.35, x: 0.28, y: 0.44, scale: 1.0, rotationDeg: 0, opacity: 1, clipProgress: 1, easing: "linear" },
+        { timeOffsetSec: 0, x: 0.24, y: 0.44, scale: 0.70, rotationDeg: 0, opacity: 0, clipProgress: 1, easing: "ease-out-cubic" },
+        { timeOffsetSec: 0.30, x: 0.24, y: 0.44, scale: 1.0, rotationDeg: 0, opacity: 1, clipProgress: 1, easing: "linear" },
       ],
     });
     layers.push({
       id: "dc-month",
       kind: "text",
       zIndex: 45,
-      startTimeSec: 0.55,
+      startTimeSec: 0.18,
       endTimeSec: calEnd,
       widthNorm: 0.42,
       heightNorm: 0.10,
       text: "December",
-      textStyle: { fontFamily: "serif", color: "rgba(255,255,255,0.88)", position: "center", animation: "letter-reveal", sizeScale: 0.72 },
+      textStyle: { fontFamily: "serif", color: "rgba(255,255,255,0.90)", position: "center", animation: "letter-reveal", sizeScale: 0.72 },
       keyframes: [
-        { timeOffsetSec: 0, x: 0.28, y: 0.53, scale: 0.92, rotationDeg: 0, opacity: 0, clipProgress: 1, easing: "ease-out-cubic" },
-        { timeOffsetSec: 0.35, x: 0.28, y: 0.53, scale: 1.0, rotationDeg: 0, opacity: 1, clipProgress: 1, easing: "linear" },
+        { timeOffsetSec: 0, x: 0.24, y: 0.52, scale: 0.94, rotationDeg: 0, opacity: 0, clipProgress: 1, easing: "ease-out-cubic" },
+        { timeOffsetSec: 0.30, x: 0.24, y: 0.52, scale: 1.0, rotationDeg: 0, opacity: 1, clipProgress: 1, easing: "linear" },
       ],
     });
     layers.push({
       id: "dc-cal-grid",
       kind: "date-calendar-hud",
       zIndex: 46,
-      startTimeSec: 0.65,
+      startTimeSec: 0.22,
       endTimeSec: calEnd,
       widthNorm: 1,
       heightNorm: 1,
       text: dateLabel || "11",
       keyframes: [
         { timeOffsetSec: 0, x: 0.5, y: 0.5, scale: 1, rotationDeg: 0, opacity: 0, clipProgress: 1, easing: "ease-out-cubic" },
-        { timeOffsetSec: 0.35, x: 0.5, y: 0.5, scale: 1, rotationDeg: 0, opacity: 1, clipProgress: 1, easing: "linear" },
+        { timeOffsetSec: 0.30, x: 0.5, y: 0.5, scale: 1, rotationDeg: 0, opacity: 1, clipProgress: 1, easing: "linear" },
       ],
     });
 
-    const cutCount = Math.max(8, Math.min(16, Math.max(mediaItems.length, 10)));
+    // Warm cream flash bridging calendar arch into full-screen montage
+    layers.push({
+      id: "dc-flash",
+      kind: "flash",
+      zIndex: 70,
+      startTimeSec: calEnd - 0.12,
+      endTimeSec: calEnd + 0.25,
+      widthNorm: 1,
+      heightNorm: 1,
+      keyframes: [
+        { timeOffsetSec: 0, x: 0.5, y: 0.5, scale: 1, rotationDeg: 0, opacity: 0, clipProgress: 1, easing: "linear" },
+        { timeOffsetSec: 0.12, x: 0.5, y: 0.5, scale: 1, rotationDeg: 0, opacity: 0.96, clipProgress: 1, easing: "ease-out-cubic" },
+        { timeOffsetSec: 0.37, x: 0.5, y: 0.5, scale: 1, rotationDeg: 0, opacity: 0, clipProgress: 1, easing: "linear" },
+      ],
+    });
+
+    // Part 2: Full-screen golden-hour cuts with smooth 0.45s cross-dissolve overlaps + "I love you."
+    const cutCount = Math.max(5, Math.min(8, Math.max(mediaItems.length, 5)));
     const cutSpan = Math.max(1.5, dur - calEnd);
     const slotDur = cutSpan / cutCount;
     for (let i = 0; i < cutCount; i++) {
       const item = nextMediaItem(cursor);
       if (!item) break;
       const s = Number((calEnd + i * slotDur).toFixed(2));
-      const e = Number(Math.min(dur, s + slotDur + 0.04).toFixed(2));
+      const e = Number(Math.min(dur, s + slotDur + 0.45).toFixed(2));
+      const span = Math.max(0.5, e - s);
       layers.push({
         id: `dc-cut-${i + 1}`,
         kind: "media",
-        zIndex: 25 + (i % 3),
+        zIndex: 25 + i,
         startTimeSec: s,
         endTimeSec: e,
         widthNorm: 1,
@@ -1720,17 +1758,18 @@ export function buildFlagshipTemplate(params: FlagshipBuildParams): FlagshipBuil
         frameStyle: "none",
         mask: "none",
         filterPreset: activeFilter,
-        filterIntensity,
+        filterIntensity: 0.6,
         crop: { mode: "cover", focalX: 0.5, focalY: 0.38, scale: 1 },
         keyframes: [
-          { timeOffsetSec: 0, x: 0.5, y: 0.5, scale: 1.0, rotationDeg: 0, opacity: 1, clipProgress: 1, easing: "ease-out-cubic" },
-          { timeOffsetSec: Math.max(0.25, e - s), x: 0.5, y: 0.5, scale: 1.08, rotationDeg: 0, opacity: 1, clipProgress: 1, easing: "linear" },
+          { timeOffsetSec: 0, x: 0.5, y: 0.5, scale: 1.0, rotationDeg: 0, opacity: i === 0 ? 1 : 0, clipProgress: 1, easing: "ease-out-cubic" },
+          { timeOffsetSec: Math.min(0.45, span * 0.35), x: 0.5, y: 0.5, scale: 1.03, rotationDeg: 0, opacity: 1, clipProgress: 1, easing: "linear" },
+          { timeOffsetSec: span, x: 0.5, y: 0.5, scale: 1.08, rotationDeg: 0, opacity: 1, clipProgress: 1, easing: "linear" },
         ],
       });
     }
 
     layers.push(
-      titleLayer("dc-love-text", closingText || "I love you.", calEnd + 0.2, dur, "#FFFFFF", 0.50, 0.90, 65)
+      titleLayer("dc-love-text", closingText || "I love you.", calEnd + 0.25, dur, "#FFFFFF", 0.50, 0.92, 65)
     );
 
     return {
@@ -1738,7 +1777,7 @@ export function buildFlagshipTemplate(params: FlagshipBuildParams): FlagshipBuil
       scenes: companionScenes(mediaItems, dur, titleText || "Happy Anniversary", calEnd),
       totalDurationSec: dur,
       defaultFilter: activeFilter,
-      flashTimesSec: [],
+      flashTimesSec: [calEnd],
     };
   }
 
