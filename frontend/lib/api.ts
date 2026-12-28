@@ -59,6 +59,36 @@ export const ARCHIVED_TEMPLATE_IDS = new Set([
   "beige-grid",
 ]);
 
+export const TOP_PRIORITY_TEMPLATE_IDS = [
+  "tunnel-2026",
+  "now-streaming",
+  "camera-rewind",
+  "life-in-slices",
+  "this-is-your-sign",
+  "lyric-story",
+  "life-in-365",
+  "memory-orbit",
+  "summer-evening",
+  "date-calendar",
+  "polaroid-flip",
+  "bw-to-color-grid",
+  "year-in-grid",
+];
+
+const PRIORITY_RANK = new Map(
+  TOP_PRIORITY_TEMPLATE_IDS.map((id, idx) => [id, idx])
+);
+
+export function sortPublishedTemplates(list: Template[]): Template[] {
+  return list
+    .filter(isPublishedTemplate)
+    .sort((a, b) => {
+      const ra = PRIORITY_RANK.get(a.id) ?? 999;
+      const rb = PRIORITY_RANK.get(b.id) ?? 999;
+      return ra - rb;
+    });
+}
+
 export function isPublishedTemplate(t: Template): boolean {
   return (
     !ARCHIVED_TEMPLATE_IDS.has(t.id) &&
@@ -80,9 +110,9 @@ export async function fetchTemplates(params?: {
     const list = await fetchJson<Template[]>(
       `/api/v1/templates${qs ? `?${qs}` : ""}`
     );
-    return list.filter(isPublishedTemplate);
+    return sortPublishedTemplates(list);
   } catch {
-    let templates = (fallbackTemplates as Template[]).filter(isPublishedTemplate);
+    let templates = sortPublishedTemplates(fallbackTemplates as Template[]);
     if (params?.occasion) {
       templates = templates.filter((t) => t.occasion === params.occasion);
     }

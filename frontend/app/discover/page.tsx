@@ -1,7 +1,7 @@
 import { Navbar } from "@/components/Navbar";
 import { Footer } from "@/components/Footer";
 import { DiscoveryBoard } from "@/features/discover/DiscoveryBoard";
-import { fetchTemplates } from "@/lib/api";
+import { fetchTemplates, sortPublishedTemplates } from "@/lib/api";
 import fallbackTemplates from "@/data/templates.json";
 import type { Template } from "@/types/template";
 
@@ -13,11 +13,11 @@ export default async function DiscoverPage() {
   try {
     templates = await fetchTemplates();
   } catch {
-    templates = fallbackTemplates as Template[];
+    templates = sortPublishedTemplates(fallbackTemplates as Template[]);
   }
 
   if (templates.length === 0) {
-    templates = fallbackTemplates as Template[];
+    templates = sortPublishedTemplates(fallbackTemplates as Template[]);
   }
 
   return (
