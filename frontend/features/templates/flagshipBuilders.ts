@@ -889,6 +889,680 @@ export function buildFlagshipTemplate(params: FlagshipBuildParams): FlagshipBuil
     };
   }
 
+  // 01B4. This Is Your Sign (this-is-your-sign) — 4 stacked horizontal rounded capsule bars (THIS / IS / YOUR / SIGN) -> EXPLORE. -> rapid cuts
+  if (styleId === "this-is-your-sign") {
+    const activeFilter = filterPreset ?? "natural";
+    const layers: CompositionLayer[] = [bg("#09090B", dur)];
+    const cursor = createMediaCursor(mediaItems, mediaAnalyses);
+    const sc = (t: number) => Number(((t / 10) * dur).toFixed(2));
+    const barsEnd = sc(4.2);
+    const exploreEnd = sc(5.3);
+
+    const words = ["THIS", "IS", "YOUR", "SIGN"];
+    const barYs = [0.21, 0.375, 0.54, 0.705];
+    const barStagger = sc(0.85);
+
+    for (let i = 0; i < 4; i++) {
+      const item = nextMediaItem(cursor);
+      if (!item) break;
+      const s = Number((i * barStagger).toFixed(2));
+      const span = Math.max(0.4, barsEnd - s);
+      layers.push({
+        id: `sign-bar-${i + 1}`,
+        kind: "media",
+        zIndex: 18,
+        startTimeSec: s,
+        endTimeSec: barsEnd,
+        widthNorm: 0.90,
+        heightNorm: 0.145,
+        mediaId: item.id,
+        frameStyle: "none",
+        mask: "rounded",
+        filterPreset: activeFilter,
+        filterIntensity,
+        crop: { mode: "cover", focalX: 0.5, focalY: 0.45, scale: 1 },
+        keyframes: [
+          { timeOffsetSec: 0, x: 0.5, y: barYs[i], scale: 0.94, rotationDeg: 0, opacity: 0, clipProgress: 1, easing: "ease-out-cubic" },
+          { timeOffsetSec: 0.25, x: 0.5, y: barYs[i], scale: 1.0, rotationDeg: 0, opacity: 1, clipProgress: 1, easing: "ease-out-cubic" },
+          { timeOffsetSec: span, x: 0.5, y: barYs[i], scale: 1.03, rotationDeg: 0, opacity: 1, clipProgress: 1, easing: "linear" },
+        ],
+      });
+      layers.push({
+        id: `sign-word-${i + 1}`,
+        kind: "text",
+        zIndex: 35,
+        startTimeSec: s + 0.08,
+        endTimeSec: barsEnd,
+        widthNorm: 0.78,
+        heightNorm: 0.10,
+        text: words[i],
+        textStyle: {
+          fontFamily: "serif",
+          color: "#FFFFFF",
+          position: "center",
+          animation: "letter-reveal",
+          sizeScale: 0.95,
+        },
+        keyframes: [
+          { timeOffsetSec: 0, x: i % 2 === 0 ? 0.68 : 0.32, y: barYs[i], scale: 0.96, rotationDeg: 0, opacity: 0, clipProgress: 1, easing: "ease-out-cubic" },
+          { timeOffsetSec: 0.22, x: i % 2 === 0 ? 0.68 : 0.32, y: barYs[i], scale: 1.0, rotationDeg: 0, opacity: 1, clipProgress: 1, easing: "ease-out-cubic" },
+          { timeOffsetSec: Math.max(0.25, span - 0.08), x: i % 2 === 0 ? 0.68 : 0.32, y: barYs[i], scale: 1.0, rotationDeg: 0, opacity: 1, clipProgress: 1, easing: "linear" },
+        ],
+      });
+    }
+
+    layers.push(
+      titleLayer("sign-explore-title", titleText || "EXPLORE.", barsEnd, exploreEnd, "#FFFFFF", 0.50, 1.15, 60)
+    );
+
+    const cutCount = Math.max(8, Math.min(16, Math.max(mediaItems.length, 8)));
+    const cutSpan = Math.max(1.2, dur - exploreEnd);
+    const slotDur = cutSpan / cutCount;
+    for (let i = 0; i < cutCount; i++) {
+      const item = nextMediaItem(cursor);
+      if (!item) break;
+      const s = Number((exploreEnd + i * slotDur).toFixed(2));
+      const e = Number(Math.min(dur, s + slotDur + 0.04).toFixed(2));
+      layers.push({
+        id: `sign-cut-${i + 1}`,
+        kind: "media",
+        zIndex: 24 + (i % 3),
+        startTimeSec: s,
+        endTimeSec: e,
+        widthNorm: 1,
+        heightNorm: 1,
+        mediaId: item.id,
+        frameStyle: "none",
+        mask: "none",
+        filterPreset: activeFilter,
+        filterIntensity,
+        crop: { mode: "cover", focalX: 0.5, focalY: 0.42, scale: 1 },
+        keyframes: [
+          { timeOffsetSec: 0, x: 0.5, y: 0.5, scale: 1.02, rotationDeg: 0, opacity: 1, clipProgress: 1, easing: "ease-out-cubic" },
+          { timeOffsetSec: Math.max(0.2, e - s), x: 0.5, y: 0.5, scale: 1.06, rotationDeg: 0, opacity: 1, clipProgress: 1, easing: "linear" },
+        ],
+      });
+    }
+
+    return {
+      compositionLayers: layers,
+      scenes: companionScenes(mediaItems, dur, titleText || "EXPLORE.", barsEnd),
+      totalDurationSec: dur,
+      defaultFilter: activeFilter,
+      flashTimesSec: [],
+    };
+  }
+
+  // 01B5. Life in Slices (life-in-slices) — Continuous horizontal-sliding vertical slice wipes with centered italic "*life in slices"
+  if (styleId === "life-in-slices") {
+    const activeFilter = filterPreset ?? "natural";
+    const layers: CompositionLayer[] = [bg("#0B0B0E", dur)];
+    const cursor = createMediaCursor(mediaItems, mediaAnalyses);
+    const sliceCount = Math.max(8, Math.min(18, Math.max(mediaItems.length, 10)));
+    const slotDur = dur / sliceCount;
+
+    for (let i = 0; i < sliceCount; i++) {
+      const item = nextMediaItem(cursor);
+      if (!item) break;
+      const s = Number((i * slotDur).toFixed(2));
+      const e = Number(Math.min(dur, s + slotDur * 1.65).toFixed(2));
+      const span = Math.max(0.4, e - s);
+      const isLeft = i % 2 === 0;
+      const startX = isLeft ? 0.78 : 0.22;
+      const endX = isLeft ? 0.24 : 0.76;
+      layers.push({
+        id: `slice-${i + 1}`,
+        kind: "media",
+        zIndex: 15 + i,
+        startTimeSec: s,
+        endTimeSec: e,
+        widthNorm: 0.56,
+        heightNorm: 1,
+        mediaId: item.id,
+        frameStyle: "none",
+        mask: "wipe-left",
+        filterPreset: activeFilter,
+        filterIntensity,
+        crop: { mode: "cover", focalX: 0.5, focalY: 0.45, scale: 1 },
+        keyframes: [
+          { timeOffsetSec: 0, x: startX, y: 0.5, scale: 1.0, rotationDeg: 0, opacity: 1, clipProgress: 0.15, easing: "ease-out-cubic" },
+          { timeOffsetSec: Math.min(0.45, span * 0.45), x: 0.5, y: 0.5, scale: 1.02, rotationDeg: 0, opacity: 1, clipProgress: 1, easing: "ease-out-cubic" },
+          { timeOffsetSec: span, x: endX, y: 0.5, scale: 1.04, rotationDeg: 0, opacity: 0.96, clipProgress: 1, easing: "linear" },
+        ],
+      });
+    }
+
+    layers.push(
+      titleLayer("slices-title", titleText || "*life in slices", 0.2, dur, "#FFFFFF", 0.48, 0.92, 65)
+    );
+
+    return {
+      compositionLayers: layers,
+      scenes: companionScenes(mediaItems, dur, titleText || "*life in slices", dur * 0.35),
+      totalDurationSec: dur,
+      defaultFilter: activeFilter,
+      flashTimesSec: [],
+    };
+  }
+
+  // 01B6. Lyric Story (lyric-story) — Centered framed cuts with italic lyric beat -> B&W rapid multi-panel collage finale
+  if (styleId === "lyric-story") {
+    const activeFilter = filterPreset ?? "natural";
+    const layers: CompositionLayer[] = [bg("#09090B", dur)];
+    const cursor = createMediaCursor(mediaItems, mediaAnalyses);
+    const sc = (t: number) => Number(((t / 22) * dur).toFixed(2));
+    const part1End = sc(11.5);
+    const lyricBeatEnd = sc(13.5);
+
+    const frameCount = Math.max(5, Math.min(8, Math.max(mediaItems.length, 5)));
+    const fDur = part1End / frameCount;
+    for (let i = 0; i < frameCount; i++) {
+      const item = nextMediaItem(cursor);
+      if (!item) break;
+      const s = Number((i * fDur).toFixed(2));
+      const e = Number(Math.min(part1End, s + fDur + 0.05).toFixed(2));
+      layers.push({
+        id: `lyric-frame-${i + 1}`,
+        kind: "media",
+        zIndex: 20 + i,
+        startTimeSec: s,
+        endTimeSec: e,
+        widthNorm: 0.90,
+        heightNorm: i % 2 === 0 ? 0.34 : 0.48,
+        mediaId: item.id,
+        frameStyle: "none",
+        mask: "rounded",
+        filterPreset: activeFilter,
+        filterIntensity,
+        crop: { mode: "cover", focalX: 0.5, focalY: 0.38, scale: 1 },
+        keyframes: [
+          { timeOffsetSec: 0, x: 0.5, y: 0.5, scale: 1.0, rotationDeg: 0, opacity: 1, clipProgress: 1, easing: "ease-out-cubic" },
+          { timeOffsetSec: Math.max(0.3, e - s), x: 0.5, y: 0.5, scale: 1.05, rotationDeg: 0, opacity: 1, clipProgress: 1, easing: "linear" },
+        ],
+      });
+    }
+
+    layers.push(
+      titleLayer("lyric-line-1", titleText || "a world like a dream", 0.3, part1End, "#FFFFFF", 0.50, 0.72, 60)
+    );
+    layers.push(
+      titleLayer("lyric-line-2", closingText || "with you, it feels real", part1End, dur, "#FFFFFF", 0.50, 0.74, 65)
+    );
+
+    // 13.5s..dur: B&W 2x4 multi-panel photo collage finale
+    const bwCols = 2;
+    const bwRows = 4;
+    const bwStagger = (dur - lyricBeatEnd) * 0.45 / (bwCols * bwRows);
+    for (let r = 0; r < bwRows; r++) {
+      for (let c = 0; c < bwCols; c++) {
+        const item = nextMediaItem(cursor);
+        if (!item) break;
+        const idx = r * bwCols + c;
+        const s = Number((lyricBeatEnd + idx * bwStagger).toFixed(2));
+        const cx = c === 0 ? 0.255 : 0.745;
+        const cy = 0.14 + r * 0.24;
+        layers.push({
+          id: `lyric-bw-${idx + 1}`,
+          kind: "media",
+          zIndex: 25 + (idx % 3),
+          startTimeSec: s,
+          endTimeSec: dur,
+          widthNorm: 0.47,
+          heightNorm: 0.225,
+          mediaId: item.id,
+          frameStyle: "none",
+          mask: "rounded",
+          filterPreset: "monochrome",
+          filterIntensity: 1,
+          crop: { mode: "cover", focalX: 0.5, focalY: 0.38, scale: 1 },
+          keyframes: [
+            { timeOffsetSec: 0, x: cx, y: cy, scale: 0.92, rotationDeg: 0, opacity: 0, clipProgress: 1, easing: "ease-out-cubic" },
+            { timeOffsetSec: 0.25, x: cx, y: cy, scale: 1.0, rotationDeg: 0, opacity: 1, clipProgress: 1, easing: "ease-out-cubic" },
+            { timeOffsetSec: Math.max(0.3, dur - s), x: cx, y: cy, scale: 1.03, rotationDeg: 0, opacity: 1, clipProgress: 1, easing: "linear" },
+          ],
+        });
+      }
+    }
+
+    return {
+      compositionLayers: layers,
+      scenes: companionScenes(mediaItems, dur, titleText || "a world like a dream", lyricBeatEnd),
+      totalDurationSec: dur,
+      defaultFilter: activeFilter,
+      flashTimesSec: [],
+    };
+  }
+
+  // 01B7. B&W to Color (bw-to-color-grid) — Opening portrait -> Black title card -> 3x5 B&W grid fill -> snaps into vibrant full color
+  if (styleId === "bw-to-color-grid") {
+    const layers: CompositionLayer[] = [bg("#070709", dur)];
+    const cursor = createMediaCursor(mediaItems, mediaAnalyses);
+    const sc = (t: number) => Number(((t / 15) * dur).toFixed(2));
+    const introEnd = sc(2.0);
+    const cardEnd = sc(2.9);
+    const colorSnap = sc(10.2);
+
+    const openItem = nextMediaItem(cursor);
+    if (openItem) {
+      layers.push({
+        id: "bwc-open",
+        kind: "media",
+        zIndex: 20,
+        startTimeSec: 0,
+        endTimeSec: introEnd,
+        widthNorm: 1,
+        heightNorm: 1,
+        mediaId: openItem.id,
+        frameStyle: "none",
+        mask: "none",
+        filterPreset: "natural",
+        filterIntensity: 1,
+        crop: { mode: "cover", focalX: 0.5, focalY: 0.38, scale: 1 },
+        keyframes: [
+          { timeOffsetSec: 0, x: 0.5, y: 0.5, scale: 1.0, rotationDeg: 0, opacity: 1, clipProgress: 1, easing: "ease-out-cubic" },
+          { timeOffsetSec: introEnd, x: 0.5, y: 0.5, scale: 1.05, rotationDeg: 0, opacity: 1, clipProgress: 1, easing: "linear" },
+        ],
+      });
+    }
+
+    const gridCols = 3;
+    const gridRows = 5;
+    const cellW = 0.322;
+    const cellH = 0.190;
+    const gapX = 0.010;
+    const gapY = 0.010;
+    const fillStagger = (colorSnap - cardEnd - 0.8) / (gridCols * gridRows);
+
+    for (let r = 0; r < gridRows; r++) {
+      for (let c = 0; c < gridCols; c++) {
+        const item = nextMediaItem(cursor);
+        if (!item) break;
+        const idx = r * gridCols + c;
+        const cx = 0.5 + (c - 1) * (cellW + gapX);
+        const cy = 0.5 + (r - 2) * (cellH + gapY);
+        const s = Number((cardEnd + idx * fillStagger).toFixed(2));
+        // Phase A: Monochrome fill
+        layers.push({
+          id: `bwc-bw-${idx + 1}`,
+          kind: "media",
+          zIndex: 22,
+          startTimeSec: s,
+          endTimeSec: colorSnap,
+          widthNorm: cellW,
+          heightNorm: cellH,
+          mediaId: item.id,
+          frameStyle: "none",
+          mask: "none",
+          filterPreset: "monochrome",
+          filterIntensity: 1,
+          crop: { mode: "cover", focalX: 0.5, focalY: 0.38, scale: 1 },
+          keyframes: [
+            { timeOffsetSec: 0, x: cx, y: cy, scale: 0.92, rotationDeg: 0, opacity: 0, clipProgress: 1, easing: "ease-out-cubic" },
+            { timeOffsetSec: 0.18, x: cx, y: cy, scale: 1.0, rotationDeg: 0, opacity: 1, clipProgress: 1, easing: "linear" },
+          ],
+        });
+        // Phase B: Full-color snap!
+        layers.push({
+          id: `bwc-col-${idx + 1}`,
+          kind: "media",
+          zIndex: 24,
+          startTimeSec: colorSnap,
+          endTimeSec: dur,
+          widthNorm: cellW,
+          heightNorm: cellH,
+          mediaId: item.id,
+          frameStyle: "none",
+          mask: "none",
+          filterPreset: "natural",
+          filterIntensity: 1,
+          crop: { mode: "cover", focalX: 0.5, focalY: 0.38, scale: 1 },
+          keyframes: [
+            { timeOffsetSec: 0, x: cx, y: cy, scale: 1.02, rotationDeg: 0, opacity: 1, clipProgress: 1, easing: "ease-out-cubic" },
+            { timeOffsetSec: Math.max(0.3, dur - colorSnap), x: cx, y: cy, scale: 1.0, rotationDeg: 0, opacity: 1, clipProgress: 1, easing: "linear" },
+          ],
+        });
+      }
+    }
+
+    layers.push(
+      titleLayer("bwc-title", titleText || "HAPPY BIRTHDAY", introEnd, dur, "#FFFFFF", 0.50, 0.92, 65)
+    );
+
+    return {
+      compositionLayers: layers,
+      scenes: companionScenes(mediaItems, dur, titleText || "HAPPY BIRTHDAY", colorSnap),
+      totalDurationSec: dur,
+      defaultFilter: "natural",
+      flashTimesSec: [colorSnap],
+    };
+  }
+
+  // 01B8. Life in 365 (life-in-365) — Golden-hour opening with "life in / 365 / days" -> rapid monthly highlight cuts
+  if (styleId === "life-in-365") {
+    const activeFilter = filterPreset ?? "natural";
+    const layers: CompositionLayer[] = [bg("#0B0B0E", dur)];
+    const cursor = createMediaCursor(mediaItems, mediaAnalyses);
+    const sc = (t: number) => Number(((t / 16) * dur).toFixed(2));
+    const introEnd = sc(3.8);
+
+    const openItem = nextMediaItem(cursor);
+    if (openItem) {
+      layers.push({
+        id: "l365-open",
+        kind: "media",
+        zIndex: 20,
+        startTimeSec: 0,
+        endTimeSec: introEnd,
+        widthNorm: 1,
+        heightNorm: 1,
+        mediaId: openItem.id,
+        frameStyle: "none",
+        mask: "none",
+        filterPreset: activeFilter,
+        filterIntensity,
+        crop: { mode: "cover", focalX: 0.5, focalY: 0.45, scale: 1 },
+        keyframes: [
+          { timeOffsetSec: 0, x: 0.5, y: 0.5, scale: 1.0, rotationDeg: 0, opacity: 1, clipProgress: 1, easing: "ease-out-cubic" },
+          { timeOffsetSec: introEnd, x: 0.5, y: 0.5, scale: 1.06, rotationDeg: 0, opacity: 1, clipProgress: 1, easing: "linear" },
+        ],
+      });
+    }
+
+    layers.push(
+      titleLayer("l365-top", "life in", 0.25, introEnd, "#FFFFFF", 0.41, 0.58, 60)
+    );
+    layers.push(
+      titleLayer("l365-num", titleText || "365", 0.35, introEnd, "#F5D76E", 0.475, 1.45, 60)
+    );
+    layers.push(
+      titleLayer("l365-sub", closingText || "days", 0.55, introEnd, "#FFFFFF", 0.535, 0.72, 60)
+    );
+
+    const cutCount = Math.max(10, Math.min(20, Math.max(mediaItems.length, 12)));
+    const cutSpan = Math.max(1.5, dur - introEnd);
+    const slotDur = cutSpan / cutCount;
+    for (let i = 0; i < cutCount; i++) {
+      const item = nextMediaItem(cursor);
+      if (!item) break;
+      const s = Number((introEnd + i * slotDur).toFixed(2));
+      const e = Number(Math.min(dur, s + slotDur + 0.04).toFixed(2));
+      layers.push({
+        id: `l365-cut-${i + 1}`,
+        kind: "media",
+        zIndex: 22 + (i % 4),
+        startTimeSec: s,
+        endTimeSec: e,
+        widthNorm: 1,
+        heightNorm: 1,
+        mediaId: item.id,
+        frameStyle: "none",
+        mask: "none",
+        filterPreset: activeFilter,
+        filterIntensity,
+        crop: { mode: "cover", focalX: 0.5, focalY: 0.42, scale: 1 },
+        keyframes: [
+          { timeOffsetSec: 0, x: 0.5, y: 0.5, scale: 1.02, rotationDeg: 0, opacity: 1, clipProgress: 1, easing: "ease-out-cubic" },
+          { timeOffsetSec: Math.max(0.2, e - s), x: 0.5, y: 0.5, scale: 1.06, rotationDeg: 0, opacity: 1, clipProgress: 1, easing: "linear" },
+        ],
+      });
+    }
+
+    layers.push(
+      titleLayer("l365-jan", "JANUARY", introEnd + 0.2, Math.min(dur, introEnd + 2.2), "#FFFFFF", 0.50, 1.05, 65)
+    );
+
+    return {
+      compositionLayers: layers,
+      scenes: companionScenes(mediaItems, dur, titleText || "365 days", introEnd),
+      totalDurationSec: dur,
+      defaultFilter: activeFilter,
+      flashTimesSec: [],
+    };
+  }
+
+  // 01B9. Memory Orbit (memory-orbit) — 3D curved cylinder ring of rounded cards around "My 2026" -> hero card pop-out -> orbit resume
+  if (styleId === "memory-orbit") {
+    const activeFilter = filterPreset ?? "natural";
+    const layers: CompositionLayer[] = [bg("#050507", dur)];
+    const cursor = createMediaCursor(mediaItems, mediaAnalyses);
+    const sc = (t: number) => Number(((t / 24) * dur).toFixed(2));
+    const popStart = sc(6.5);
+    const popEnd = sc(11.5);
+
+    // Curved 3D orbiting ring of 12 cards (3 rows x 4 columns)
+    const ringRows = 3;
+    const ringCols = 4;
+    for (let r = 0; r < ringRows; r++) {
+      for (let c = 0; c < ringCols; c++) {
+        const item = nextMediaItem(cursor);
+        if (!item) break;
+        const idx = r * ringCols + c;
+        const colNorm = c - 1.5;
+        const rowNorm = r - 1;
+        const x1 = Number((0.5 + colNorm * 0.225).toFixed(3));
+        const x2 = Number((0.5 + (colNorm - 0.35) * 0.225).toFixed(3));
+        const y = Number((0.5 + rowNorm * 0.24 - Math.abs(colNorm) * rowNorm * 0.014).toFixed(3));
+        const skewYDeg = Number((colNorm * rowNorm * 4.2).toFixed(2));
+        layers.push({
+          id: `orbit-card-${idx + 1}`,
+          kind: "media",
+          zIndex: 18 + (r === 1 ? 2 : 0),
+          startTimeSec: 0,
+          endTimeSec: dur,
+          widthNorm: 0.195,
+          heightNorm: 0.195,
+          mediaId: item.id,
+          frameStyle: "none",
+          mask: "rounded",
+          filterPreset: activeFilter,
+          filterIntensity,
+          crop: { mode: "cover", focalX: 0.5, focalY: 0.42, scale: 1 },
+          keyframes: [
+            { timeOffsetSec: 0, x: x1, y, scale: 0.92, rotationDeg: 0, skewYDeg, opacity: 0.92, clipProgress: 1, easing: "linear" },
+            { timeOffsetSec: popStart, x: x2, y, scale: 0.95, rotationDeg: 0, skewYDeg, opacity: 0.35, clipProgress: 1, easing: "linear" },
+            { timeOffsetSec: popEnd, x: x2, y, scale: 0.95, rotationDeg: 0, skewYDeg, opacity: 0.95, clipProgress: 1, easing: "linear" },
+            { timeOffsetSec: dur, x: x1, y, scale: 0.98, rotationDeg: 0, skewYDeg, opacity: 0.95, clipProgress: 1, easing: "linear" },
+          ],
+        });
+      }
+    }
+
+    layers.push(
+      titleLayer("orbit-title", titleText || "My 2026", 0.3, dur, "#FFFFFF", 0.485, 1.15, 50)
+    );
+    layers.push(
+      titleLayer("orbit-sub", "30 Memories", 0.45, dur, "rgba(255,255,255,0.72)", 0.53, 0.42, 50)
+    );
+
+    // Featured Hero Card pop-out in foreground (6.5s..11.5s)
+    const heroItem = nextMediaItem(cursor);
+    if (heroItem) {
+      const pSpan = Math.max(1.0, popEnd - popStart);
+      layers.push({
+        id: "orbit-hero-card",
+        kind: "media",
+        zIndex: 60,
+        startTimeSec: popStart,
+        endTimeSec: popEnd,
+        widthNorm: 0.72,
+        heightNorm: 0.56,
+        mediaId: heroItem.id,
+        frameStyle: "polaroid",
+        mask: "rounded",
+        filterPreset: activeFilter,
+        filterIntensity,
+        crop: { mode: "cover", focalX: 0.5, focalY: 0.42, scale: 1 },
+        keyframes: [
+          { timeOffsetSec: 0, x: 0.5, y: 0.52, scale: 0.65, rotationDeg: -2, opacity: 0, clipProgress: 1, easing: "ease-out-cubic" },
+          { timeOffsetSec: 0.45, x: 0.5, y: 0.5, scale: 1.0, rotationDeg: 0, opacity: 1, clipProgress: 1, easing: "ease-out-cubic" },
+          { timeOffsetSec: Math.max(0.5, pSpan - 0.35), x: 0.5, y: 0.5, scale: 1.03, rotationDeg: 0, opacity: 1, clipProgress: 1, easing: "linear" },
+          { timeOffsetSec: pSpan, x: 0.5, y: 0.5, scale: 0.78, rotationDeg: 0, opacity: 0, clipProgress: 1, easing: "ease-out-cubic" },
+        ],
+      });
+    }
+
+    return {
+      compositionLayers: layers,
+      scenes: companionScenes(mediaItems, dur, titleText || "My 2026", popStart),
+      totalDurationSec: dur,
+      defaultFilter: activeFilter,
+      flashTimesSec: [],
+    };
+  }
+
+  // 01B10. Summer Evening (summer-evening) — Black intro ("summer" -> "one summer evening") -> 2x4 rounded-square grid
+  if (styleId === "summer-evening") {
+    const activeFilter = filterPreset ?? "natural";
+    const layers: CompositionLayer[] = [bg("#09090B", dur)];
+    const cursor = createMediaCursor(mediaItems, mediaAnalyses);
+    const sc = (t: number) => Number(((t / 12) * dur).toFixed(2));
+    const gridStart = sc(1.8);
+
+    const cols = 2;
+    const rows = 4;
+    const stagger = (dur - gridStart - 1.2) / (cols * rows);
+    for (let r = 0; r < rows; r++) {
+      for (let c = 0; c < cols; c++) {
+        const item = nextMediaItem(cursor);
+        if (!item) break;
+        const idx = r * cols + c;
+        const s = Number((gridStart + idx * stagger).toFixed(2));
+        const cx = c === 0 ? 0.265 : 0.735;
+        const cy = 0.145 + r * 0.235;
+        layers.push({
+          id: `se-tile-${idx + 1}`,
+          kind: "media",
+          zIndex: 20,
+          startTimeSec: s,
+          endTimeSec: dur,
+          widthNorm: 0.445,
+          heightNorm: 0.215,
+          mediaId: item.id,
+          frameStyle: "none",
+          mask: "rounded",
+          filterPreset: activeFilter,
+          filterIntensity,
+          crop: { mode: "cover", focalX: 0.5, focalY: 0.42, scale: 1 },
+          keyframes: [
+            { timeOffsetSec: 0, x: cx, y: cy, scale: 0.88, rotationDeg: 0, opacity: 0, clipProgress: 1, easing: "ease-out-cubic" },
+            { timeOffsetSec: 0.28, x: cx, y: cy, scale: 1.0, rotationDeg: 0, opacity: 1, clipProgress: 1, easing: "ease-out-cubic" },
+            { timeOffsetSec: Math.max(0.35, dur - s), x: cx, y: cy, scale: 1.03, rotationDeg: 0, opacity: 1, clipProgress: 1, easing: "linear" },
+          ],
+        });
+      }
+    }
+
+    layers.push(
+      titleLayer("se-intro-gold", "summer", 0.15, gridStart, "#F5D76E", 0.50, 0.85, 65)
+    );
+    layers.push(
+      titleLayer("se-title-main", titleText || "one summer evening", gridStart, dur, "#FFFFFF", 0.34, 0.72, 65)
+    );
+
+    return {
+      compositionLayers: layers,
+      scenes: companionScenes(mediaItems, dur, titleText || "one summer evening", gridStart),
+      totalDurationSec: dur,
+      defaultFilter: activeFilter,
+      flashTimesSec: [],
+    };
+  }
+
+  // 01B11. 2026 Tunnel (tunnel-2026) — Concentric 3D photo tunnel around "THANKYOU / 2025" -> "WELCOME / 2026" -> rapid celebratory cuts
+  if (styleId === "tunnel-2026") {
+    const activeFilter = filterPreset ?? "natural";
+    const layers: CompositionLayer[] = [bg("#070709", dur)];
+    const cursor = createMediaCursor(mediaItems, mediaAnalyses);
+    const sc = (t: number) => Number(((t / 15) * dur).toFixed(2));
+    const tunnelEnd = sc(7.5);
+    const morphAt = sc(3.8);
+
+    const rings = [
+      { count: 14, rx: 0.42, ry: 0.36, w: 0.135, h: 0.105 },
+      { count: 12, rx: 0.29, ry: 0.24, w: 0.11, h: 0.088 },
+      { count: 8, rx: 0.16, ry: 0.13, w: 0.085, h: 0.068 },
+    ];
+    rings.forEach((ring, rIdx) => {
+      for (let i = 0; i < ring.count; i++) {
+        const item = nextMediaItem(cursor);
+        if (!item) break;
+        const angle = (i / ring.count) * Math.PI * 2;
+        const x = Number((0.5 + Math.cos(angle) * ring.rx).toFixed(3));
+        const y = Number((0.5 + Math.sin(angle) * ring.ry).toFixed(3));
+        const rot = Number((((angle * 180) / Math.PI) * 0.22).toFixed(1));
+        layers.push({
+          id: `tunnel-r${rIdx}-${i + 1}`,
+          kind: "media",
+          zIndex: 24 - rIdx * 2,
+          startTimeSec: 0,
+          endTimeSec: tunnelEnd,
+          widthNorm: ring.w,
+          heightNorm: ring.h,
+          mediaId: item.id,
+          frameStyle: "none",
+          mask: "rounded",
+          filterPreset: activeFilter,
+          filterIntensity,
+          crop: { mode: "cover", focalX: 0.5, focalY: 0.42, scale: 1 },
+          keyframes: [
+            { timeOffsetSec: 0, x, y, scale: 0.85, rotationDeg: rot, opacity: 0.88, clipProgress: 1, easing: "ease-out-cubic" },
+            { timeOffsetSec: tunnelEnd, x, y, scale: 1.06, rotationDeg: rot, opacity: 1, clipProgress: 1, easing: "linear" },
+          ],
+        });
+      }
+    });
+
+    layers.push(
+      titleLayer("tunnel-sub-1", "THANKYOU", 0.15, morphAt, "rgba(255,255,255,0.85)", 0.455, 0.45, 60)
+    );
+    layers.push(
+      titleLayer("tunnel-yr-1", "2025", 0.15, morphAt, "#FFFFFF", 0.51, 1.32, 60)
+    );
+    layers.push(
+      titleLayer("tunnel-sub-2", "WELCOME", morphAt, tunnelEnd, "rgba(255,255,255,0.85)", 0.455, 0.45, 60)
+    );
+    layers.push(
+      titleLayer("tunnel-yr-2", titleText || "2026", morphAt, tunnelEnd, "#FFFFFF", 0.51, 1.32, 60)
+    );
+
+    const cutCount = Math.max(8, Math.min(16, Math.max(mediaItems.length, 8)));
+    const cutSpan = Math.max(1.5, dur - tunnelEnd);
+    const slotDur = cutSpan / cutCount;
+    for (let i = 0; i < cutCount; i++) {
+      const item = nextMediaItem(cursor);
+      if (!item) break;
+      const s = Number((tunnelEnd + i * slotDur).toFixed(2));
+      const e = Number(Math.min(dur, s + slotDur + 0.04).toFixed(2));
+      layers.push({
+        id: `tunnel-cut-${i + 1}`,
+        kind: "media",
+        zIndex: 28 + (i % 3),
+        startTimeSec: s,
+        endTimeSec: e,
+        widthNorm: 1,
+        heightNorm: 1,
+        mediaId: item.id,
+        frameStyle: "none",
+        mask: "none",
+        filterPreset: activeFilter,
+        filterIntensity,
+        crop: { mode: "cover", focalX: 0.5, focalY: 0.42, scale: 1 },
+        keyframes: [
+          { timeOffsetSec: 0, x: 0.5, y: 0.5, scale: 1.02, rotationDeg: 0, opacity: 1, clipProgress: 1, easing: "ease-out-cubic" },
+          { timeOffsetSec: Math.max(0.2, e - s), x: 0.5, y: 0.5, scale: 1.07, rotationDeg: 0, opacity: 1, clipProgress: 1, easing: "linear" },
+        ],
+      });
+    }
+
+    return {
+      compositionLayers: layers,
+      scenes: companionScenes(mediaItems, dur, titleText || "2026", tunnelEnd),
+      totalDurationSec: dur,
+      defaultFilter: activeFilter,
+      flashTimesSec: [morphAt],
+    };
+  }
+
   // 01C. Rolling Stack (rolling-stack) — Exact continuous upward-scrolling 3-panel stack + centered title
   if (styleId === "rolling-stack") {
     const activeFilter = filterPreset ?? "warm-editorial";

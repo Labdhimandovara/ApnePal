@@ -270,12 +270,12 @@ export function DiscoveryBoard({ templates }: DiscoveryBoardProps) {
   return (
     <div className="mx-auto max-w-6xl px-4 py-10 sm:px-6 lg:px-8">
       {/* Compact Instagram-style Explore Header (less text) */}
-      <div className="flex flex-col gap-1">
+      <div className="flex flex-col gap-0.5">
         <h1 className="font-editorial text-2xl font-semibold text-[#302536] sm:text-3xl">
-          Explore
+          Explore Reels
         </h1>
         <p className="text-sm text-[#5B4B63]">
-          Tap any reel to preview, then add your photos.
+          Scroll-stopping edits, ready for your photos.
         </p>
       </div>
 

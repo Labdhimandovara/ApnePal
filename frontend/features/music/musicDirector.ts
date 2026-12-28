@@ -15,6 +15,30 @@ const STYLE_OCCASION_MUSIC_MAP: Record<string, Record<string, string>> = {
   "camera-rewind": {
     default: "upbeat-celebration",
   },
+  "this-is-your-sign": {
+    default: "cinematic-instrumental",
+  },
+  "life-in-slices": {
+    default: "nostalgic-indie",
+  },
+  "lyric-story": {
+    default: "nostalgic-childhood-piano",
+  },
+  "bw-to-color-grid": {
+    default: "upbeat-celebration",
+  },
+  "life-in-365": {
+    default: "summer-breeze-guitar",
+  },
+  "memory-orbit": {
+    default: "cinematic-instrumental",
+  },
+  "summer-evening": {
+    default: "summer-breeze-guitar",
+  },
+  "tunnel-2026": {
+    default: "upbeat-celebration",
+  },
   "sunlit-days": {
     default: "summer-breeze-guitar",
   },

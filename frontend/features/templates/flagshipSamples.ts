@@ -243,6 +243,75 @@ export const FLAGSHIP_SAMPLE_MEDIA: Record<string, FlagshipSampleSet> = {
       { id: "bcr-3", url: "/templates/birthday-collage-reveal/assets/bday-cake.jpg", label: "Cake" },
     ],
   },
+  "this-is-your-sign": {
+    templateId: "this-is-your-sign",
+    photos: Array.from({ length: 12 }, (_, i) => ({
+      id: `sign-${i + 1}`,
+      url: `/samples/curated/curated-${String(i + 1).padStart(2, "0")}.jpg`,
+      label: `Stop ${i + 1}`,
+    })),
+  },
+  "life-in-slices": {
+    templateId: "life-in-slices",
+    photos: Array.from({ length: 12 }, (_, i) => ({
+      id: `slice-${i + 1}`,
+      url: `/samples/curated/curated-${String(i + 13).padStart(2, "0")}.jpg`,
+      label: `Slice ${i + 1}`,
+    })),
+  },
+  "lyric-story": {
+    templateId: "lyric-story",
+    photos: Array.from({ length: 14 }, (_, i) => ({
+      id: `lyric-${i + 1}`,
+      url: `/samples/curated/curated-${String(i + 25).padStart(2, "0")}.jpg`,
+      label: `Moment ${i + 1}`,
+    })),
+  },
+  "bw-to-color-grid": {
+    templateId: "bw-to-color-grid",
+    photos: Array.from({ length: 16 }, (_, i) => ({
+      id: `bwc-${i + 1}`,
+      url: `/samples/curated/curated-${String(i + 1).padStart(2, "0")}.jpg`,
+      label: `Frame ${i + 1}`,
+    })),
+  },
+  "life-in-365": {
+    templateId: "life-in-365",
+    photos: Array.from({ length: 16 }, (_, i) => ({
+      id: `l365-${i + 1}`,
+      url: `/samples/curated/curated-${String(i + 30).padStart(2, "0")}.jpg`,
+      label: `Day ${i + 1}`,
+    })),
+  },
+  "memory-orbit": {
+    templateId: "memory-orbit",
+    photos: Array.from({ length: 15 }, (_, i) => ({
+      id: `mo-${i + 1}`,
+      url: `/samples/curated/curated-${String(i + 45).padStart(2, "0")}.jpg`,
+      label: `Memory ${i + 1}`,
+    })),
+  },
+  "summer-evening": {
+    templateId: "summer-evening",
+    photos: [
+      { id: "se-1", url: "/samples/themes/sunlit-days/sunlit-days-01.jpg", label: "Golden Hour" },
+      { id: "se-2", url: "/samples/themes/sunlit-days/sunlit-days-02.jpg", label: "Coastline" },
+      { id: "se-3", url: "/samples/themes/sunlit-days/sunlit-days-03.jpg", label: "Palm Shade" },
+      { id: "se-4", url: "/samples/themes/sunlit-days/sunlit-days-04.jpg", label: "Sea Breeze" },
+      { id: "se-5", url: "/samples/themes/travel-dump/travel-dump-01.jpg", label: "Beach Sunset" },
+      { id: "se-6", url: "/samples/themes/travel-dump/travel-dump-02.jpg", label: "Lake View" },
+      { id: "se-7", url: "/samples/themes/beige-minimal/beige-minimal-01.jpg", label: "Cafe Table" },
+      { id: "se-8", url: "/samples/themes/storybook/storybook-01.jpg", label: "Evening Notes" },
+    ],
+  },
+  "tunnel-2026": {
+    templateId: "tunnel-2026",
+    photos: Array.from({ length: 24 }, (_, i) => ({
+      id: `t26-${i + 1}`,
+      url: `/samples/curated/curated-${String(i + 1).padStart(2, "0")}.jpg`,
+      label: `Highlight ${i + 1}`,
+    })),
+  },
 };
 
 export function getSampleMediaForTemplate(

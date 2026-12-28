@@ -180,6 +180,366 @@
     "guided_photo_instructions": []
   },
   {
+    "id": "this-is-your-sign",
+    "name": "This Is Your Sign",
+    "occasion": "custom",
+    "mood": "Stacked Pills & Travel Cuts",
+    "description": "Four stacked rounded photo bars revealing THIS IS YOUR SIGN before rapid full-screen cuts.",
+    "preview_asset": "/templates/this-is-your-sign/cover.webp",
+    "preview_video_url": "/templates/this-is-your-sign/preview.mp4",
+    "accent_color": "#E8DFF3",
+    "min_photos": 4,
+    "recommended_photos": 12,
+    "max_photos": 30,
+    "suggested_duration_sec": 10,
+    "aspect_ratio": "9:16",
+    "is_trending": true,
+    "scenes": [
+      {
+        "id": "main",
+        "duration_sec": 10,
+        "animation": "pop-in",
+        "text_overlay_hint": "THIS IS YOUR SIGN",
+        "role": "collage",
+        "title": "This Is Your Sign",
+        "transition": "cross-dissolve"
+      }
+    ],
+    "animation_settings": {
+      "pacing": "lively",
+      "motion_style": "cinematic-zoom",
+      "ken_burns_intensity": "medium"
+    },
+    "adaptive_behaviour": {
+      "min_photos": 4,
+      "max_photos": 30,
+      "recommended_photos": 12,
+      "collage_fallback": true
+    },
+    "music_metadata": {
+      "beat_sync_enabled": true,
+      "mood": "Stacked Pills & Travel Cuts",
+      "suggested_track_title": "Cinematic Instrumental",
+      "tempo_bpm": 104
+    },
+    "guided_photo_instructions": []
+  },
+  {
+    "id": "life-in-slices",
+    "name": "Life in Slices",
+    "occasion": "custom",
+    "mood": "Sliding Slice Wipes",
+    "description": "Continuous vertical split-screen slice wipes gliding across your memories.",
+    "preview_asset": "/templates/life-in-slices/cover.webp",
+    "preview_video_url": "/templates/life-in-slices/preview.mp4",
+    "accent_color": "#E8DFF3",
+    "min_photos": 5,
+    "recommended_photos": 12,
+    "max_photos": 30,
+    "suggested_duration_sec": 13,
+    "aspect_ratio": "9:16",
+    "is_trending": true,
+    "scenes": [
+      {
+        "id": "main",
+        "duration_sec": 13,
+        "animation": "pop-in",
+        "text_overlay_hint": "*life in slices",
+        "role": "collage",
+        "title": "Life in Slices",
+        "transition": "cross-dissolve"
+      }
+    ],
+    "animation_settings": {
+      "pacing": "lively",
+      "motion_style": "cinematic-zoom",
+      "ken_burns_intensity": "medium"
+    },
+    "adaptive_behaviour": {
+      "min_photos": 5,
+      "max_photos": 30,
+      "recommended_photos": 12,
+      "collage_fallback": true
+    },
+    "music_metadata": {
+      "beat_sync_enabled": true,
+      "mood": "Sliding Slice Wipes",
+      "suggested_track_title": "Nostalgic Melody",
+      "tempo_bpm": 96
+    },
+    "guided_photo_instructions": []
+  },
+  {
+    "id": "lyric-story",
+    "name": "Lyric Story",
+    "occasion": "custom",
+    "mood": "Framed Cuts & B&W Finale",
+    "description": "Centered framed story cuts with lyric lines leading into a monochrome collage finale.",
+    "preview_asset": "/templates/lyric-story/cover.webp",
+    "preview_video_url": "/templates/lyric-story/preview.mp4",
+    "accent_color": "#D8C9ED",
+    "min_photos": 6,
+    "recommended_photos": 14,
+    "max_photos": 36,
+    "suggested_duration_sec": 22,
+    "aspect_ratio": "9:16",
+    "is_trending": true,
+    "scenes": [
+      {
+        "id": "main",
+        "duration_sec": 22,
+        "animation": "pop-in",
+        "text_overlay_hint": "a world like a dream",
+        "role": "collage",
+        "title": "Lyric Story",
+        "transition": "cross-dissolve"
+      }
+    ],
+    "animation_settings": {
+      "pacing": "lively",
+      "motion_style": "cinematic-zoom",
+      "ken_burns_intensity": "medium"
+    },
+    "adaptive_behaviour": {
+      "min_photos": 6,
+      "max_photos": 36,
+      "recommended_photos": 14,
+      "collage_fallback": true
+    },
+    "music_metadata": {
+      "beat_sync_enabled": true,
+      "mood": "Framed Cuts & B&W Finale",
+      "suggested_track_title": "Nostalgic Piano",
+      "tempo_bpm": 84
+    },
+    "guided_photo_instructions": []
+  },
+  {
+    "id": "bw-to-color-grid",
+    "name": "B&W to Color",
+    "occasion": "custom",
+    "mood": "3x5 Monochrome to Color",
+    "description": "Opening portrait into a 3x5 black-and-white grid that snaps into vibrant full color.",
+    "preview_asset": "/templates/bw-to-color-grid/cover.webp",
+    "preview_video_url": "/templates/bw-to-color-grid/preview.mp4",
+    "accent_color": "#F5D76E",
+    "min_photos": 6,
+    "recommended_photos": 15,
+    "max_photos": 35,
+    "suggested_duration_sec": 15,
+    "aspect_ratio": "9:16",
+    "is_trending": true,
+    "scenes": [
+      {
+        "id": "main",
+        "duration_sec": 15,
+        "animation": "pop-in",
+        "text_overlay_hint": "HAPPY BIRTHDAY",
+        "role": "collage",
+        "title": "B&W to Color",
+        "transition": "cross-dissolve"
+      }
+    ],
+    "animation_settings": {
+      "pacing": "lively",
+      "motion_style": "cinematic-zoom",
+      "ken_burns_intensity": "medium"
+    },
+    "adaptive_behaviour": {
+      "min_photos": 6,
+      "max_photos": 35,
+      "recommended_photos": 15,
+      "collage_fallback": true
+    },
+    "music_metadata": {
+      "beat_sync_enabled": true,
+      "mood": "3x5 Monochrome to Color",
+      "suggested_track_title": "Upbeat Celebration",
+      "tempo_bpm": 112
+    },
+    "guided_photo_instructions": []
+  },
+  {
+    "id": "life-in-365",
+    "name": "Life in 365",
+    "occasion": "custom",
+    "mood": "365 Days Highlight Reel",
+    "description": "Golden-hour 365 days opener into fast-paced year-in-review highlight cuts.",
+    "preview_asset": "/templates/life-in-365/cover.webp",
+    "preview_video_url": "/templates/life-in-365/preview.mp4",
+    "accent_color": "#F5D76E",
+    "min_photos": 6,
+    "recommended_photos": 16,
+    "max_photos": 40,
+    "suggested_duration_sec": 16,
+    "aspect_ratio": "9:16",
+    "is_trending": true,
+    "scenes": [
+      {
+        "id": "main",
+        "duration_sec": 16,
+        "animation": "pop-in",
+        "text_overlay_hint": "365 days",
+        "role": "collage",
+        "title": "Life in 365",
+        "transition": "cross-dissolve"
+      }
+    ],
+    "animation_settings": {
+      "pacing": "lively",
+      "motion_style": "cinematic-zoom",
+      "ken_burns_intensity": "medium"
+    },
+    "adaptive_behaviour": {
+      "min_photos": 6,
+      "max_photos": 40,
+      "recommended_photos": 16,
+      "collage_fallback": true
+    },
+    "music_metadata": {
+      "beat_sync_enabled": true,
+      "mood": "365 Days Highlight Reel",
+      "suggested_track_title": "Summer Breeze Acoustic",
+      "tempo_bpm": 106
+    },
+    "guided_photo_instructions": []
+  },
+  {
+    "id": "memory-orbit",
+    "name": "Memory Orbit",
+    "occasion": "custom",
+    "mood": "3D Orbiting Card Ring",
+    "description": "Curved 3D ring of rounded memory cards orbiting around your title with a hero pop-out.",
+    "preview_asset": "/templates/memory-orbit/cover.webp",
+    "preview_video_url": "/templates/memory-orbit/preview.mp4",
+    "accent_color": "#E8DFF3",
+    "min_photos": 8,
+    "recommended_photos": 16,
+    "max_photos": 40,
+    "suggested_duration_sec": 24,
+    "aspect_ratio": "9:16",
+    "is_trending": true,
+    "scenes": [
+      {
+        "id": "main",
+        "duration_sec": 24,
+        "animation": "pop-in",
+        "text_overlay_hint": "My 2026",
+        "role": "collage",
+        "title": "Memory Orbit",
+        "transition": "cross-dissolve"
+      }
+    ],
+    "animation_settings": {
+      "pacing": "lively",
+      "motion_style": "cinematic-zoom",
+      "ken_burns_intensity": "medium"
+    },
+    "adaptive_behaviour": {
+      "min_photos": 8,
+      "max_photos": 40,
+      "recommended_photos": 16,
+      "collage_fallback": true
+    },
+    "music_metadata": {
+      "beat_sync_enabled": true,
+      "mood": "3D Orbiting Card Ring",
+      "suggested_track_title": "Cinematic Instrumental",
+      "tempo_bpm": 98
+    },
+    "guided_photo_instructions": []
+  },
+  {
+    "id": "summer-evening",
+    "name": "Summer Evening",
+    "occasion": "custom",
+    "mood": "2x4 Rounded Grid",
+    "description": "Clean 2x4 rounded-square photo grid popping in beneath an italic summer title.",
+    "preview_asset": "/templates/summer-evening/cover.webp",
+    "preview_video_url": "/templates/summer-evening/preview.mp4",
+    "accent_color": "#F5D76E",
+    "min_photos": 6,
+    "recommended_photos": 8,
+    "max_photos": 24,
+    "suggested_duration_sec": 12,
+    "aspect_ratio": "9:16",
+    "is_trending": true,
+    "scenes": [
+      {
+        "id": "main",
+        "duration_sec": 12,
+        "animation": "pop-in",
+        "text_overlay_hint": "one summer evening",
+        "role": "collage",
+        "title": "Summer Evening",
+        "transition": "cross-dissolve"
+      }
+    ],
+    "animation_settings": {
+      "pacing": "lively",
+      "motion_style": "cinematic-zoom",
+      "ken_burns_intensity": "medium"
+    },
+    "adaptive_behaviour": {
+      "min_photos": 6,
+      "max_photos": 24,
+      "recommended_photos": 8,
+      "collage_fallback": true
+    },
+    "music_metadata": {
+      "beat_sync_enabled": true,
+      "mood": "2x4 Rounded Grid",
+      "suggested_track_title": "Summer Breeze Acoustic",
+      "tempo_bpm": 94
+    },
+    "guided_photo_instructions": []
+  },
+  {
+    "id": "tunnel-2026",
+    "name": "2026 Tunnel",
+    "occasion": "custom",
+    "mood": "3D Concentric Photo Tunnel",
+    "description": "Concentric 3D photo rings radiating around 2025-to-2026 before rapid highlight cuts.",
+    "preview_asset": "/templates/tunnel-2026/cover.webp",
+    "preview_video_url": "/templates/tunnel-2026/preview.mp4",
+    "accent_color": "#E8DFF3",
+    "min_photos": 8,
+    "recommended_photos": 24,
+    "max_photos": 50,
+    "suggested_duration_sec": 15,
+    "aspect_ratio": "9:16",
+    "is_trending": true,
+    "scenes": [
+      {
+        "id": "main",
+        "duration_sec": 15,
+        "animation": "pop-in",
+        "text_overlay_hint": "2026",
+        "role": "collage",
+        "title": "2026 Tunnel",
+        "transition": "cross-dissolve"
+      }
+    ],
+    "animation_settings": {
+      "pacing": "lively",
+      "motion_style": "cinematic-zoom",
+      "ken_burns_intensity": "medium"
+    },
+    "adaptive_behaviour": {
+      "min_photos": 8,
+      "max_photos": 50,
+      "recommended_photos": 24,
+      "collage_fallback": true
+    },
+    "music_metadata": {
+      "beat_sync_enabled": true,
+      "mood": "3D Concentric Photo Tunnel",
+      "suggested_track_title": "Upbeat Celebration",
+      "tempo_bpm": 116
+    },
+    "guided_photo_instructions": []
+  },
+  {
     "id": "beyond-the-frame",
     "name": "Reelora",
     "occasion": "family-memories",
