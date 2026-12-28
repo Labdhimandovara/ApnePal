@@ -428,6 +428,12 @@ function renderCompositionLayers(
       continue;
     }
 
+    if (layer.id === "lyric-camcorder-hud") {
+      drawCamcorderHudLayer(ctx, width, height, layer.text || "NOV 3, 2026");
+      ctx.restore();
+      continue;
+    }
+
     if (layer.kind === "shape") {
       const cx = kf.x * width;
       const cy = kf.y * height;
@@ -571,6 +577,12 @@ function renderCompositionLayers(
       continue;
     }
 
+    if (layer.id === "lyric-camcorder-hud") {
+      drawCamcorderHudLayer(ctx, width, height, layer.text || "NOV 3, 2026");
+      ctx.restore();
+      continue;
+    }
+
     if ((layer.kind === "media" || layer.kind === "double-exposure") && layer.mediaId) {
       if (layer.kind === "double-exposure" && layer.blendMode) {
         ctx.globalCompositeOperation =
@@ -582,17 +594,39 @@ function renderCompositionLayers(
         continue;
       }
 
-      const cx = kf.x * width;
-      const cy = kf.y * height;
-      const boxW = layer.widthNorm * width;
-      const boxH = layer.heightNorm * height;
+      let cx = kf.x * width;
+      let cy = kf.y * height;
+      let boxW = layer.widthNorm * width;
+      let boxH = layer.heightNorm * height;
+      let dynScale = kf.scale;
+      let dynSkewYDeg = kf.skewYDeg ?? 0;
+
+      if (layer.id.startsWith("cr-wall-")) {
+        const idx = Math.max(0, Number(layer.id.replace("cr-wall-", "")) - 1);
+        const r = Math.floor(idx / 5);
+        const c = idx % 5;
+        const rawU = c - 2 - timeSec * 0.45;
+        const u = (((rawU + 2.5) % 5) + 5) % 5 - 2.5;
+        const colStagger = c % 2 === 0 ? -0.18 : 0.18;
+        const v = r - 2.0 + colStagger;
+        const nx = u / 2.5;
+        const ny = v / 2.3;
+        const r2 = nx * nx + ny * ny;
+        const globeScale = Math.max(0.65, 1.0 - 0.14 * r2);
+        const seamFade = Math.abs(u) > 2.2 ? clamp01((2.5 - Math.abs(u)) / 0.3) : 1;
+        ctx.globalAlpha *= seamFade;
+        cx = (0.5 + u * 0.222 * (1 - 0.065 * ny * ny)) * width;
+        cy = (0.5 + v * 0.215 * (1 - 0.085 * nx * nx)) * height;
+        dynScale *= globeScale;
+        dynSkewYDeg = -nx * ny * 11.5;
+      }
 
       ctx.translate(cx, cy);
       ctx.rotate((kf.rotationDeg * Math.PI) / 180);
-      if (kf.skewYDeg) {
-        ctx.transform(1, Math.tan((kf.skewYDeg * Math.PI) / 180), 0, 1, 0, 0);
+      if (dynSkewYDeg) {
+        ctx.transform(1, Math.tan((dynSkewYDeg * Math.PI) / 180), 0, 1, 0, 0);
       }
-      ctx.scale(kf.scale, kf.scale);
+      ctx.scale(dynScale, dynScale);
 
       // Frame behind photo
       if (layer.frameStyle === "polaroid") {
@@ -618,6 +652,59 @@ function renderCompositionLayers(
         ctx.fillStyle = "#FAF6EF";
         ctx.fillRect(-boxW * 0.5 - b, -boxH * 0.5 - b, boxW + b * 2, boxH + b * 2);
         ctx.restore();
+      }
+
+      if (layer.id.startsWith("tunnel-w-")) {
+        const parts = layer.id.split("-");
+        const rIdx = Number(parts[2] ?? 0); // 0..5 (inner to outer)
+        const cIdx = Number(parts[3] ?? 0); // 0..15 (16 sectors around 360 deg)
+        const totalSectors = 16;
+        const stepRad = (Math.PI * 2) / totalSectors;
+        const a0 = cIdx * stepRad - Math.PI * 0.5;
+        const a1 = (cIdx + 1) * stepRad - Math.PI * 0.5;
+        const vanX = 0;
+        const vanY = height * 0.54 - height * 0.5;
+        // Exponential 1/z perspective ring compression from deep center (0.038*w) to full-bleed edges
+        const baseInner = width * 0.038 * Math.pow(1.66, rIdx) * Math.max(0.5, kf.scale);
+        const baseOuter = width * 0.038 * Math.pow(1.66, rIdx + 1) * Math.max(0.5, kf.scale);
+        const buildSector = () => {
+          ctx.beginPath();
+          ctx.arc(vanX, vanY, baseOuter, a0, a1, false);
+          ctx.arc(vanX, vanY, baseInner, a1, a0, true);
+          ctx.closePath();
+        };
+        buildSector();
+        ctx.save();
+        ctx.clip();
+        const midA = (a0 + a1) * 0.5;
+        const midR = (baseInner + baseOuter) * 0.5;
+        const sCx = vanX + Math.cos(midA) * midR;
+        const sCy = vanY + Math.sin(midA) * midR;
+        const patch = Math.max(baseOuter - baseInner, midR * stepRad) * 1.25;
+        drawImageCover(
+          ctx,
+          el,
+          sCx - patch * 0.5,
+          sCy - patch * 0.5,
+          patch,
+          patch,
+          layer.crop?.focalX ?? 0.5,
+          layer.crop?.focalY ?? 0.42,
+          1.0
+        );
+        // Strong 3D tunnel depth darkening receding into the center vanishing point
+        const depthShade = [0.74, 0.54, 0.36, 0.20, 0.08, 0][rIdx] ?? 0;
+        if (depthShade > 0) {
+          ctx.fillStyle = `rgba(0,0,0,${depthShade})`;
+          ctx.fillRect(sCx - patch, sCy - patch, patch * 2, patch * 2);
+        }
+        ctx.restore();
+        buildSector();
+        ctx.strokeStyle = "#08080A";
+        ctx.lineWidth = Math.max(1.8, width * 0.004);
+        ctx.stroke();
+        ctx.restore();
+        continue;
       }
 
       if (layer.id.startsWith("dc-wedge-")) {
@@ -758,6 +845,48 @@ function renderCompositionLayers(
         ctx.fillRect(left, top, boxW, boxH);
       }
 
+      if (layer.id.startsWith("orbit-card-") && layer.text) {
+        const grad = ctx.createLinearGradient(0, top + boxH * 0.65, 0, top + boxH);
+        grad.addColorStop(0, "rgba(0,0,0,0)");
+        grad.addColorStop(1, "rgba(0,0,0,0.72)");
+        ctx.fillStyle = grad;
+        ctx.fillRect(left, top + boxH * 0.65, boxW, boxH * 0.35);
+        ctx.fillStyle = "rgba(255,255,255,0.78)";
+        ctx.textAlign = "left";
+        ctx.textBaseline = "bottom";
+        ctx.font = `500 ${Math.round(boxW * 0.09)}px system-ui, sans-serif`;
+        ctx.fillText(layer.text, left + boxW * 0.08, top + boxH * 0.93);
+      }
+
+      if (layer.id.startsWith("orbit-hero-")) {
+        const r = Math.min(24, Math.min(boxW, boxH) * 0.06);
+        const grad = ctx.createLinearGradient(0, top + boxH * 0.68, 0, top + boxH);
+        grad.addColorStop(0, "rgba(0,0,0,0)");
+        grad.addColorStop(1, "rgba(0,0,0,0.72)");
+        ctx.fillStyle = grad;
+        ctx.fillRect(left, top + boxH * 0.68, boxW, boxH * 0.32);
+
+        if (layer.text) {
+          const [dateStr, dayStr] = layer.text.split("|");
+          ctx.fillStyle = "#FFFFFF";
+          ctx.textAlign = "left";
+          ctx.textBaseline = "bottom";
+          ctx.font = `600 ${Math.round(boxW * 0.062)}px system-ui, -apple-system, sans-serif`;
+          ctx.fillText(dateStr || "Dec 6, 2026", left + boxW * 0.06, top + boxH * 0.91);
+          if (dayStr) {
+            ctx.fillStyle = "rgba(255,255,255,0.72)";
+            ctx.font = `400 ${Math.round(boxW * 0.044)}px system-ui, -apple-system, sans-serif`;
+            ctx.fillText(dayStr, left + boxW * 0.06, top + boxH * 0.96);
+          }
+        }
+
+        ctx.strokeStyle = "rgba(255, 204, 145, 0.85)";
+        ctx.lineWidth = Math.max(2, boxW * 0.007);
+        ctx.beginPath();
+        ctx.roundRect(left, top, boxW, boxH, r);
+        ctx.stroke();
+      }
+
       ctx.restore();
       continue;
     }
@@ -795,7 +924,12 @@ function renderCompositionLayers(
       if (cp < 0.999) {
         const clipW = Math.max(4, layer.widthNorm * width * cp);
         ctx.beginPath();
-        ctx.rect(-clipW * 0.5, -height * 0.4, clipW, height * 0.8);
+        if (layer.id === "l365-sub") {
+          const fullW = layer.widthNorm * width;
+          ctx.rect(-fullW * 0.5, -height * 0.4, clipW, height * 0.8);
+        } else {
+          ctx.rect(-clipW * 0.5, -height * 0.4, clipW, height * 0.8);
+        }
         ctx.clip();
       }
 
@@ -804,6 +938,92 @@ function renderCompositionLayers(
       ctx.fillStyle = style.color || "#FAF6EF";
       ctx.shadowColor = "rgba(18, 12, 22, 0.78)";
       ctx.shadowBlur = 18;
+
+      if (layer.id === "l365-num") {
+        ctx.font = `600 ${baseFontPx}px ${fontFamily}`;
+        const textW = Math.max(40, ctx.measureText(displayText).width);
+        const sp = clamp01((localTime - 0.35) / 1.0);
+        const scanP = localTime < 0.35 ? 0 : sp * sp * (3 - 2 * sp);
+
+        // Base translucent white 365
+        ctx.save();
+        ctx.fillStyle = "rgba(255, 255, 255, 0.48)";
+        ctx.shadowColor = "rgba(18, 12, 22, 0.35)";
+        ctx.shadowBlur = 10;
+        ctx.fillText(displayText, 0, 0);
+        ctx.restore();
+
+        // Gold swept portion left of scanner bar
+        if (scanP > 0.005) {
+          ctx.save();
+          ctx.beginPath();
+          ctx.rect(-textW * 0.54, -baseFontPx * 0.75, textW * 1.08 * scanP, baseFontPx * 1.5);
+          ctx.clip();
+          ctx.fillStyle = style.color || "#F4C84A";
+          ctx.shadowColor = "rgba(244, 200, 74, 0.45)";
+          ctx.shadowBlur = 14;
+          ctx.fillText(displayText, 0, 0);
+          ctx.restore();
+        }
+
+        // Glowing vertical white scanner bar
+        if (scanP > 0.01 && scanP < 0.992) {
+          const barX = -textW * 0.5 + textW * scanP;
+          const barW = Math.max(3, Math.round(width * 0.0055));
+          const barH = baseFontPx * 1.18;
+          ctx.save();
+          ctx.fillStyle = "#FFFFFF";
+          ctx.shadowColor = "rgba(255, 255, 255, 0.95)";
+          ctx.shadowBlur = 16;
+          ctx.fillRect(barX - barW * 0.5, -barH * 0.5, barW, barH);
+          ctx.restore();
+        }
+        ctx.restore();
+        continue;
+      }
+
+      if (
+        layer.id === "l365-sub" ||
+        layer.id === "cr-rewind-title" ||
+        layer.id === "slices-title" ||
+        layer.id === "lyric-line-1" ||
+        layer.id === "lyric-line-2" ||
+        layer.id.startsWith("lyric-script-")
+      ) {
+        ctx.font = `italic 500 ${baseFontPx}px "Segoe Script", "Brush Script MT", "Playfair Display", Georgia, cursive`;
+        ctx.fillStyle = style.color || "#FFFFFF";
+        ctx.shadowColor = layer.id === "cr-rewind-title" ? "rgba(0, 0, 0, 0.9)" : "rgba(18, 12, 22, 0.55)";
+        ctx.shadowBlur = layer.id === "cr-rewind-title" ? 22 : 12;
+        const lines = displayText.split("\n").filter(Boolean);
+        const lh = baseFontPx * 1.08;
+        const startY = -((lines.length - 1) * lh) * 0.5;
+        lines.forEach((line, idx) => {
+          ctx.fillText(line, 0, startY + idx * lh);
+        });
+        ctx.restore();
+        continue;
+      }
+
+      if (layer.id.startsWith("l365-month-")) {
+        ctx.font = `800 ${baseFontPx}px "DM Sans", system-ui, sans-serif`;
+        ctx.fillStyle = style.color || "#FFFFFF";
+        ctx.shadowColor = "rgba(0, 0, 0, 0.45)";
+        ctx.shadowBlur = 14;
+        const chars = displayText.split("");
+        const tracking = baseFontPx * 0.14;
+        const widths = chars.map((ch) => ctx.measureText(ch).width);
+        const totalW =
+          widths.reduce((acc, w) => acc + w, 0) +
+          Math.max(0, chars.length - 1) * tracking;
+        let curX = -totalW * 0.5;
+        for (let ci = 0; ci < chars.length; ci++) {
+          const cw = widths[ci];
+          ctx.fillText(chars[ci], curX + cw * 0.5, 0);
+          curX += cw + tracking;
+        }
+        ctx.restore();
+        continue;
+      }
 
       const maxW = layer.widthNorm * width;
       const explicitLines = displayText.split("\n").filter(Boolean);
@@ -1965,21 +2185,21 @@ function drawDateCalendarHudLayer(
     ["21", "22", "23", "24", "25", "26"],
     ["28", "29", "30", "31", "", ""],
   ];
-  const startX = width * 0.08;
-  const colStep = width * 0.068;
-  const startY = height * 0.60;
-  const rowStep = height * 0.030;
+  const startX = width * 0.085;
+  const colStep = width * 0.072;
+  const startY = height * 0.595;
+  const rowStep = height * 0.032;
   const targetDay = highlightDay.trim() || "11";
 
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
-  ctx.font = `600 ${Math.round(width * 0.026)}px Georgia, serif`;
-  ctx.fillStyle = "rgba(255,255,255,0.82)";
+  ctx.font = `600 ${Math.round(width * 0.028)}px Georgia, serif`;
+  ctx.fillStyle = "rgba(255,255,255,0.88)";
   for (let c = 0; c < daysHeader.length; c++) {
     ctx.fillText(daysHeader[c], startX + c * colStep, startY);
   }
 
-  ctx.font = `500 ${Math.round(width * 0.024)}px Georgia, serif`;
+  ctx.font = `500 ${Math.round(width * 0.026)}px Georgia, serif`;
   for (let r = 0; r < rows.length; r++) {
     for (let c = 0; c < rows[r].length; c++) {
       const val = rows[r][c];
@@ -2002,5 +2222,60 @@ function drawDateCalendarHudLayer(
       }
     }
   }
+  ctx.restore();
+}
+
+function drawCamcorderHudLayer(
+  ctx: CanvasRenderingContext2D,
+  width: number,
+  height: number,
+  dateText: string
+) {
+  ctx.save();
+  // Soft rounded camcorder edge vignette
+  const grad = ctx.createRadialGradient(
+    width * 0.5,
+    height * 0.5,
+    width * 0.34,
+    width * 0.5,
+    height * 0.5,
+    Math.hypot(width, height) * 0.56
+  );
+  grad.addColorStop(0, "rgba(0, 0, 0, 0)");
+  grad.addColorStop(0.72, "rgba(0, 0, 0, 0.14)");
+  grad.addColorStop(1, "rgba(0, 0, 0, 0.88)");
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, width, height);
+
+  ctx.fillStyle = "rgba(255, 255, 255, 0.9)";
+  ctx.shadowColor = "rgba(0, 0, 0, 0.7)";
+  ctx.shadowBlur = 6;
+
+  // Top-right PLAY + timestamp
+  ctx.textAlign = "right";
+  ctx.textBaseline = "top";
+  ctx.font = `700 ${Math.round(width * 0.045)}px "Courier New", monospace`;
+  ctx.fillText("PLAY ▶", width * 0.91, height * 0.11);
+  ctx.font = `600 ${Math.round(width * 0.025)}px "Courier New", monospace`;
+  ctx.fillText("11:11 AM", width * 0.90, height * 0.145);
+
+  // Bottom-left STOP & bottom-right SLP
+  ctx.textBaseline = "bottom";
+  ctx.textAlign = "left";
+  ctx.font = `600 ${Math.round(width * 0.032)}px "Courier New", monospace`;
+  ctx.fillText("STOP  --:--", width * 0.09, height * 0.84);
+  ctx.textAlign = "right";
+  ctx.fillText("SLP", width * 0.91, height * 0.84);
+
+  // Vertical date stamp on left edge
+  ctx.save();
+  ctx.translate(width * 0.055, height * 0.34);
+  ctx.rotate(Math.PI / 2);
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.font = `600 ${Math.round(width * 0.024)}px "Courier New", monospace`;
+  ctx.fillText(dateText, 0, 0);
+  ctx.restore();
+
   ctx.restore();
 }
