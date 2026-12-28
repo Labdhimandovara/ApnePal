@@ -139,11 +139,11 @@ function TemplateCardItem({
       ref={cardRef}
       onMouseEnter={onStartPreview}
       onMouseLeave={onStopPreview}
-      className="group flex flex-col overflow-hidden rounded-2xl bg-white/80 transition-transform duration-300 hover:-translate-y-0.5"
+      className="group relative aspect-[9/16] w-full overflow-hidden rounded-lg bg-[#1B1420] sm:rounded-xl"
     >
       <div
         onClick={() => (isPlaying ? onStopPreview() : onStartPreview())}
-        className="relative aspect-[9/16] w-full cursor-pointer overflow-hidden rounded-2xl bg-[#E8DFF3]/40"
+        className="h-full w-full cursor-pointer"
       >
         {isPlaying && tpl.preview_video_url ? (
           <video
@@ -163,63 +163,71 @@ function TemplateCardItem({
             src={tpl.preview_asset}
             alt={`${tpl.name} template preview`}
             loading="lazy"
-            className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.02]"
+            className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.03]"
           />
         )}
+      </div>
 
-        <div className="absolute right-2 bottom-2 flex items-center gap-1">
-          {isPlaying && (
-            <button
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation();
-                onToggleMute();
-              }}
-              aria-label={isMuted ? `Unmute ${tpl.name}` : `Mute ${tpl.name}`}
-              className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-white/85 text-[#392C49] backdrop-blur-xs hover:bg-white"
-            >
-              {isMuted ? (
-                <VolumeX className="h-3.5 w-3.5 text-[#70518F]" />
-              ) : (
-                <Volume2 className="h-3.5 w-3.5 text-[#70518F]" />
-              )}
-            </button>
-          )}
+      {/* Top-right compact preview / mute controls (Instagram Reels style) */}
+      <div className="absolute top-1.5 right-1.5 flex items-center gap-1 sm:top-2 sm:right-2">
+        {isPlaying && (
           <button
             type="button"
             onClick={(e) => {
               e.stopPropagation();
-              isPlaying ? onStopPreview() : onStartPreview();
+              onToggleMute();
             }}
-            aria-label={
-              isPlaying ? `Pause ${tpl.name}` : `Preview ${tpl.name}`
-            }
-            className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-white/85 text-[#392C49] backdrop-blur-xs hover:bg-white"
+            aria-label={isMuted ? `Unmute ${tpl.name}` : `Mute ${tpl.name}`}
+            className="inline-flex h-6 w-6 items-center justify-center rounded-full bg-black/50 text-white backdrop-blur-xs hover:bg-black/75 sm:h-7 sm:w-7"
           >
-            {isPlaying ? (
-              <Square className="h-3 w-3 fill-current text-[#70518F]" />
+            {isMuted ? (
+              <VolumeX className="h-3 w-3" />
             ) : (
-              <Play className="ml-0.5 h-3 w-3 fill-current text-[#70518F]" />
+              <Volume2 className="h-3 w-3" />
             )}
           </button>
-        </div>
+        )}
+        <button
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation();
+            isPlaying ? onStopPreview() : onStartPreview();
+          }}
+          aria-label={
+            isPlaying ? `Pause ${tpl.name}` : `Preview ${tpl.name}`
+          }
+          className="inline-flex h-6 w-6 items-center justify-center rounded-full bg-black/50 text-white backdrop-blur-xs hover:bg-black/75 sm:h-7 sm:w-7"
+        >
+          {isPlaying ? (
+            <Square className="h-2.5 w-2.5 fill-current" />
+          ) : (
+            <Play className="ml-0.5 h-2.5 w-2.5 fill-current" />
+          )}
+        </button>
       </div>
 
-      <div className="flex items-center justify-between gap-2 px-1.5 pt-2.5 pb-1">
-        <div className="min-w-0">
-          <h2 className="font-editorial truncate text-sm font-semibold text-[#392C49] sm:text-base">
-            {tpl.name}
-          </h2>
-          <p className="text-xs text-[#70518F]">{tpl.suggested_duration_sec}s</p>
-        </div>
+      {/* Bottom Instagram-style overlay: minimal title + Use Style */}
+      <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/80 via-black/30 to-transparent px-1.5 pt-7 pb-1.5 sm:px-2.5 sm:pb-2.5">
+        <div className="flex items-end justify-between gap-1">
+          <div className="min-w-0">
+            <h2 className="truncate text-[11px] leading-tight font-semibold text-white sm:text-xs">
+              {tpl.name}
+            </h2>
+            <p className="text-[10px] text-white/75 sm:text-[11px]">
+              {tpl.suggested_duration_sec}s
+            </p>
+          </div>
 
-        <Link
-          href={`/create?method=template&occasion=custom&template=${encodeURIComponent(tpl.id)}`}
-          className="inline-flex min-h-[36px] shrink-0 items-center gap-1 rounded-xl bg-[#E8DFF3]/80 px-3 text-xs font-semibold text-[#392C49] transition-colors hover:bg-[#70518F] hover:text-white"
-        >
-          <span>Use Style</span>
-          <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-        </Link>
+          <Link
+            href={`/create?method=template&occasion=custom&template=${encodeURIComponent(tpl.id)}`}
+            aria-label={`Use Style ${tpl.name}`}
+            className="pointer-events-auto inline-flex h-6 shrink-0 items-center gap-0.5 rounded-full bg-white/95 px-2 text-[10px] font-semibold text-[#392C49] shadow-xs transition-colors hover:bg-[#70518F] hover:text-white sm:h-7 sm:px-2.5 sm:text-xs"
+          >
+            <span className="sm:hidden">Use</span>
+            <span className="hidden sm:inline">Use Style</span>
+            <ArrowRight className="h-2.5 w-2.5 sm:h-3 sm:w-3" aria-hidden="true" />
+          </Link>
+        </div>
       </div>
     </article>
   );
@@ -237,47 +245,49 @@ export function HomeGalleryExperience({ templates }: HomeGalleryExperienceProps)
 
   const visibleTemplates = useMemo(() => {
     const published = templates.filter(isPublishedTemplate);
-    if (activeCategory === "for-you") return published;
-    const filtered = published.filter((t) =>
+    // Keep trending / top recommended templates at the very top (first 3 visible on mobile)
+    const prioritized = [...published].sort(
+      (a, b) => Number(Boolean(b.is_trending)) - Number(Boolean(a.is_trending))
+    );
+    if (activeCategory === "for-you") return prioritized;
+    const filtered = prioritized.filter((t) =>
       classifyCreativeCategories(t).includes(activeCategory)
     );
-    return filtered.length > 0 ? filtered : published;
+    return filtered.length > 0 ? filtered : prioritized;
   }, [templates, activeCategory]);
 
   return (
-    <div className="bg-[#FAF6EF] pb-16">
-      {/* Compact Hero */}
-      <section className="mx-auto max-w-7xl px-3 pt-4 pb-4 text-center sm:px-6 sm:pt-6 sm:pb-5 lg:px-8">
-        <h1 className="font-editorial text-2xl font-semibold tracking-tight text-[#392C49] sm:text-4xl">
+    <div className="bg-[#FAF6EF] pb-12">
+      {/* Compact Instagram-style top bar so 3 trending reels sit right at the top on mobile */}
+      <section className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-2 px-2.5 pt-2.5 pb-2 sm:px-6 sm:pt-4 sm:pb-3 lg:px-8">
+        <h1 className="font-editorial text-lg font-semibold tracking-tight text-[#392C49] sm:text-2xl">
           Make memories move.
         </h1>
-        <p className="mx-auto mt-1.5 max-w-xl text-sm text-[#392C49]/80 sm:mt-2 sm:text-base">
-          Your photos. Your moments. Beautiful films.
-        </p>
 
-        <div className="mt-3 flex flex-wrap items-center justify-center gap-2.5 sm:mt-4">
+        <div className="flex items-center gap-1.5 sm:gap-2">
           <Link
             href="/create"
-            className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-2xl bg-[#70518F] px-6 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[#392C49]"
+            className="inline-flex h-9 items-center justify-center gap-1.5 rounded-full bg-[#70518F] px-3.5 text-xs font-semibold text-white transition-colors hover:bg-[#392C49] sm:h-10 sm:px-5 sm:text-sm"
           >
-            <Plus className="h-4 w-4" aria-hidden="true" />
+            <Plus className="h-3.5 w-3.5 sm:h-4 sm:w-4" aria-hidden="true" />
             <span>Create a Video</span>
           </Link>
           <Link
             href="/create?method=reference"
-            className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-2xl border border-[#B9A5D2] bg-white px-5 py-2.5 text-sm font-semibold text-[#392C49] transition-colors hover:border-[#70518F] hover:bg-[#E8DFF3]/50"
+            className="inline-flex h-9 items-center justify-center rounded-full border border-[#B9A5D2] bg-white px-3 text-xs font-semibold text-[#392C49] transition-colors hover:border-[#70518F] hover:bg-[#E8DFF3]/50 sm:h-10 sm:px-4 sm:text-sm"
           >
-            <span>Recreate from Reference</span>
+            <span className="sm:hidden">Reference</span>
+            <span className="hidden sm:inline">From Reference</span>
           </Link>
         </div>
       </section>
 
-      {/* Creative Categories & Visual Gallery */}
+      {/* Swipeable Category Bar + 3-Column Instagram Profile / Reels Grid */}
       <section
         aria-label="Template styles"
-        className="mx-auto max-w-7xl px-3 sm:px-6 lg:px-8"
+        className="mx-auto max-w-7xl px-1.5 sm:px-6 lg:px-8"
       >
-        <div className="no-scrollbar mb-4 flex flex-nowrap items-center justify-start gap-2 overflow-x-auto pb-1 sm:mb-5 sm:flex-wrap sm:justify-center sm:overflow-visible sm:pb-0">
+        <div className="no-scrollbar mb-2.5 flex flex-nowrap items-center justify-start gap-1.5 overflow-x-auto px-1 pb-1 sm:mb-4 sm:gap-2 sm:px-0">
           {CREATIVE_CATEGORIES.map((cat) => {
             const active = activeCategory === cat.id;
             return (
@@ -285,7 +295,7 @@ export function HomeGalleryExperience({ templates }: HomeGalleryExperienceProps)
                 key={cat.id}
                 type="button"
                 onClick={() => setActiveCategory(cat.id)}
-                className={`min-h-[36px] shrink-0 rounded-full px-3.5 py-1 text-xs font-semibold transition-colors sm:text-sm ${
+                className={`h-8 shrink-0 rounded-full px-3 text-xs font-semibold transition-colors sm:h-9 sm:px-3.5 sm:text-sm ${
                   active
                     ? "bg-[#392C49] text-white"
                     : "bg-[#E8DFF3]/70 text-[#392C49] hover:bg-[#E8DFF3]"
@@ -297,7 +307,7 @@ export function HomeGalleryExperience({ templates }: HomeGalleryExperienceProps)
           })}
         </div>
 
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4 xl:grid-cols-5">
+        <div className="grid grid-cols-3 gap-1 sm:gap-2.5 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6">
           {visibleTemplates.map((tpl) => (
             <TemplateCardItem
               key={tpl.id}

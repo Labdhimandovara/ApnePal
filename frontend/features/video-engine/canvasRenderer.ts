@@ -670,7 +670,7 @@ function renderCompositionLayers(
         ctx.filter = filterStr;
       }
 
-      if (layer.crop?.mode === "contain") {
+      if (layer.crop?.mode === "contain" && !layer.id.startsWith("stream-")) {
         drawImageContainWithBlur(
           ctx,
           el,
@@ -1772,9 +1772,9 @@ function drawStreamingHeroHudLayer(
   ctx.font = `500 ${Math.round(width * 0.023)}px system-ui, -apple-system, sans-serif`;
   ctx.fillText("Vlogs   Series   Films", frameLeft + frameW - width * 0.02, frameTop - height * 0.025);
 
-  // Dark gradient scrim over left side of hero banner
-  const scrim = ctx.createLinearGradient(frameLeft, frameTop, frameLeft + frameW * 0.72, frameTop);
-  scrim.addColorStop(0, "rgba(11,11,14,0.82)");
+  // Subtle edge scrim only on far left for title legibility
+  const scrim = ctx.createLinearGradient(frameLeft, frameTop, frameLeft + frameW * 0.55, frameTop);
+  scrim.addColorStop(0, "rgba(11,11,14,0.52)");
   scrim.addColorStop(1, "rgba(11,11,14,0)");
   ctx.fillStyle = scrim;
   ctx.fillRect(frameLeft, frameTop, frameW, frameH);
@@ -1855,18 +1855,18 @@ function drawStreamingPlayerHudLayer(
   const frameH = height * 0.36;
 
   ctx.save();
-  // Subtle top & bottom cinema vignette inside player frame
-  const topVig = ctx.createLinearGradient(0, frameTop, 0, frameTop + frameH * 0.22);
-  topVig.addColorStop(0, "rgba(0,0,0,0.65)");
+  // Minimal edge-only gradient for HUD text contrast without hazing the photo
+  const topVig = ctx.createLinearGradient(0, frameTop, 0, frameTop + frameH * 0.14);
+  topVig.addColorStop(0, "rgba(0,0,0,0.24)");
   topVig.addColorStop(1, "rgba(0,0,0,0)");
   ctx.fillStyle = topVig;
-  ctx.fillRect(frameLeft, frameTop, frameW, frameH * 0.22);
+  ctx.fillRect(frameLeft, frameTop, frameW, frameH * 0.14);
 
-  const botVig = ctx.createLinearGradient(0, frameTop + frameH * 0.72, 0, frameTop + frameH);
+  const botVig = ctx.createLinearGradient(0, frameTop + frameH * 0.84, 0, frameTop + frameH);
   botVig.addColorStop(0, "rgba(0,0,0,0)");
-  botVig.addColorStop(1, "rgba(0,0,0,0.75)");
+  botVig.addColorStop(1, "rgba(0,0,0,0.34)");
   ctx.fillStyle = botVig;
-  ctx.fillRect(frameLeft, frameTop + frameH * 0.72, frameW, frameH * 0.28);
+  ctx.fillRect(frameLeft, frameTop + frameH * 0.84, frameW, frameH * 0.16);
 
   // Top-left red accent bar + title
   ctx.fillStyle = "#E50914";

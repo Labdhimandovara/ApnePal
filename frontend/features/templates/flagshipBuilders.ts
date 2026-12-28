@@ -457,7 +457,7 @@ export function buildFlagshipTemplate(params: FlagshipBuildParams): FlagshipBuil
 
   // 01B. Now Streaming (now-streaming) — Cinema light-streaks intro -> "Who's watching?" 4 profiles -> Hero banner -> Rapid streaming playback montage
   if (styleId === "now-streaming") {
-    const activeFilter = filterPreset ?? "cinematic";
+    const activeFilter = filterPreset ?? "natural";
     const layers: CompositionLayer[] = [bg("#0B0B0E", dur)];
     const cursor = createMediaCursor(mediaItems, mediaAnalyses);
     const sc = (t: number) => Number(((t / 22) * dur).toFixed(2));
