@@ -312,6 +312,39 @@ export const FLAGSHIP_SAMPLE_MEDIA: Record<string, FlagshipSampleSet> = {
       label: `Highlight ${i + 1}`,
     })),
   },
+  "date-calendar": {
+    templateId: "date-calendar",
+    photos: [
+      { id: "dc-1", url: "/samples/themes/sunlit-days/sunlit-days-01.jpg", label: "Golden Coast" },
+      { id: "dc-2", url: "/samples/themes/sunlit-days/sunlit-days-02.jpg", label: "Sunset Cliffs" },
+      { id: "dc-3", url: "/samples/themes/flash-recap/flash-recap-01.jpg", label: "Dinner Laughs" },
+      { id: "dc-4", url: "/samples/themes/flash-recap/flash-recap-02.jpg", label: "Celebration" },
+      { id: "dc-5", url: "/samples/themes/rolling-stack/rolling-stack-01.jpg", label: "Evening Walk" },
+      { id: "dc-6", url: "/samples/themes/storybook/storybook-01.jpg", label: "Travel Note" },
+      { id: "dc-7", url: "/samples/themes/travel-dump/travel-dump-01.jpg", label: "Ocean View" },
+      { id: "dc-8", url: "/samples/themes/travel-dump/travel-dump-02.jpg", label: "Alpine Boat" },
+      { id: "dc-9", url: "/samples/themes/beige-minimal/beige-minimal-01.jpg", label: "Morning Coffee" },
+      { id: "dc-10", url: "/samples/themes/sunlit-days/sunlit-days-04.jpg", label: "Sea Breeze" },
+    ],
+  },
+  "polaroid-flip": {
+    templateId: "polaroid-flip",
+    photos: [
+      { id: "pf-1", url: "/samples/themes/travel-dump/travel-dump-01.jpg", label: "Sunset" },
+      { id: "pf-2", url: "/samples/themes/sunlit-days/sunlit-days-01.jpg", label: "January" },
+      { id: "pf-3", url: "/samples/themes/flash-recap/flash-recap-01.jpg", label: "February" },
+      { id: "pf-4", url: "/samples/themes/rolling-stack/rolling-stack-01.jpg", label: "March" },
+      { id: "pf-5", url: "/samples/themes/storybook/storybook-01.jpg", label: "April" },
+      { id: "pf-6", url: "/samples/themes/sunlit-days/sunlit-days-02.jpg", label: "May" },
+      { id: "pf-7", url: "/samples/themes/travel-dump/travel-dump-02.jpg", label: "June" },
+      { id: "pf-8", url: "/samples/themes/flash-recap/flash-recap-03.jpg", label: "July" },
+      { id: "pf-9", url: "/samples/themes/rolling-stack/rolling-stack-02.jpg", label: "August" },
+      { id: "pf-10", url: "/samples/themes/beige-minimal/beige-minimal-01.jpg", label: "September" },
+      { id: "pf-11", url: "/samples/themes/storybook/storybook-02.jpg", label: "October" },
+      { id: "pf-12", url: "/samples/themes/sunlit-days/sunlit-days-03.jpg", label: "November" },
+      { id: "pf-13", url: "/samples/themes/flash-recap/flash-recap-04.jpg", label: "December" },
+    ],
+  },
 };
 
 export function getSampleMediaForTemplate(

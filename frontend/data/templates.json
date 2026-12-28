@@ -180,6 +180,96 @@
     "guided_photo_instructions": []
   },
   {
+    "id": "date-calendar",
+    "name": "Special Date",
+    "occasion": "custom",
+    "mood": "Calendar & Curved Fan",
+    "description": "Split milestone calendar with a sweeping photo arc into romantic full-screen cuts.",
+    "preview_asset": "/templates/date-calendar/cover.webp",
+    "preview_video_url": "/templates/date-calendar/preview.mp4",
+    "accent_color": "#E8DFF3",
+    "min_photos": 6,
+    "recommended_photos": 10,
+    "max_photos": 30,
+    "suggested_duration_sec": 19,
+    "aspect_ratio": "9:16",
+    "is_trending": true,
+    "scenes": [
+      {
+        "id": "main",
+        "duration_sec": 19,
+        "animation": "pop-in",
+        "text_overlay_hint": "Happy Anniversary",
+        "role": "collage",
+        "title": "Special Date",
+        "transition": "cross-dissolve"
+      }
+    ],
+    "animation_settings": {
+      "pacing": "lively",
+      "motion_style": "cinematic-zoom",
+      "ken_burns_intensity": "medium"
+    },
+    "adaptive_behaviour": {
+      "min_photos": 6,
+      "max_photos": 30,
+      "recommended_photos": 10,
+      "collage_fallback": true
+    },
+    "music_metadata": {
+      "beat_sync_enabled": true,
+      "mood": "Calendar & Curved Fan",
+      "suggested_track_title": "Nostalgic Piano",
+      "tempo_bpm": 86
+    },
+    "guided_photo_instructions": []
+  },
+  {
+    "id": "polaroid-flip",
+    "name": "Monthly Flip",
+    "occasion": "custom",
+    "mood": "12-Month Polaroid Deck",
+    "description": "Golden sunset backdrop with 12 monthly Polaroids flipping forward one by one.",
+    "preview_asset": "/templates/polaroid-flip/cover.webp",
+    "preview_video_url": "/templates/polaroid-flip/preview.mp4",
+    "accent_color": "#F5D76E",
+    "min_photos": 6,
+    "recommended_photos": 13,
+    "max_photos": 30,
+    "suggested_duration_sec": 21,
+    "aspect_ratio": "9:16",
+    "is_trending": true,
+    "scenes": [
+      {
+        "id": "main",
+        "duration_sec": 21,
+        "animation": "pop-in",
+        "text_overlay_hint": "Our 2026 recap",
+        "role": "collage",
+        "title": "Monthly Flip",
+        "transition": "cross-dissolve"
+      }
+    ],
+    "animation_settings": {
+      "pacing": "lively",
+      "motion_style": "cinematic-zoom",
+      "ken_burns_intensity": "medium"
+    },
+    "adaptive_behaviour": {
+      "min_photos": 6,
+      "max_photos": 30,
+      "recommended_photos": 13,
+      "collage_fallback": true
+    },
+    "music_metadata": {
+      "beat_sync_enabled": true,
+      "mood": "12-Month Polaroid Deck",
+      "suggested_track_title": "Summer Breeze Acoustic",
+      "tempo_bpm": 94
+    },
+    "guided_photo_instructions": []
+  },
+  {
     "id": "this-is-your-sign",
     "name": "This Is Your Sign",
     "occasion": "custom",

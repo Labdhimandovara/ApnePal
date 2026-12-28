@@ -51,6 +51,12 @@ export const ARCHIVED_TEMPLATE_IDS = new Set([
   "vows-trio",
   "heart-full-of-memories",
   "memory-carousel",
+  "polaroid-dump",
+  "polaroid-memories",
+  "storybook-scrapbook",
+  "torn-memories",
+  "nocturne-collage",
+  "beige-grid",
 ]);
 
 export function isPublishedTemplate(t: Template): boolean {

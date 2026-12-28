@@ -202,6 +202,8 @@ export const FLAGSHIP_12_IDS = new Set([
   "memory-orbit",
   "summer-evening",
   "tunnel-2026",
+  "date-calendar",
+  "polaroid-flip",
   "beyond-the-frame",
   "memoir",
   "rolling-stack",

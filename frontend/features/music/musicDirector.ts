@@ -39,6 +39,12 @@ const STYLE_OCCASION_MUSIC_MAP: Record<string, Record<string, string>> = {
   "tunnel-2026": {
     default: "upbeat-celebration",
   },
+  "date-calendar": {
+    default: "nostalgic-childhood-piano",
+  },
+  "polaroid-flip": {
+    default: "summer-breeze-guitar",
+  },
   "sunlit-days": {
     default: "summer-breeze-guitar",
   },

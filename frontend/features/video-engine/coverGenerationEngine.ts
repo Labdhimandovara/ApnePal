@@ -47,6 +47,8 @@ export const DEVELOPER_COVER_TIMESTAMP_OVERRIDES: Record<string, number> = {
   "memory-orbit": 8.5,
   "summer-evening": 7.5,
   "tunnel-2026": 5.2,
+  "date-calendar": 3.2,
+  "polaroid-flip": 4.2,
   "flash-recap": 3.0,
   "sunlit-days": 13.3,
   "vows-trio": 5.5,

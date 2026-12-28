@@ -889,24 +889,25 @@ export function buildFlagshipTemplate(params: FlagshipBuildParams): FlagshipBuil
     };
   }
 
-  // 01B4. This Is Your Sign (this-is-your-sign) — 4 stacked horizontal rounded capsule bars (THIS / IS / YOUR / SIGN) -> EXPLORE. -> rapid cuts
+  // 01B4. This Is Your Sign (this-is-your-sign) — 4 alternating sliding rounded capsules (THIS / IS / YOUR / SIGN) -> EXPLORE. -> speed-ramped cuts
   if (styleId === "this-is-your-sign") {
     const activeFilter = filterPreset ?? "natural";
     const layers: CompositionLayer[] = [bg("#09090B", dur)];
     const cursor = createMediaCursor(mediaItems, mediaAnalyses);
     const sc = (t: number) => Number(((t / 10) * dur).toFixed(2));
-    const barsEnd = sc(4.2);
+    const barsEnd = sc(4.3);
     const exploreEnd = sc(5.3);
 
     const words = ["THIS", "IS", "YOUR", "SIGN"];
     const barYs = [0.21, 0.375, 0.54, 0.705];
-    const barStagger = sc(0.85);
+    const barStagger = sc(0.75);
 
     for (let i = 0; i < 4; i++) {
       const item = nextMediaItem(cursor);
       if (!item) break;
       const s = Number((i * barStagger).toFixed(2));
       const span = Math.max(0.4, barsEnd - s);
+      const slideInX = i % 2 === 0 ? 0.34 : 0.66;
       layers.push({
         id: `sign-bar-${i + 1}`,
         kind: "media",
@@ -922,16 +923,16 @@ export function buildFlagshipTemplate(params: FlagshipBuildParams): FlagshipBuil
         filterIntensity,
         crop: { mode: "cover", focalX: 0.5, focalY: 0.45, scale: 1 },
         keyframes: [
-          { timeOffsetSec: 0, x: 0.5, y: barYs[i], scale: 0.94, rotationDeg: 0, opacity: 0, clipProgress: 1, easing: "ease-out-cubic" },
-          { timeOffsetSec: 0.25, x: 0.5, y: barYs[i], scale: 1.0, rotationDeg: 0, opacity: 1, clipProgress: 1, easing: "ease-out-cubic" },
-          { timeOffsetSec: span, x: 0.5, y: barYs[i], scale: 1.03, rotationDeg: 0, opacity: 1, clipProgress: 1, easing: "linear" },
+          { timeOffsetSec: 0, x: slideInX, y: barYs[i], scale: 0.86, rotationDeg: 0, opacity: 0, clipProgress: 1, easing: "ease-out-cubic" },
+          { timeOffsetSec: 0.32, x: 0.5, y: barYs[i], scale: 1.02, rotationDeg: 0, opacity: 1, clipProgress: 1, easing: "ease-out-cubic" },
+          { timeOffsetSec: span, x: 0.5, y: barYs[i], scale: 1.08, rotationDeg: 0, opacity: 1, clipProgress: 1, easing: "linear" },
         ],
       });
       layers.push({
         id: `sign-word-${i + 1}`,
         kind: "text",
         zIndex: 35,
-        startTimeSec: s + 0.08,
+        startTimeSec: s + 0.12,
         endTimeSec: barsEnd,
         widthNorm: 0.78,
         heightNorm: 0.10,
@@ -941,21 +942,21 @@ export function buildFlagshipTemplate(params: FlagshipBuildParams): FlagshipBuil
           color: "#FFFFFF",
           position: "center",
           animation: "letter-reveal",
-          sizeScale: 0.95,
+          sizeScale: 0.98,
         },
         keyframes: [
-          { timeOffsetSec: 0, x: i % 2 === 0 ? 0.68 : 0.32, y: barYs[i], scale: 0.96, rotationDeg: 0, opacity: 0, clipProgress: 1, easing: "ease-out-cubic" },
-          { timeOffsetSec: 0.22, x: i % 2 === 0 ? 0.68 : 0.32, y: barYs[i], scale: 1.0, rotationDeg: 0, opacity: 1, clipProgress: 1, easing: "ease-out-cubic" },
-          { timeOffsetSec: Math.max(0.25, span - 0.08), x: i % 2 === 0 ? 0.68 : 0.32, y: barYs[i], scale: 1.0, rotationDeg: 0, opacity: 1, clipProgress: 1, easing: "linear" },
+          { timeOffsetSec: 0, x: i % 2 === 0 ? 0.74 : 0.26, y: barYs[i], scale: 0.85, rotationDeg: 0, opacity: 0, clipProgress: 1, easing: "ease-out-cubic" },
+          { timeOffsetSec: 0.28, x: i % 2 === 0 ? 0.68 : 0.32, y: barYs[i], scale: 1.04, rotationDeg: 0, opacity: 1, clipProgress: 1, easing: "ease-out-cubic" },
+          { timeOffsetSec: Math.max(0.3, span - 0.12), x: i % 2 === 0 ? 0.68 : 0.32, y: barYs[i], scale: 1.0, rotationDeg: 0, opacity: 1, clipProgress: 1, easing: "linear" },
         ],
       });
     }
 
     layers.push(
-      titleLayer("sign-explore-title", titleText || "EXPLORE.", barsEnd, exploreEnd, "#FFFFFF", 0.50, 1.15, 60)
+      titleLayer("sign-explore-title", titleText || "EXPLORE.", barsEnd, exploreEnd, "#FFFFFF", 0.50, 1.22, 60)
     );
 
-    const cutCount = Math.max(8, Math.min(16, Math.max(mediaItems.length, 8)));
+    const cutCount = Math.max(10, Math.min(18, Math.max(mediaItems.length, 10)));
     const cutSpan = Math.max(1.2, dur - exploreEnd);
     const slotDur = cutSpan / cutCount;
     for (let i = 0; i < cutCount; i++) {
@@ -978,8 +979,8 @@ export function buildFlagshipTemplate(params: FlagshipBuildParams): FlagshipBuil
         filterIntensity,
         crop: { mode: "cover", focalX: 0.5, focalY: 0.42, scale: 1 },
         keyframes: [
-          { timeOffsetSec: 0, x: 0.5, y: 0.5, scale: 1.02, rotationDeg: 0, opacity: 1, clipProgress: 1, easing: "ease-out-cubic" },
-          { timeOffsetSec: Math.max(0.2, e - s), x: 0.5, y: 0.5, scale: 1.06, rotationDeg: 0, opacity: 1, clipProgress: 1, easing: "linear" },
+          { timeOffsetSec: 0, x: 0.5, y: 0.5, scale: i % 2 === 0 ? 1.0 : 1.09, rotationDeg: 0, opacity: 1, clipProgress: 1, easing: "ease-out-cubic" },
+          { timeOffsetSec: Math.max(0.18, e - s), x: 0.5, y: 0.5, scale: i % 2 === 0 ? 1.10 : 1.01, rotationDeg: 0, opacity: 1, clipProgress: 1, easing: "linear" },
         ],
       });
     }
@@ -993,30 +994,50 @@ export function buildFlagshipTemplate(params: FlagshipBuildParams): FlagshipBuil
     };
   }
 
-  // 01B5. Life in Slices (life-in-slices) — Continuous horizontal-sliding vertical slice wipes with centered italic "*life in slices"
+  // 01B5. Life in Slices (life-in-slices) — Full-bleed edge-to-edge overlapping vertical slice wipes with centered "*life in slices"
   if (styleId === "life-in-slices") {
     const activeFilter = filterPreset ?? "natural";
     const layers: CompositionLayer[] = [bg("#0B0B0E", dur)];
     const cursor = createMediaCursor(mediaItems, mediaAnalyses);
-    const sliceCount = Math.max(8, Math.min(18, Math.max(mediaItems.length, 10)));
+    const sliceCount = Math.max(10, Math.min(18, Math.max(mediaItems.length, 10)));
     const slotDur = dur / sliceCount;
+
+    const baseItem = nextMediaItem(cursor);
+    if (baseItem) {
+      layers.push({
+        id: "slice-base",
+        kind: "media",
+        zIndex: 10,
+        startTimeSec: 0,
+        endTimeSec: dur,
+        widthNorm: 1,
+        heightNorm: 1,
+        mediaId: baseItem.id,
+        frameStyle: "none",
+        mask: "none",
+        filterPreset: activeFilter,
+        filterIntensity,
+        crop: { mode: "cover", focalX: 0.5, focalY: 0.45, scale: 1 },
+        keyframes: [
+          { timeOffsetSec: 0, x: 0.5, y: 0.5, scale: 1.0, rotationDeg: 0, opacity: 1, clipProgress: 1, easing: "linear" },
+          { timeOffsetSec: dur, x: 0.5, y: 0.5, scale: 1.05, rotationDeg: 0, opacity: 1, clipProgress: 1, easing: "linear" },
+        ],
+      });
+    }
 
     for (let i = 0; i < sliceCount; i++) {
       const item = nextMediaItem(cursor);
       if (!item) break;
       const s = Number((i * slotDur).toFixed(2));
-      const e = Number(Math.min(dur, s + slotDur * 1.65).toFixed(2));
-      const span = Math.max(0.4, e - s);
-      const isLeft = i % 2 === 0;
-      const startX = isLeft ? 0.78 : 0.22;
-      const endX = isLeft ? 0.24 : 0.76;
+      const e = Number(Math.min(dur, s + slotDur * 2.1).toFixed(2));
+      const span = Math.max(0.45, e - s);
       layers.push({
         id: `slice-${i + 1}`,
         kind: "media",
         zIndex: 15 + i,
         startTimeSec: s,
         endTimeSec: e,
-        widthNorm: 0.56,
+        widthNorm: 1,
         heightNorm: 1,
         mediaId: item.id,
         frameStyle: "none",
@@ -1025,15 +1046,15 @@ export function buildFlagshipTemplate(params: FlagshipBuildParams): FlagshipBuil
         filterIntensity,
         crop: { mode: "cover", focalX: 0.5, focalY: 0.45, scale: 1 },
         keyframes: [
-          { timeOffsetSec: 0, x: startX, y: 0.5, scale: 1.0, rotationDeg: 0, opacity: 1, clipProgress: 0.15, easing: "ease-out-cubic" },
-          { timeOffsetSec: Math.min(0.45, span * 0.45), x: 0.5, y: 0.5, scale: 1.02, rotationDeg: 0, opacity: 1, clipProgress: 1, easing: "ease-out-cubic" },
-          { timeOffsetSec: span, x: endX, y: 0.5, scale: 1.04, rotationDeg: 0, opacity: 0.96, clipProgress: 1, easing: "linear" },
+          { timeOffsetSec: 0, x: 0.54, y: 0.5, scale: 1.04, rotationDeg: 0, opacity: 1, clipProgress: 0.04, easing: "ease-out-cubic" },
+          { timeOffsetSec: Math.min(0.65, span * 0.5), x: 0.5, y: 0.5, scale: 1.0, rotationDeg: 0, opacity: 1, clipProgress: 0.52, easing: "ease-out-cubic" },
+          { timeOffsetSec: span, x: 0.48, y: 0.5, scale: 1.03, rotationDeg: 0, opacity: 1, clipProgress: 1, easing: "linear" },
         ],
       });
     }
 
     layers.push(
-      titleLayer("slices-title", titleText || "*life in slices", 0.2, dur, "#FFFFFF", 0.48, 0.92, 65)
+      titleLayer("slices-title", titleText || "*life in slices", 0.2, dur, "#FFFFFF", 0.48, 0.94, 65)
     );
 
     return {
@@ -1181,13 +1202,14 @@ export function buildFlagshipTemplate(params: FlagshipBuildParams): FlagshipBuil
         const cx = 0.5 + (c - 1) * (cellW + gapX);
         const cy = 0.5 + (r - 2) * (cellH + gapY);
         const s = Number((cardEnd + idx * fillStagger).toFixed(2));
-        // Phase A: Monochrome fill
+        // Phase A: Monochrome spring pop-in
+        const colorAt = Number((colorSnap + idx * 0.065).toFixed(2));
         layers.push({
           id: `bwc-bw-${idx + 1}`,
           kind: "media",
           zIndex: 22,
           startTimeSec: s,
-          endTimeSec: colorSnap,
+          endTimeSec: colorAt,
           widthNorm: cellW,
           heightNorm: cellH,
           mediaId: item.id,
@@ -1197,16 +1219,17 @@ export function buildFlagshipTemplate(params: FlagshipBuildParams): FlagshipBuil
           filterIntensity: 1,
           crop: { mode: "cover", focalX: 0.5, focalY: 0.38, scale: 1 },
           keyframes: [
-            { timeOffsetSec: 0, x: cx, y: cy, scale: 0.92, rotationDeg: 0, opacity: 0, clipProgress: 1, easing: "ease-out-cubic" },
-            { timeOffsetSec: 0.18, x: cx, y: cy, scale: 1.0, rotationDeg: 0, opacity: 1, clipProgress: 1, easing: "linear" },
+            { timeOffsetSec: 0, x: cx, y: cy + 0.015, scale: 0.76, rotationDeg: 0, opacity: 0, clipProgress: 1, easing: "ease-out-cubic" },
+            { timeOffsetSec: 0.16, x: cx, y: cy, scale: 1.02, rotationDeg: 0, opacity: 1, clipProgress: 1, easing: "ease-out-cubic" },
+            { timeOffsetSec: Math.max(0.20, colorAt - s), x: cx, y: cy, scale: 1.0, rotationDeg: 0, opacity: 1, clipProgress: 1, easing: "linear" },
           ],
         });
-        // Phase B: Full-color snap!
+        // Phase B: Cascading full-color wave snap!
         layers.push({
           id: `bwc-col-${idx + 1}`,
           kind: "media",
           zIndex: 24,
-          startTimeSec: colorSnap,
+          startTimeSec: colorAt,
           endTimeSec: dur,
           widthNorm: cellW,
           heightNorm: cellH,
@@ -1217,8 +1240,9 @@ export function buildFlagshipTemplate(params: FlagshipBuildParams): FlagshipBuil
           filterIntensity: 1,
           crop: { mode: "cover", focalX: 0.5, focalY: 0.38, scale: 1 },
           keyframes: [
-            { timeOffsetSec: 0, x: cx, y: cy, scale: 1.02, rotationDeg: 0, opacity: 1, clipProgress: 1, easing: "ease-out-cubic" },
-            { timeOffsetSec: Math.max(0.3, dur - colorSnap), x: cx, y: cy, scale: 1.0, rotationDeg: 0, opacity: 1, clipProgress: 1, easing: "linear" },
+            { timeOffsetSec: 0, x: cx, y: cy, scale: 1.06, rotationDeg: 0, opacity: 1, clipProgress: 1, easing: "ease-out-cubic" },
+            { timeOffsetSec: 0.28, x: cx, y: cy, scale: 1.0, rotationDeg: 0, opacity: 1, clipProgress: 1, easing: "ease-out-cubic" },
+            { timeOffsetSec: Math.max(0.3, dur - colorAt), x: cx, y: cy, scale: 1.02, rotationDeg: 0, opacity: 1, clipProgress: 1, easing: "linear" },
           ],
         });
       }
@@ -1339,10 +1363,15 @@ export function buildFlagshipTemplate(params: FlagshipBuildParams): FlagshipBuil
         const idx = r * ringCols + c;
         const colNorm = c - 1.5;
         const rowNorm = r - 1;
+        const colEnd = colNorm - 0.85;
         const x1 = Number((0.5 + colNorm * 0.225).toFixed(3));
-        const x2 = Number((0.5 + (colNorm - 0.35) * 0.225).toFixed(3));
-        const y = Number((0.5 + rowNorm * 0.24 - Math.abs(colNorm) * rowNorm * 0.014).toFixed(3));
-        const skewYDeg = Number((colNorm * rowNorm * 4.2).toFixed(2));
+        const x2 = Number((0.5 + colEnd * 0.225).toFixed(3));
+        const y1 = Number((0.5 + rowNorm * 0.24 - Math.abs(colNorm) * rowNorm * 0.016).toFixed(3));
+        const y2 = Number((0.5 + rowNorm * 0.24 - Math.abs(colEnd) * rowNorm * 0.016).toFixed(3));
+        const skew1 = Number((colNorm * rowNorm * 4.8).toFixed(2));
+        const skew2 = Number((colEnd * rowNorm * 4.8).toFixed(2));
+        const s1 = Number((0.98 - Math.abs(colNorm) * 0.05).toFixed(2));
+        const s2 = Number((0.98 - Math.abs(colEnd) * 0.05).toFixed(2));
         layers.push({
           id: `orbit-card-${idx + 1}`,
           kind: "media",
@@ -1358,10 +1387,10 @@ export function buildFlagshipTemplate(params: FlagshipBuildParams): FlagshipBuil
           filterIntensity,
           crop: { mode: "cover", focalX: 0.5, focalY: 0.42, scale: 1 },
           keyframes: [
-            { timeOffsetSec: 0, x: x1, y, scale: 0.92, rotationDeg: 0, skewYDeg, opacity: 0.92, clipProgress: 1, easing: "linear" },
-            { timeOffsetSec: popStart, x: x2, y, scale: 0.95, rotationDeg: 0, skewYDeg, opacity: 0.35, clipProgress: 1, easing: "linear" },
-            { timeOffsetSec: popEnd, x: x2, y, scale: 0.95, rotationDeg: 0, skewYDeg, opacity: 0.95, clipProgress: 1, easing: "linear" },
-            { timeOffsetSec: dur, x: x1, y, scale: 0.98, rotationDeg: 0, skewYDeg, opacity: 0.95, clipProgress: 1, easing: "linear" },
+            { timeOffsetSec: 0, x: x1, y: y1, scale: s1, rotationDeg: 0, skewYDeg: skew1, opacity: 0.94, clipProgress: 1, easing: "ease-out-cubic" },
+            { timeOffsetSec: popStart, x: x2, y: y2, scale: s2, rotationDeg: 0, skewYDeg: skew2, opacity: 0.30, clipProgress: 1, easing: "linear" },
+            { timeOffsetSec: popEnd, x: x2, y: y2, scale: s2, rotationDeg: 0, skewYDeg: skew2, opacity: 0.96, clipProgress: 1, easing: "ease-out-cubic" },
+            { timeOffsetSec: dur, x: x1, y: y1, scale: s1, rotationDeg: 0, skewYDeg: skew1, opacity: 0.96, clipProgress: 1, easing: "linear" },
           ],
         });
       }
@@ -1487,9 +1516,11 @@ export function buildFlagshipTemplate(params: FlagshipBuildParams): FlagshipBuil
         const item = nextMediaItem(cursor);
         if (!item) break;
         const angle = (i / ring.count) * Math.PI * 2;
-        const x = Number((0.5 + Math.cos(angle) * ring.rx).toFixed(3));
-        const y = Number((0.5 + Math.sin(angle) * ring.ry).toFixed(3));
-        const rot = Number((((angle * 180) / Math.PI) * 0.22).toFixed(1));
+        const x1 = Number((0.5 + Math.cos(angle) * ring.rx * 0.72).toFixed(3));
+        const y1 = Number((0.5 + Math.sin(angle) * ring.ry * 0.72).toFixed(3));
+        const x2 = Number((0.5 + Math.cos(angle) * ring.rx * 1.12).toFixed(3));
+        const y2 = Number((0.5 + Math.sin(angle) * ring.ry * 1.12).toFixed(3));
+        const rot = Number((((angle * 180) / Math.PI) * 0.24).toFixed(1));
         layers.push({
           id: `tunnel-r${rIdx}-${i + 1}`,
           kind: "media",
@@ -1505,8 +1536,9 @@ export function buildFlagshipTemplate(params: FlagshipBuildParams): FlagshipBuil
           filterIntensity,
           crop: { mode: "cover", focalX: 0.5, focalY: 0.42, scale: 1 },
           keyframes: [
-            { timeOffsetSec: 0, x, y, scale: 0.85, rotationDeg: rot, opacity: 0.88, clipProgress: 1, easing: "ease-out-cubic" },
-            { timeOffsetSec: tunnelEnd, x, y, scale: 1.06, rotationDeg: rot, opacity: 1, clipProgress: 1, easing: "linear" },
+            { timeOffsetSec: 0, x: x1, y: y1, scale: 0.68, rotationDeg: rot, opacity: 0.45, clipProgress: 1, easing: "ease-out-cubic" },
+            { timeOffsetSec: tunnelEnd * 0.45, x: (x1 + x2) * 0.5, y: (y1 + y2) * 0.5, scale: 1.0, rotationDeg: rot, opacity: 1, clipProgress: 1, easing: "ease-out-cubic" },
+            { timeOffsetSec: tunnelEnd, x: x2, y: y2, scale: 1.16, rotationDeg: rot, opacity: 0.95, clipProgress: 1, easing: "linear" },
           ],
         });
       }
@@ -1560,6 +1592,231 @@ export function buildFlagshipTemplate(params: FlagshipBuildParams): FlagshipBuil
       totalDurationSec: dur,
       defaultFilter: activeFilter,
       flashTimesSec: [morphAt],
+    };
+  }
+
+  // 01B12. Special Date (date-calendar) — Split calendar ("Happy Anniversary / 11 / December") + sweeping arc of 7 photo cards -> rapid full-screen cuts ("I love you.")
+  if (styleId === "date-calendar") {
+    const activeFilter = filterPreset ?? "natural";
+    const layers: CompositionLayer[] = [bg("#050507", dur)];
+    const cursor = createMediaCursor(mediaItems, mediaAnalyses);
+    const sc = (t: number) => Number(((t / 19) * dur).toFixed(2));
+    const calEnd = sc(5.5);
+
+    // Sweeping arc of 7 rounded photo cards on the right half
+    const arcCards = [
+      { x: 0.54, y: 0.14, w: 0.24, h: 0.15, rot: -14 },
+      { x: 0.78, y: 0.19, w: 0.24, h: 0.15, rot: -4 },
+      { x: 0.86, y: 0.35, w: 0.24, h: 0.15, rot: 8 },
+      { x: 0.62, y: 0.34, w: 0.22, h: 0.14, rot: -6 },
+      { x: 0.84, y: 0.54, w: 0.24, h: 0.16, rot: 0 },
+      { x: 0.84, y: 0.73, w: 0.24, h: 0.16, rot: 0 },
+      { x: 0.62, y: 0.56, w: 0.20, h: 0.14, rot: 3 },
+    ];
+    arcCards.forEach((c, idx) => {
+      const item = nextMediaItem(cursor);
+      if (!item) return;
+      const s = Number((idx * 0.22).toFixed(2));
+      layers.push({
+        id: `dc-arc-${idx + 1}`,
+        kind: "media",
+        zIndex: 20 + idx,
+        startTimeSec: s,
+        endTimeSec: calEnd,
+        widthNorm: c.w,
+        heightNorm: c.h,
+        mediaId: item.id,
+        frameStyle: "none",
+        mask: "rounded",
+        filterPreset: activeFilter,
+        filterIntensity,
+        crop: { mode: "cover", focalX: 0.5, focalY: 0.42, scale: 1 },
+        keyframes: [
+          { timeOffsetSec: 0, x: c.x + 0.06, y: c.y + 0.03, scale: 0.78, rotationDeg: c.rot - 4, opacity: 0, clipProgress: 1, easing: "ease-out-cubic" },
+          { timeOffsetSec: 0.32, x: c.x, y: c.y, scale: 1.0, rotationDeg: c.rot, opacity: 1, clipProgress: 1, easing: "ease-out-cubic" },
+          { timeOffsetSec: Math.max(0.35, calEnd - s), x: c.x, y: c.y, scale: 1.04, rotationDeg: c.rot, opacity: 1, clipProgress: 1, easing: "linear" },
+        ],
+      });
+    });
+
+    // Left-column special date typography & month calendar text
+    layers.push({
+      id: "dc-header",
+      kind: "text",
+      zIndex: 45,
+      startTimeSec: 0.15,
+      endTimeSec: calEnd,
+      widthNorm: 0.44,
+      heightNorm: 0.14,
+      text: titleText || "Happy Anniversary",
+      textStyle: { fontFamily: "serif", color: "#FFFFFF", position: "center", animation: "letter-reveal", sizeScale: 0.78 },
+      keyframes: [
+        { timeOffsetSec: 0, x: 0.28, y: 0.32, scale: 0.9, rotationDeg: 0, opacity: 0, clipProgress: 1, easing: "ease-out-cubic" },
+        { timeOffsetSec: 0.35, x: 0.28, y: 0.32, scale: 1.0, rotationDeg: 0, opacity: 1, clipProgress: 1, easing: "linear" },
+      ],
+    });
+    layers.push({
+      id: "dc-day",
+      kind: "text",
+      zIndex: 45,
+      startTimeSec: 0.45,
+      endTimeSec: calEnd,
+      widthNorm: 0.35,
+      heightNorm: 0.12,
+      text: dateLabel || "11",
+      textStyle: { fontFamily: "serif", color: "#FFFFFF", position: "center", animation: "letter-reveal", sizeScale: 1.35 },
+      keyframes: [
+        { timeOffsetSec: 0, x: 0.28, y: 0.44, scale: 0.75, rotationDeg: 0, opacity: 0, clipProgress: 1, easing: "ease-out-cubic" },
+        { timeOffsetSec: 0.35, x: 0.28, y: 0.44, scale: 1.0, rotationDeg: 0, opacity: 1, clipProgress: 1, easing: "linear" },
+      ],
+    });
+    layers.push({
+      id: "dc-month",
+      kind: "text",
+      zIndex: 45,
+      startTimeSec: 0.55,
+      endTimeSec: calEnd,
+      widthNorm: 0.42,
+      heightNorm: 0.10,
+      text: "December",
+      textStyle: { fontFamily: "serif", color: "rgba(255,255,255,0.88)", position: "center", animation: "letter-reveal", sizeScale: 0.72 },
+      keyframes: [
+        { timeOffsetSec: 0, x: 0.28, y: 0.53, scale: 0.92, rotationDeg: 0, opacity: 0, clipProgress: 1, easing: "ease-out-cubic" },
+        { timeOffsetSec: 0.35, x: 0.28, y: 0.53, scale: 1.0, rotationDeg: 0, opacity: 1, clipProgress: 1, easing: "linear" },
+      ],
+    });
+
+    const cutCount = Math.max(8, Math.min(16, Math.max(mediaItems.length, 10)));
+    const cutSpan = Math.max(1.5, dur - calEnd);
+    const slotDur = cutSpan / cutCount;
+    for (let i = 0; i < cutCount; i++) {
+      const item = nextMediaItem(cursor);
+      if (!item) break;
+      const s = Number((calEnd + i * slotDur).toFixed(2));
+      const e = Number(Math.min(dur, s + slotDur + 0.04).toFixed(2));
+      layers.push({
+        id: `dc-cut-${i + 1}`,
+        kind: "media",
+        zIndex: 25 + (i % 3),
+        startTimeSec: s,
+        endTimeSec: e,
+        widthNorm: 1,
+        heightNorm: 1,
+        mediaId: item.id,
+        frameStyle: "none",
+        mask: "none",
+        filterPreset: activeFilter,
+        filterIntensity,
+        crop: { mode: "cover", focalX: 0.5, focalY: 0.38, scale: 1 },
+        keyframes: [
+          { timeOffsetSec: 0, x: 0.5, y: 0.5, scale: 1.0, rotationDeg: 0, opacity: 1, clipProgress: 1, easing: "ease-out-cubic" },
+          { timeOffsetSec: Math.max(0.25, e - s), x: 0.5, y: 0.5, scale: 1.08, rotationDeg: 0, opacity: 1, clipProgress: 1, easing: "linear" },
+        ],
+      });
+    }
+
+    layers.push(
+      titleLayer("dc-love-text", closingText || "I love you.", calEnd + 0.2, dur, "#FFFFFF", 0.50, 0.90, 65)
+    );
+
+    return {
+      compositionLayers: layers,
+      scenes: companionScenes(mediaItems, dur, titleText || "Happy Anniversary", calEnd),
+      totalDurationSec: dur,
+      defaultFilter: activeFilter,
+      flashTimesSec: [],
+    };
+  }
+
+  // 01B13. Monthly Flip (polaroid-flip) — Sunset backdrop + "Our 2026 recap" + 12-month Polaroid deck flipping one-by-one
+  if (styleId === "polaroid-flip") {
+    const activeFilter = filterPreset ?? "natural";
+    const layers: CompositionLayer[] = [bg("#160F18", dur)];
+    const cursor = createMediaCursor(mediaItems, mediaAnalyses);
+    const months = [
+      "January", "February", "March", "April", "May", "June",
+      "July", "August", "September", "October", "November", "December",
+    ];
+
+    const bgItem = nextMediaItem(cursor);
+    if (bgItem) {
+      layers.push({
+        id: "pf-backdrop",
+        kind: "media",
+        zIndex: 8,
+        startTimeSec: 0,
+        endTimeSec: dur,
+        widthNorm: 1,
+        heightNorm: 1,
+        mediaId: bgItem.id,
+        frameStyle: "none",
+        mask: "none",
+        filterPreset: "golden-glow",
+        filterIntensity: 0.75,
+        crop: { mode: "cover", focalX: 0.5, focalY: 0.45, scale: 1 },
+        keyframes: [
+          { timeOffsetSec: 0, x: 0.5, y: 0.5, scale: 1.04, rotationDeg: 0, opacity: 0.85, clipProgress: 1, easing: "linear" },
+          { timeOffsetSec: dur, x: 0.5, y: 0.5, scale: 1.12, rotationDeg: 0, opacity: 0.85, clipProgress: 1, easing: "linear" },
+        ],
+      });
+    }
+
+    layers.push(
+      titleLayer("pf-header", titleText || "Our 2026 recap", 0.15, dur, "#FFFFFF", 0.165, 1.05, 65)
+    );
+
+    const cardDur = dur / months.length;
+    for (let i = 0; i < months.length; i++) {
+      const item = nextMediaItem(cursor);
+      if (!item) break;
+      const s = Number((i * cardDur).toFixed(2));
+      const e = Number(Math.min(dur, s + cardDur + 0.28).toFixed(2));
+      const span = Math.max(0.5, e - s);
+      const tilt = ((i % 3) - 1) * 3.5;
+      layers.push({
+        id: `pf-card-${i + 1}`,
+        kind: "media",
+        zIndex: 20 + i,
+        startTimeSec: s,
+        endTimeSec: e,
+        widthNorm: 0.62,
+        heightNorm: 0.52,
+        mediaId: item.id,
+        frameStyle: "polaroid",
+        mask: "rounded",
+        filterPreset: activeFilter,
+        filterIntensity,
+        crop: { mode: "cover", focalX: 0.5, focalY: 0.38, scale: 1 },
+        keyframes: [
+          { timeOffsetSec: 0, x: 0.52, y: 0.58, scale: 0.82, rotationDeg: tilt - 6, opacity: 0, clipProgress: 1, easing: "ease-out-cubic" },
+          { timeOffsetSec: Math.min(0.32, span * 0.28), x: 0.5, y: 0.52, scale: 1.02, rotationDeg: tilt, opacity: 1, clipProgress: 1, easing: "ease-out-cubic" },
+          { timeOffsetSec: Math.max(0.35, span - 0.28), x: 0.5, y: 0.52, scale: 1.0, rotationDeg: tilt, opacity: 1, clipProgress: 1, easing: "linear" },
+          { timeOffsetSec: span, x: 0.42, y: 0.56, scale: 0.88, rotationDeg: tilt + 10, opacity: i === months.length - 1 ? 1 : 0, clipProgress: 1, easing: "ease-out-cubic" },
+        ],
+      });
+      layers.push({
+        id: `pf-month-${i + 1}`,
+        kind: "text",
+        zIndex: 55,
+        startTimeSec: s + 0.08,
+        endTimeSec: Math.max(s + 0.25, e - 0.12),
+        widthNorm: 0.50,
+        heightNorm: 0.06,
+        text: months[i],
+        textStyle: { fontFamily: "serif", color: "#2A2130", position: "center", animation: "letter-reveal", sizeScale: 0.65 },
+        keyframes: [
+          { timeOffsetSec: 0, x: 0.5, y: 0.725, scale: 0.95, rotationDeg: tilt, opacity: 0, clipProgress: 1, easing: "ease-out-cubic" },
+          { timeOffsetSec: 0.22, x: 0.5, y: 0.725, scale: 1.0, rotationDeg: tilt, opacity: 1, clipProgress: 1, easing: "linear" },
+        ],
+      });
+    }
+
+    return {
+      compositionLayers: layers,
+      scenes: companionScenes(mediaItems, dur, titleText || "Our 2026 recap", dur * 0.35),
+      totalDurationSec: dur,
+      defaultFilter: activeFilter,
+      flashTimesSec: [],
     };
   }
 

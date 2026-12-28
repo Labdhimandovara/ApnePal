@@ -148,6 +148,8 @@ async function main() {
     "memory-orbit",
     "summer-evening",
     "tunnel-2026",
+    "date-calendar",
+    "polaroid-flip",
     "counting-memories",
     "a-letter-for-you",
     "fast-film-roll",

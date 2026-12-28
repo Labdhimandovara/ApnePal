@@ -123,6 +123,8 @@ describe("Phase 9.2 Layout-Locked Reference Recreation & Template Renames", () =
       "memory-orbit": "Memory Orbit",
       "summer-evening": "Summer Evening",
       "tunnel-2026": "2026 Tunnel",
+      "date-calendar": "Special Date",
+      "polaroid-flip": "Monthly Flip",
       "flash-recap": "Flash Recap",
       "sunlit-days": "Sunlit Days",
       "vows-trio": "Vows & Trio",
