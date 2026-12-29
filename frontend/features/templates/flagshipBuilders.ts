@@ -492,7 +492,7 @@ export function buildFlagshipTemplate(params: FlagshipBuildParams): FlagshipBuil
     for (let i = 0; i < 4; i++) {
       const item = nextMediaItem(cursor);
       if (!item) continue;
-      const isSelected = i === 1;
+      const isSelected = i === 3;
       const tileEnd = isSelected
         ? profileEnd
         : Number((profileStart + selectAt).toFixed(2));
@@ -1791,13 +1791,30 @@ export function buildFlagshipTemplate(params: FlagshipBuildParams): FlagshipBuil
     }
 
     // Center "THANKYOU -> WELCOME" + rolling "2025 -> 2026" digit morph
+    const customMsg = titleText?.trim() || "";
+    layers.push({
+      id: "tunnel-custom-title",
+      kind: "text",
+      zIndex: 63,
+      startTimeSec: 0.15,
+      endTimeSec: tunnelEnd,
+      widthNorm: 0.82,
+      heightNorm: 0.18,
+      text: customMsg,
+      textStyle: { fontFamily: "sans", color: "#FFFFFF", position: "center", animation: "letter-reveal", sizeScale: 0.96 },
+      keyframes: [
+        { timeOffsetSec: 0, x: 0.5, y: 0.52, scale: 0.94, rotationDeg: 0, opacity: 1, clipProgress: 1, easing: "ease-out-cubic" },
+        { timeOffsetSec: Math.max(0.3, tunnelEnd - 0.15), x: 0.5, y: 0.52, scale: 1, rotationDeg: 0, opacity: 1, clipProgress: 1, easing: "linear" },
+      ],
+    });
+
     layers.push(
-      titleLayer("tunnel-sub-1", "THANKYOU", 0.15, morphEnd - 0.3, "rgba(255,255,255,0.90)", 0.515, 0.44, 60)
+      titleLayer("tunnel-sub-1", customMsg ? "" : "THANKYOU", 0.15, morphEnd - 0.3, "rgba(255,255,255,0.90)", 0.515, 0.44, 60)
     );
     layers.push(
       titleLayer(
         "tunnel-sub-2",
-        titleText?.trim() ? titleText.trim().toUpperCase() : "WELCOME",
+        customMsg ? "" : "WELCOME",
         morphEnd - 0.3,
         tunnelEnd,
         "rgba(255,255,255,0.92)",
@@ -1814,7 +1831,7 @@ export function buildFlagshipTemplate(params: FlagshipBuildParams): FlagshipBuil
       endTimeSec: tunnelEnd,
       widthNorm: 0.45,
       heightNorm: 0.12,
-      text: "202",
+      text: customMsg ? "" : "202",
       textStyle: { fontFamily: "sans", color: "#FFFFFF", position: "center", animation: "letter-reveal", sizeScale: 1.38 },
       keyframes: [
         { timeOffsetSec: 0, x: 0.455, y: 0.575, scale: 1, rotationDeg: 0, opacity: 1, clipProgress: 1, easing: "linear" },
@@ -1828,7 +1845,7 @@ export function buildFlagshipTemplate(params: FlagshipBuildParams): FlagshipBuil
       endTimeSec: morphEnd,
       widthNorm: 0.20,
       heightNorm: 0.12,
-      text: "5",
+      text: customMsg ? "" : "6",
       textStyle: { fontFamily: "sans", color: "#FFFFFF", position: "center", animation: "letter-reveal", sizeScale: 1.38 },
       keyframes: [
         { timeOffsetSec: 0, x: 0.585, y: 0.575, scale: 1, rotationDeg: 0, opacity: 1, clipProgress: 1, easing: "linear" },
@@ -1844,7 +1861,7 @@ export function buildFlagshipTemplate(params: FlagshipBuildParams): FlagshipBuil
       endTimeSec: tunnelEnd,
       widthNorm: 0.20,
       heightNorm: 0.12,
-      text: "6",
+      text: customMsg ? "" : "7",
       textStyle: { fontFamily: "sans", color: "#FFFFFF", position: "center", animation: "letter-reveal", sizeScale: 1.38 },
       keyframes: [
         { timeOffsetSec: 0, x: 0.585, y: 0.645, scale: 0.9, rotationDeg: 0, opacity: 0, clipProgress: 1, easing: "ease-out-cubic" },

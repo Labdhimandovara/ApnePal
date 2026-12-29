@@ -1,20 +1,14 @@
-"use client";
+﻿"use client";
 
 import { useState } from "react";
 import {
   ChevronDown,
-  ChevronLeft,
-  ChevronRight,
   ChevronUp,
   ImagePlus,
   LayoutTemplate,
-  Lock,
   Music,
   Redo2,
-  SlidersHorizontal,
-  Trash2,
   Undo2,
-  Unlock,
 } from "lucide-react";
 import { MusicPickerPanel } from "@/features/music/MusicPickerPanel";
 import { FILTER_PRESET_OPTIONS } from "@/features/video-engine/filters";
@@ -24,10 +18,7 @@ import type {
   AdaptationMode,
   AspectRatio,
   FilterPreset,
-  MoodOption,
-  PhotoAnimationType,
   SpeedPreset,
-  TransitionType,
   VideoProjectTimeline,
 } from "@/types/timeline";
 import type { TimelineOperation } from "@/features/timeline/operations";
@@ -53,42 +44,10 @@ const SPEED_PRESETS: { id: SpeedPreset; label: string }[] = [
   { id: "fast", label: "Fast" },
 ];
 
-const MOODS: { id: MoodOption; label: string }[] = [
-  { id: "emotional", label: "Emotional" },
-  { id: "cinematic", label: "Cinematic" },
-  { id: "energetic", label: "Energetic" },
-  { id: "elegant", label: "Elegant" },
-  { id: "nostalgic", label: "Nostalgic" },
-  { id: "fun", label: "Fun" },
-];
-
 const SIZES: { id: AspectRatio; label: string }[] = [
   { id: "9:16", label: "9:16 Vertical (Reels)" },
   { id: "1:1", label: "1:1 Square" },
   { id: "16:9", label: "16:9 Landscape (TV)" },
-];
-
-const PHOTO_ANIMATIONS: { id: PhotoAnimationType; label: string }[] = [
-  { id: "ken-burns", label: "Ken Burns" },
-  { id: "slow-zoom-in", label: "Slow Zoom In" },
-  { id: "slow-zoom-out", label: "Slow Zoom Out" },
-  { id: "pan-left", label: "Pan Left" },
-  { id: "pan-right", label: "Pan Right" },
-  { id: "pan-up", label: "Pan Up" },
-  { id: "pan-down", label: "Pan Down" },
-  { id: "gentle-rotate", label: "Gentle Rotate" },
-  { id: "pop-in", label: "Pop In" },
-  { id: "slide-in", label: "Slide In" },
-];
-
-const TRANSITIONS: { id: TransitionType; label: string }[] = [
-  { id: "cross-dissolve", label: "Cross Dissolve" },
-  { id: "fade", label: "Fade" },
-  { id: "slide", label: "Slide" },
-  { id: "zoom", label: "Zoom" },
-  { id: "wipe", label: "Wipe" },
-  { id: "film-cut", label: "Film Cut" },
-  { id: "hard-cut", label: "Hard Cut" },
 ];
 
 export function QuickEditPanel({
@@ -105,20 +64,8 @@ export function QuickEditPanel({
 }: QuickEditPanelProps) {
   const [showMusicPicker, setShowMusicPicker] = useState(false);
   const [showStylePicker, setShowStylePicker] = useState(false);
-  const [showMoreOptions, setShowMoreOptions] = useState(false);
   const [selectedPhotoId, setSelectedPhotoId] = useState<string | null>(null);
   const [hasManualTitle, setHasManualTitle] = useState(false);
-  const [selectedSceneId, setSelectedSceneId] = useState<string>(
-    timeline.scenes[0]?.id ?? ""
-  );
-
-  const selectedScene =
-    timeline.scenes.find((s) => s.id === selectedSceneId) ??
-    timeline.scenes[0] ??
-    null;
-  const selectedSceneIndex = timeline.scenes.findIndex(
-    (s) => s.id === selectedScene?.id
-  );
 
   return (
     <div className="space-y-6">
@@ -127,7 +74,7 @@ export function QuickEditPanel({
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E6DDD0] pb-4">
           <div>
             <h2 className="font-editorial text-2xl font-semibold text-[#302536]">
-              Quick Edit
+              Customize
             </h2>
             <p className="text-sm text-[#5B4B63]">
               Simple controls—every change updates your preview right away.
@@ -677,398 +624,36 @@ export function QuickEditPanel({
           </div>
         )}
 
-        {/* Mood & Video Size */}
-        <div className="mt-6 grid gap-5 sm:grid-cols-2">
-          <div>
-            <p className="text-base font-semibold text-[#302536]">Mood</p>
-            <div className="mt-2 grid grid-cols-3 gap-2">
-              {MOODS.map((m) => {
-                const active = timeline.mood === m.id;
-                return (
-                  <button
-                    key={m.id}
-                    type="button"
-                    onClick={() => onDispatch({ type: "CHANGE_MOOD", mood: m.id })}
-                    className={`min-h-[44px] rounded-xl border px-2 text-sm font-medium ${
-                      active
-                        ? "border-[#692D50] bg-[#692D50] text-white"
-                        : "border-[#E6DDD0] bg-[#FAF6EF] text-[#302536] hover:border-[#692D50]"
-                    }`}
-                  >
-                    {m.label}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          <div>
-            <p className="text-base font-semibold text-[#302536]">
-              Change Video Size
-            </p>
-            <div className="mt-2 flex flex-col gap-2">
-              {SIZES.map((sz) => {
-                const active = timeline.aspectRatio === sz.id;
-                return (
-                  <button
-                    key={sz.id}
-                    type="button"
-                    onClick={() =>
-                      onDispatch({
-                        type: "SET_ASPECT_RATIO",
-                        aspectRatio: sz.id,
-                      })
-                    }
-                    className={`min-h-[44px] rounded-xl border px-4 text-left text-sm font-medium ${
-                      active
-                        ? "border-[#692D50] bg-[#692D50] text-white"
-                        : "border-[#E6DDD0] bg-[#FAF6EF] text-[#302536] hover:border-[#692D50]"
-                    }`}
-                  >
-                    {sz.label}
-                  </button>
-                );
-              })}
-            </div>
+        {/* Video Size */}
+        <div className="mt-6">
+          <p className="text-base font-semibold text-[#302536]">
+            Change Video Size
+          </p>
+          <div className="mt-2 grid gap-2 sm:grid-cols-3">
+            {SIZES.map((sz) => {
+              const active = timeline.aspectRatio === sz.id;
+              return (
+                <button
+                  key={sz.id}
+                  type="button"
+                  onClick={() =>
+                    onDispatch({
+                      type: "SET_ASPECT_RATIO",
+                      aspectRatio: sz.id,
+                    })
+                  }
+                  className={`min-h-[44px] rounded-xl border px-4 text-left text-sm font-medium ${
+                    active
+                      ? "border-[#692D50] bg-[#692D50] text-white"
+                      : "border-[#E6DDD0] bg-[#FAF6EF] text-[#302536] hover:border-[#692D50]"
+                  }`}
+                >
+                  {sz.label}
+                </button>
+              );
+            })}
           </div>
         </div>
-      </div>
-
-      {/* Collapsible More Editing Options (Individual Scene Strip) */}
-      <div className="rounded-3xl border border-[#E6DDD0] bg-white p-5 shadow-xs sm:p-6">
-        <button
-          type="button"
-          onClick={() => setShowMoreOptions((v) => !v)}
-          aria-expanded={showMoreOptions}
-          className="flex min-h-[48px] w-full items-center justify-between text-left"
-        >
-          <div className="flex items-center gap-3">
-            <SlidersHorizontal
-              className="h-5 w-5 text-[#692D50]"
-              aria-hidden="true"
-            />
-            <div>
-              <span className="font-editorial text-xl font-semibold text-[#302536]">
-                More Editing Options
-              </span>
-              <p className="text-sm text-[#5B4B63]">
-                Adjust individual scenes, timing, transitions, and locks.
-              </p>
-            </div>
-          </div>
-          {showMoreOptions ? (
-            <ChevronUp className="h-5 w-5 text-[#302536]" />
-          ) : (
-            <ChevronDown className="h-5 w-5 text-[#302536]" />
-          )}
-        </button>
-
-        {showMoreOptions && (
-          <div className="mt-6 space-y-6 border-t border-[#E6DDD0] pt-6">
-            {/* Simple Thumbnail-Based Scene Strip */}
-            <div>
-              <p className="mb-3 text-sm font-semibold text-[#302536]">
-                Tap a scene below to edit it ({timeline.scenes.length} scenes):
-              </p>
-              <div className="flex gap-3 overflow-x-auto pb-2">
-                {timeline.scenes.map((scene, idx) => {
-                  const thumb = scene.mediaIds[0]
-                    ? mediaLookup[scene.mediaIds[0]]
-                    : null;
-                  const active = scene.id === selectedScene?.id;
-                  return (
-                    <button
-                      key={scene.id}
-                      type="button"
-                      onClick={() => setSelectedSceneId(scene.id)}
-                      className={`flex w-28 shrink-0 flex-col overflow-hidden rounded-2xl border-2 text-left transition-all ${
-                        active
-                          ? "border-[#692D50] shadow-sm"
-                          : "border-[#E6DDD0] hover:border-[#692D50]/50"
-                      }`}
-                    >
-                      <div className="relative h-20 w-full bg-[#FAF6EF]">
-                        {thumb ? (
-                          // eslint-disable-next-line @next/next/no-img-element
-                          <img
-                            src={thumb}
-                            alt={`Scene ${idx + 1}`}
-                            className="h-full w-full object-cover"
-                          />
-                        ) : (
-                          <div className="flex h-full items-center justify-center px-2 text-center text-xs font-medium text-[#692D50]">
-                            Title Card
-                          </div>
-                        )}
-                        {scene.locked && (
-                          <span className="absolute top-1.5 right-1.5 rounded-full bg-[#302536]/80 p-1 text-white">
-                            <Lock className="h-3 w-3" />
-                          </span>
-                        )}
-                      </div>
-                      <div className="bg-white p-2">
-                        <p className="truncate text-xs font-semibold text-[#302536]">
-                          {idx + 1}. {scene.role}
-                        </p>
-                        <p className="text-[11px] text-[#5B4B63]">
-                          {scene.durationSec.toFixed(1)}s
-                        </p>
-                      </div>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-
-            {/* Selected Scene Controls */}
-            {selectedScene && (
-              <div className="rounded-2xl border border-[#E6DDD0] bg-[#FAF6EF] p-5 space-y-4">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <h3 className="font-editorial text-lg font-semibold text-[#302536]">
-                    Editing Scene #{selectedSceneIndex + 1} ({selectedScene.role})
-                  </h3>
-
-                  <div className="flex flex-wrap gap-2">
-                    <button
-                      type="button"
-                      onClick={() =>
-                        onDispatch({
-                          type: "LOCK_SCENE",
-                          sceneId: selectedScene.id,
-                          locked: !selectedScene.locked,
-                        })
-                      }
-                      className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-[#E6DDD0] bg-white px-3 text-sm font-medium text-[#302536]"
-                    >
-                      {selectedScene.locked ? (
-                        <>
-                          <Lock className="h-4 w-4 text-[#692D50]" />
-                          <span>Locked</span>
-                        </>
-                      ) : (
-                        <>
-                          <Unlock className="h-4 w-4" />
-                          <span>Lock Scene</span>
-                        </>
-                      )}
-                    </button>
-
-                    <button
-                      type="button"
-                      disabled={selectedSceneIndex <= 0}
-                      onClick={() =>
-                        onDispatch({
-                          type: "REORDER_SCENES",
-                          fromIndex: selectedSceneIndex,
-                          toIndex: selectedSceneIndex - 1,
-                        })
-                      }
-                      className="inline-flex min-h-[44px] items-center gap-1 rounded-xl border border-[#E6DDD0] bg-white px-3 text-sm font-medium text-[#302536] disabled:opacity-40"
-                    >
-                      <ChevronLeft className="h-4 w-4" />
-                      <span>Earlier</span>
-                    </button>
-
-                    <button
-                      type="button"
-                      disabled={
-                        selectedSceneIndex < 0 ||
-                        selectedSceneIndex >= timeline.scenes.length - 1
-                      }
-                      onClick={() =>
-                        onDispatch({
-                          type: "REORDER_SCENES",
-                          fromIndex: selectedSceneIndex,
-                          toIndex: selectedSceneIndex + 1,
-                        })
-                      }
-                      className="inline-flex min-h-[44px] items-center gap-1 rounded-xl border border-[#E6DDD0] bg-white px-3 text-sm font-medium text-[#302536] disabled:opacity-40"
-                    >
-                      <span>Later</span>
-                      <ChevronRight className="h-4 w-4" />
-                    </button>
-
-                    <button
-                      type="button"
-                      disabled={timeline.scenes.length <= 1}
-                      onClick={() =>
-                        onDispatch({
-                          type: "REMOVE_SCENE",
-                          sceneId: selectedScene.id,
-                        })
-                      }
-                      className="inline-flex min-h-[44px] items-center gap-1 rounded-xl border border-[#E6DDD0] bg-white px-3 text-sm font-medium text-[#692D50] disabled:opacity-40"
-                    >
-                      <Trash2 className="h-4 w-4" />
-                      <span>Remove</span>
-                    </button>
-                  </div>
-                </div>
-
-                <div className="grid gap-4 sm:grid-cols-2">
-                  <div>
-                    <label
-                      htmlFor="scene-duration-input"
-                      className="block text-sm font-semibold text-[#302536]"
-                    >
-                      Scene Duration ({selectedScene.durationSec.toFixed(1)}s)
-                    </label>
-                    <input
-                      id="scene-duration-input"
-                      type="range"
-                      min={1.0}
-                      max={8.0}
-                      step={0.2}
-                      value={selectedScene.durationSec}
-                      onChange={(e) =>
-                        onDispatch({
-                          type: "SET_SCENE_DURATION",
-                          sceneId: selectedScene.id,
-                          durationSec: parseFloat(e.target.value),
-                        })
-                      }
-                      className="mt-2 h-2.5 w-full cursor-pointer accent-[#692D50]"
-                    />
-                  </div>
-
-                  <div>
-                    <label
-                      htmlFor="scene-speed-input"
-                      className="block text-sm font-semibold text-[#302536]"
-                    >
-                      Animation Speed ({selectedScene.animationSpeed.toFixed(1)}×)
-                    </label>
-                    <input
-                      id="scene-speed-input"
-                      type="range"
-                      min={0.5}
-                      max={2.0}
-                      step={0.1}
-                      value={selectedScene.animationSpeed}
-                      onChange={(e) =>
-                        onDispatch({
-                          type: "CHANGE_SCENE_ANIMATION",
-                          sceneId: selectedScene.id,
-                          animation: selectedScene.animation,
-                          animationSpeed: parseFloat(e.target.value),
-                        })
-                      }
-                      className="mt-2 h-2.5 w-full cursor-pointer accent-[#692D50]"
-                    />
-                  </div>
-
-                  <div>
-                    <label
-                      htmlFor="scene-anim-select"
-                      className="block text-sm font-semibold text-[#302536]"
-                    >
-                      Photo Animation
-                    </label>
-                    <select
-                      id="scene-anim-select"
-                      value={selectedScene.animation}
-                      onChange={(e) =>
-                        onDispatch({
-                          type: "CHANGE_SCENE_ANIMATION",
-                          sceneId: selectedScene.id,
-                          animation: e.target.value as PhotoAnimationType,
-                        })
-                      }
-                      className="mt-1 min-h-[44px] w-full rounded-xl border border-[#E6DDD0] bg-white px-3 text-sm text-[#302536]"
-                    >
-                      {PHOTO_ANIMATIONS.map((a) => (
-                        <option key={a.id} value={a.id}>
-                          {a.label}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-
-                  <div>
-                    <label
-                      htmlFor="scene-trans-select"
-                      className="block text-sm font-semibold text-[#302536]"
-                    >
-                      Transition
-                    </label>
-                    <select
-                      id="scene-trans-select"
-                      value={selectedScene.transition}
-                      onChange={(e) =>
-                        onDispatch({
-                          type: "CHANGE_TRANSITION",
-                          sceneId: selectedScene.id,
-                          transition: e.target.value as TransitionType,
-                        })
-                      }
-                      className="mt-1 min-h-[44px] w-full rounded-xl border border-[#E6DDD0] bg-white px-3 text-sm text-[#302536]"
-                    >
-                      {TRANSITIONS.map((t) => (
-                        <option key={t.id} value={t.id}>
-                          {t.label}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                </div>
-
-                <div className="grid gap-4 sm:grid-cols-2">
-                  <div>
-                    <label
-                      htmlFor="scene-text-input"
-                      className="block text-sm font-semibold text-[#302536]"
-                    >
-                      Scene Text Overlay
-                    </label>
-                    <input
-                      id="scene-text-input"
-                      type="text"
-                      value={selectedScene.textOverlay}
-                      onChange={(e) =>
-                        onDispatch({
-                          type: "UPDATE_TEXT",
-                          sceneId: selectedScene.id,
-                          text: e.target.value,
-                        })
-                      }
-                      placeholder="Optional caption..."
-                      className="mt-1 min-h-[44px] w-full rounded-xl border border-[#E6DDD0] bg-white px-3 text-sm text-[#302536]"
-                    />
-                  </div>
-
-                  {mediaItems.length > 0 && (
-                    <div>
-                      <label
-                        htmlFor="scene-media-select"
-                        className="block text-sm font-semibold text-[#302536]"
-                      >
-                        Photo Used in Scene
-                      </label>
-                      <select
-                        id="scene-media-select"
-                        value={selectedScene.mediaIds[0] ?? ""}
-                        onChange={(e) =>
-                          onDispatch({
-                            type: "REPLACE_MEDIA",
-                            sceneId: selectedScene.id,
-                            mediaId: e.target.value,
-                          })
-                        }
-                        className="mt-1 min-h-[44px] w-full rounded-xl border border-[#E6DDD0] bg-white px-3 text-sm text-[#302536]"
-                      >
-                        {mediaItems.map((m, idx) => (
-                          <option key={m.id} value={m.id}>
-                            Photo #{idx + 1}: {m.name}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-                  )}
-                </div>
-              </div>
-            )}
-          </div>
-        )}
       </div>
     </div>
   );

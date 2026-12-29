@@ -1873,32 +1873,52 @@ function drawStreamingIntroLayer(
   height: number,
   progress: number
 ) {
-  const bandTop = height * 0.25;
-  const bandH = height * 0.48;
+  const bandTop = 0;
+  const bandH = height;
 
-  // Phase 1 (0..0.44): Iconic glowing crimson 3D ribbon "N" scales up and dissolves into light streaks
-  if (progress < 0.48) {
-    const nAlpha = progress < 0.34 ? Math.min(1, progress / 0.1) : Math.max(0, 1 - (progress - 0.34) / 0.14);
-    const nScale = 0.88 + progress * 0.55;
+  // Pure black theatrical backdrop during the "N" and red-bar zoom phases
+  if (progress < 0.85) {
+    const bgAlpha = progress < 0.65 ? 1 : Math.max(0, 1 - (progress - 0.65) / 0.20);
+    ctx.save();
+    ctx.globalAlpha *= bgAlpha;
+    ctx.fillStyle = "#000000";
+    ctx.fillRect(0, 0, width, height);
+    ctx.restore();
+  }
+
+  // Phase 1 (0..0.38): Iconic Netflix "N" with deep dark-crimson legs (#7A0000 -> #9E0308) and bright scarlet ribbon (#FF0007)
+  if (progress < 0.40) {
+    const nAlpha =
+      progress < 0.30
+        ? Math.min(1, progress / 0.08)
+        : Math.max(0, 1 - (progress - 0.30) / 0.10);
+    const nScale = 0.92 + Math.pow(progress / 0.38, 1.8) * 1.15;
     const nw = width * 0.22;
     const nh = height * 0.20;
-    const legW = nw * 0.28;
+    const legW = nw * 0.30;
 
     ctx.save();
-    ctx.globalAlpha = nAlpha;
-    ctx.translate(width * 0.5, height * 0.49);
+    ctx.globalAlpha *= nAlpha;
+    ctx.translate(width * 0.5, height * 0.5);
     ctx.scale(nScale, nScale);
 
-    // Left vertical leg
-    ctx.fillStyle = "#B20710";
+    // Deep dark-crimson vertical legs with subtle vertical shading
+    const legGrad = ctx.createLinearGradient(0, -nh * 0.5, 0, nh * 0.5);
+    legGrad.addColorStop(0, "#A30308");
+    legGrad.addColorStop(0.5, "#850004");
+    legGrad.addColorStop(1, "#6E0003");
+    ctx.fillStyle = legGrad;
     ctx.fillRect(-nw * 0.5, -nh * 0.5, legW, nh);
-    // Right vertical leg
     ctx.fillRect(nw * 0.5 - legW, -nh * 0.5, legW, nh);
 
-    // Diagonal bright crimson ribbon with subtle shadow
-    ctx.shadowColor = "rgba(0,0,0,0.65)";
+    // Vivid pure Netflix scarlet diagonal ribbon with sharp 3D shadow
+    ctx.shadowColor = "rgba(0,0,0,0.82)";
     ctx.shadowBlur = 14;
-    ctx.fillStyle = "#E50914";
+    const diagGrad = ctx.createLinearGradient(-nw * 0.3, -nh * 0.5, nw * 0.3, nh * 0.5);
+    diagGrad.addColorStop(0, "#FF0008");
+    diagGrad.addColorStop(0.5, "#E50914");
+    diagGrad.addColorStop(1, "#DC040E");
+    ctx.fillStyle = diagGrad;
     ctx.beginPath();
     ctx.moveTo(-nw * 0.5, -nh * 0.5);
     ctx.lineTo(-nw * 0.5 + legW, -nh * 0.5);
@@ -1909,13 +1929,43 @@ function drawStreamingIntroLayer(
     ctx.restore();
   }
 
-  // Phase 2 (0.28..1.0): Vertical multi-color cinema light streaks expand & fade out
-  if (progress >= 0.24) {
-    const streakP = (progress - 0.24) / 0.76;
-    const expand =
-      streakP < 0.65
-        ? 0.10 + (streakP / 0.65) * 0.90
-        : 1.0 - ((streakP - 0.65) / 0.35) * 0.92;
+  // Phase 2 (0.32..0.60): Tall vertical multi-shade Netflix red ribbon bar (exact frame 2 match)
+  if (progress >= 0.32 && progress < 0.62) {
+    const barP = (progress - 0.32) / 0.28;
+    const barAlpha =
+      barP < 0.2
+        ? barP / 0.2
+        : barP > 0.72
+          ? Math.max(0, 1 - (barP - 0.72) / 0.28)
+          : 1;
+    const barW = width * (0.14 + barP * 0.16);
+    const barH = height * (0.68 + barP * 0.32);
+    const barX = width * 0.5 - barW * 0.5;
+    const barY = height * 0.5 - barH * 0.5;
+    const redShades = [
+      "#8A0004",
+      "#C4040C",
+      "#780003",
+      "#E50914",
+      "#FF1A22",
+      "#9E0207",
+      "#FF0A14",
+      "#6B0002",
+      "#D90710",
+    ];
+    ctx.save();
+    ctx.globalAlpha *= barAlpha;
+    const sw = barW / redShades.length;
+    for (let i = 0; i < redShades.length; i++) {
+      ctx.fillStyle = redShades[i];
+      ctx.fillRect(barX + i * sw, barY, sw + 0.8, barH);
+    }
+    ctx.restore();
+  }
+
+  // Phase 3 (0.52..1.0): Vertical Netflix red-shade splash ribbons (deep crimson -> scarlet -> bright red highlights)
+  if (progress >= 0.52) {
+    const streakP = (progress - 0.52) / 0.48;
     const alpha =
       streakP < 0.15
         ? streakP / 0.15
@@ -1923,34 +1973,37 @@ function drawStreamingIntroLayer(
           ? Math.max(0, 1 - (streakP - 0.75) / 0.25)
           : 1;
 
-    ctx.save();
-    ctx.globalAlpha = alpha;
-    const colors = [
-      "#E50914",
-      "#FF3B30",
-      "#FF9500",
-      "#FFCC00",
-      "#34C759",
-      "#00C7BE",
-      "#007AFF",
-      "#5856D6",
-      "#AF52DE",
-      "#FF2D55",
-      "#FFFFFF",
+    const bands: Array<{ pos: number; w: number; color: string }> = [
+      { pos: 0.04, w: 0.024, color: "#6E0003" },
+      { pos: 0.09, w: 0.020, color: "#B20710" },
+      { pos: 0.14, w: 0.016, color: "#E50914" },
+      { pos: 0.19, w: 0.022, color: "#850004" },
+      { pos: 0.24, w: 0.014, color: "#FF1A22" },
+      { pos: 0.29, w: 0.026, color: "#A30308" },
+      { pos: 0.35, w: 0.020, color: "#DC040E" },
+      { pos: 0.40, w: 0.015, color: "#FF3B42" },
+      { pos: 0.46, w: 0.024, color: "#780003" },
+      { pos: 0.52, w: 0.028, color: "#E50914" },
+      { pos: 0.58, w: 0.016, color: "#FF6B70" },
+      { pos: 0.64, w: 0.022, color: "#9E0207" },
+      { pos: 0.70, w: 0.026, color: "#E50914" },
+      { pos: 0.76, w: 0.018, color: "#6E0003" },
+      { pos: 0.82, w: 0.024, color: "#FF1A22" },
+      { pos: 0.88, w: 0.020, color: "#B20710" },
+      { pos: 0.94, w: 0.022, color: "#850004" },
     ];
-    const streakCount = 32;
-    const spreadW = width * Math.max(0.05, expand);
-    const startX = (width - spreadW) * 0.5;
 
-    for (let i = 0; i < streakCount; i++) {
-      const ratio = i / (streakCount - 1);
-      const sx = startX + ratio * spreadW;
-      const sw = Math.max(2, (spreadW / streakCount) * (0.45 + ((i * 7) % 5) * 0.18));
-      const col = colors[(i * 3) % colors.length];
+    const drift = (streakP - 0.35) * 0.08;
+    ctx.save();
+    ctx.globalAlpha *= alpha;
+    for (let i = 0; i < bands.length; i++) {
+      const b = bands[i];
+      const sx = (b.pos + (i % 2 === 0 ? drift : -drift * 0.6)) * width;
+      const sw = Math.max(3, b.w * width * (0.9 + streakP * 0.35));
       const grad = ctx.createLinearGradient(sx, bandTop, sx, bandTop + bandH);
       grad.addColorStop(0, "rgba(0,0,0,0)");
-      grad.addColorStop(0.18, col);
-      grad.addColorStop(0.82, col);
+      grad.addColorStop(0.12, b.color);
+      grad.addColorStop(0.88, b.color);
       grad.addColorStop(1, "rgba(0,0,0,0)");
       ctx.fillStyle = grad;
       ctx.fillRect(sx - sw * 0.5, bandTop, sw, bandH);
@@ -1993,9 +2046,9 @@ function drawStreamingProfileHudLayer(
     ctx.font = `600 ${Math.round(width * 0.02)}px system-ui, -apple-system, sans-serif`;
     ctx.fillText(subtitle || "MEMORIES FAVORITE", width * 0.5, height * 0.62);
 
-    // Animated white pointer cursor gliding onto tile #2 (2024) and clicking it
+    // Animated white pointer cursor gliding onto tile #4 (2026) and clicking it
     const moveP = Math.max(0, Math.min(1, (localTime - 0.35) / Math.max(0.4, selectStart - 0.45)));
-    const curX = width * (0.62 + (0.39 - 0.62) * moveP);
+    const curX = width * (0.55 + (0.84 - 0.55) * moveP);
     const curY = height * (0.63 + (0.49 - 0.63) * moveP);
     const clickP = localTime >= selectStart - 0.15 ? Math.min(1, (localTime - (selectStart - 0.15)) / 0.25) : 0;
     const curScale = (width / 540) * (clickP > 0 && clickP < 0.5 ? 0.85 : 1);

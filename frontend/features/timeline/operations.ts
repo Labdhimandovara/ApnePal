@@ -367,7 +367,7 @@ export function applyTimelineOperation(
         "l365-num",
         "orbit-title",
         "se-title-main",
-        "tunnel-sub-2",
+        "tunnel-custom-title",
         "dc-header",
         "pf-header",
         "sd-title",
@@ -378,11 +378,24 @@ export function applyTimelineOperation(
         scene.id === targetId ? { ...scene, textOverlay: op.text } : scene
       );
       const isIntro = targetId === timeline.scenes[0]?.id;
-      const compositionLayers = timeline.compositionLayers?.map((layer) =>
-        isIntro && PRIMARY_TITLE_LAYER_IDS.has(layer.id)
-          ? { ...layer, text: op.text }
-          : layer
-      );
+      const trimmed = op.text.trim();
+      const tunnelDefaults: Record<string, string> = {
+        "tunnel-sub-1": "THANKYOU",
+        "tunnel-sub-2": "WELCOME",
+        "tunnel-yr-prefix": "202",
+        "tunnel-yr-5": "6",
+        "tunnel-yr-6": "7",
+      };
+      const compositionLayers = timeline.compositionLayers?.map((layer) => {
+        if (!isIntro) return layer;
+        if (layer.id in tunnelDefaults) {
+          return { ...layer, text: trimmed ? "" : tunnelDefaults[layer.id] };
+        }
+        if (PRIMARY_TITLE_LAYER_IDS.has(layer.id)) {
+          return { ...layer, text: op.text };
+        }
+        return layer;
+      });
       return {
         ...timeline,
         videoTitle: isIntro ? op.text : timeline.videoTitle,
