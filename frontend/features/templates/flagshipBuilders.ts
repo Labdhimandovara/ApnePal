@@ -462,7 +462,7 @@ export function buildFlagshipTemplate(params: FlagshipBuildParams): FlagshipBuil
     const cursor = createMediaCursor(mediaItems, mediaAnalyses);
     const sc = (t: number) => Number(((t / 18) * dur).toFixed(2));
 
-    // 5 horizontal edge-to-edge drifting rows (6 tiles per row so edges never expose black)
+    // 5 horizontal edge-to-edge minimal rounded rows (6 tiles per row)
     const rowYs = [0.10, 0.30, 0.50, 0.70, 0.90];
     for (let r = 0; r < rowYs.length; r++) {
       const dir = r % 2 === 0 ? -1 : 1;
@@ -477,23 +477,23 @@ export function buildFlagshipTemplate(params: FlagshipBuildParams): FlagshipBuil
           zIndex: 15,
           startTimeSec: 0,
           endTimeSec: dur,
-          widthNorm: 0.335,
-          heightNorm: 0.194,
+          widthNorm: 0.326,
+          heightNorm: 0.186,
           mediaId: item.id,
           frameStyle: "none",
-          mask: "none",
+          mask: "rounded",
           filterPreset: activeFilter,
           filterIntensity,
           crop: { mode: "cover", focalX: 0.5, focalY: 0.42, scale: 1 },
           keyframes: [
-            { timeOffsetSec: 0, x: Number(baseX.toFixed(3)), y: rowYs[r], scale: 1, rotationDeg: 0, opacity: 1, clipProgress: 1, easing: "linear" },
-            { timeOffsetSec: dur, x: Number(endX.toFixed(3)), y: rowYs[r], scale: 1, rotationDeg: 0, opacity: 1, clipProgress: 1, easing: "linear" },
+            { timeOffsetSec: 0, x: Number(baseX.toFixed(3)), y: rowYs[r], scale: 1, rotationDeg: 0, opacity: 0.86, clipProgress: 1, easing: "linear" },
+            { timeOffsetSec: dur, x: Number(endX.toFixed(3)), y: rowYs[r], scale: 1, rotationDeg: 0, opacity: 0.86, clipProgress: 1, easing: "linear" },
           ],
         });
       }
     }
 
-    // Gold serif title ("2027 RECAP") behind the center highlight pop-out cards
+    // Minimal luminous champagne-gold editorial serif title ("2027 RECAP")
     const titleEnd = sc(7.5);
     layers.push({
       id: "rc27-title",
@@ -502,9 +502,9 @@ export function buildFlagshipTemplate(params: FlagshipBuildParams): FlagshipBuil
       startTimeSec: 0.15,
       endTimeSec: titleEnd,
       widthNorm: 0.92,
-      heightNorm: 0.16,
-      text: titleText || "2027 RECAP",
-      textStyle: { fontFamily: "serif", color: "#F2C94C", position: "center", animation: "typewriter", sizeScale: 1.55 },
+      heightNorm: 0.18,
+      text: titleText || "2027\nRECAP",
+      textStyle: { fontFamily: "serif", color: "#F4D47C", position: "center", animation: "letter-reveal", sizeScale: 1.52 },
       keyframes: [
         { timeOffsetSec: 0, x: 0.5, y: 0.43, scale: 0.96, rotationDeg: 0, opacity: 0, clipProgress: 1, easing: "ease-out-cubic" },
         { timeOffsetSec: 0.3, x: 0.5, y: 0.43, scale: 1.0, rotationDeg: 0, opacity: 1, clipProgress: 1, easing: "linear" },
@@ -598,13 +598,13 @@ export function buildFlagshipTemplate(params: FlagshipBuildParams): FlagshipBuil
       startTimeSec: 0.15,
       endTimeSec: dur,
       widthNorm: 0.78,
-      heightNorm: 0.14,
+      heightNorm: 0.16,
       text: titleText || "2027",
-      textStyle: { fontFamily: "serif", color: "#FFFFFF", position: "center", animation: "fade-in", sizeScale: 1.32 },
+      textStyle: { fontFamily: "serif", color: "#FAF6EF", position: "center", animation: "fade-in", sizeScale: 1.48 },
       keyframes: [
-        { timeOffsetSec: 0, x: 0.5, y: 0.485, scale: 0.94, rotationDeg: 0, opacity: 0, clipProgress: 1, easing: "ease-out-cubic" },
-        { timeOffsetSec: 0.35, x: 0.5, y: 0.485, scale: 1.0, rotationDeg: 0, opacity: 1, clipProgress: 1, easing: "linear" },
-        { timeOffsetSec: Math.max(0.4, dur - 0.15), x: 0.5, y: 0.485, scale: 1.0, rotationDeg: 0, opacity: 1, clipProgress: 1, easing: "linear" },
+        { timeOffsetSec: 0, x: 0.5, y: 0.48, scale: 0.94, rotationDeg: 0, opacity: 0, clipProgress: 1, easing: "ease-out-cubic" },
+        { timeOffsetSec: 0.35, x: 0.5, y: 0.48, scale: 1.0, rotationDeg: 0, opacity: 1, clipProgress: 1, easing: "linear" },
+        { timeOffsetSec: Math.max(0.4, dur - 0.15), x: 0.5, y: 0.48, scale: 1.0, rotationDeg: 0, opacity: 1, clipProgress: 1, easing: "linear" },
       ],
     });
 
@@ -2150,20 +2150,46 @@ export function buildFlagshipTemplate(params: FlagshipBuildParams): FlagshipBuil
       });
     });
 
-    // Left-column typography & calendar grid ("11" pops in dramatically right before the flash!)
+    // Parse full calendar date (YYYY-MM-DD or "YYYY · MM · DD" or day number), otherwise default to December 11
+    const rawDate = (dateLabel || "").trim();
+    const isoMatch = /^(\d{4})-(\d{2})-(\d{2})$/.exec(rawDate);
+    const dotMatch = /^(\d{4})\s*·\s*(\d{1,2})\s*·\s*(\d{1,2})$/.exec(rawDate);
+    const monthNames = [
+      "January", "February", "March", "April", "May", "June",
+      "July", "August", "September", "October", "November", "December",
+    ];
+    let parsedMonthName = "December";
+    let parsedDay = "11";
+    let calendarSpec = "11";
+    if (isoMatch) {
+      parsedMonthName = monthNames[Math.max(0, Math.min(11, Number(isoMatch[2]) - 1))];
+      parsedDay = String(Number(isoMatch[3]));
+      calendarSpec = isoMatch[0];
+    } else if (dotMatch) {
+      const mNum = Math.max(1, Math.min(12, Number(dotMatch[2])));
+      const dNum = Math.max(1, Math.min(31, Number(dotMatch[3])));
+      parsedMonthName = monthNames[mNum - 1];
+      parsedDay = String(dNum);
+      calendarSpec = `${dotMatch[1]}-${String(mNum).padStart(2, "0")}-${String(dNum).padStart(2, "0")}`;
+    } else if (/^\d{1,2}$/.test(rawDate)) {
+      parsedDay = String(Number(rawDate));
+      calendarSpec = parsedDay;
+    }
+
+    // Left-column editorial typography & dynamic calendar grid
     layers.push({
       id: "dc-header",
       kind: "text",
       zIndex: 45,
       startTimeSec: 0.12,
       endTimeSec: calEnd,
-      widthNorm: 0.44,
+      widthNorm: 0.46,
       heightNorm: 0.14,
-      text: titleText || "Happy Anniversary",
-      textStyle: { fontFamily: "serif", color: "#FFFFFF", position: "center", animation: "letter-reveal", sizeScale: 0.78 },
+      text: titleText || "Happy\nAnniversary",
+      textStyle: { fontFamily: "serif", color: "#FAF6EF", position: "center", animation: "letter-reveal", sizeScale: 0.86 },
       keyframes: [
-        { timeOffsetSec: 0, x: 0.24, y: 0.34, scale: 0.94, rotationDeg: 0, opacity: 0, clipProgress: 1, easing: "ease-out-cubic" },
-        { timeOffsetSec: 0.30, x: 0.24, y: 0.34, scale: 1.0, rotationDeg: 0, opacity: 1, clipProgress: 1, easing: "linear" },
+        { timeOffsetSec: 0, x: 0.24, y: 0.335, scale: 0.94, rotationDeg: 0, opacity: 0, clipProgress: 1, easing: "ease-out-cubic" },
+        { timeOffsetSec: 0.30, x: 0.24, y: 0.335, scale: 1.0, rotationDeg: 0, opacity: 1, clipProgress: 1, easing: "linear" },
       ],
     });
     layers.push({
@@ -2174,8 +2200,8 @@ export function buildFlagshipTemplate(params: FlagshipBuildParams): FlagshipBuil
       endTimeSec: calEnd,
       widthNorm: 0.35,
       heightNorm: 0.12,
-      text: dateLabel || "11",
-      textStyle: { fontFamily: "serif", color: "#FFFFFF", position: "center", animation: "letter-reveal", sizeScale: 1.75 },
+      text: parsedDay,
+      textStyle: { fontFamily: "serif", color: "#FAF6EF", position: "center", animation: "letter-reveal", sizeScale: 1.85 },
       keyframes: [
         { timeOffsetSec: 0, x: 0.24, y: 0.435, scale: 0.70, rotationDeg: 0, opacity: 0, clipProgress: 1, easing: "ease-out-cubic" },
         { timeOffsetSec: 0.30, x: 0.24, y: 0.435, scale: 1.0, rotationDeg: 0, opacity: 1, clipProgress: 1, easing: "linear" },
@@ -2189,8 +2215,8 @@ export function buildFlagshipTemplate(params: FlagshipBuildParams): FlagshipBuil
       endTimeSec: calEnd,
       widthNorm: 0.42,
       heightNorm: 0.10,
-      text: "December",
-      textStyle: { fontFamily: "serif", color: "rgba(255,255,255,0.90)", position: "center", animation: "letter-reveal", sizeScale: 0.72 },
+      text: parsedMonthName,
+      textStyle: { fontFamily: "serif", color: "rgba(250,246,239,0.92)", position: "center", animation: "letter-reveal", sizeScale: 0.74 },
       keyframes: [
         { timeOffsetSec: 0, x: 0.24, y: 0.52, scale: 0.94, rotationDeg: 0, opacity: 0, clipProgress: 1, easing: "ease-out-cubic" },
         { timeOffsetSec: 0.30, x: 0.24, y: 0.52, scale: 1.0, rotationDeg: 0, opacity: 1, clipProgress: 1, easing: "linear" },
@@ -2204,7 +2230,7 @@ export function buildFlagshipTemplate(params: FlagshipBuildParams): FlagshipBuil
       endTimeSec: calEnd,
       widthNorm: 1,
       heightNorm: 1,
-      text: dateLabel || "11",
+      text: calendarSpec,
       keyframes: [
         { timeOffsetSec: 0, x: 0.5, y: 0.5, scale: 1, rotationDeg: 0, opacity: 0, clipProgress: 1, easing: "ease-out-cubic" },
         { timeOffsetSec: 0.30, x: 0.5, y: 0.5, scale: 1, rotationDeg: 0, opacity: 1, clipProgress: 1, easing: "linear" },

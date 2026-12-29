@@ -1016,6 +1016,8 @@ function renderCompositionLayers(
         layer.id === "slices-title" ||
         layer.id === "lyric-line-1" ||
         layer.id === "lyric-line-2" ||
+        layer.id === "dc-header" ||
+        layer.id === "dc-ending" ||
         layer.id.startsWith("lyric-script-")
       ) {
         ctx.font = `italic 500 ${baseFontPx}px "Segoe Script", "Brush Script MT", "Playfair Display", Georgia, cursive`;
@@ -2258,19 +2260,41 @@ function drawDateCalendarHudLayer(
   highlightDay: string
 ) {
   ctx.save();
-  const daysHeader = ["Mo", "Tu", "We", "Th", "Fr", "Sa"];
-  const rows = [
-    ["", "1", "2", "3", "4", "5"],
-    ["7", "8", "9", "10", "11", "12"],
-    ["14", "15", "16", "17", "18", "19"],
-    ["21", "22", "23", "24", "25", "26"],
-    ["28", "29", "30", "31", "", ""],
-  ];
-  const startX = width * 0.085;
-  const colStep = width * 0.072;
+  const daysHeader = ["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"];
+  const isoMatch = /^(\d{4})-(\d{2})-(\d{2})$/.exec(highlightDay.trim());
+  let rows: string[][];
+  let targetDay: string;
+  if (isoMatch) {
+    const yr = Number(isoMatch[1]);
+    const mo = Number(isoMatch[2]) - 1;
+    targetDay = String(Number(isoMatch[3]));
+    const firstDow = new Date(yr, mo, 1).getDay(); // 0=Su..6=Sa
+    const totalDays = new Date(yr, mo + 1, 0).getDate();
+    rows = [];
+    let currentRow = Array<string>(7).fill("");
+    for (let d = 1; d <= totalDays; d++) {
+      const col = (firstDow + d - 1) % 7;
+      currentRow[col] = String(d);
+      if (col === 6 || d === totalDays) {
+        rows.push(currentRow);
+        currentRow = Array<string>(7).fill("");
+      }
+    }
+  } else {
+    targetDay = highlightDay.trim() || "11";
+    rows = [
+      ["", "", "1", "2", "3", "4", "5"],
+      ["6", "7", "8", "9", "10", "11", "12"],
+      ["13", "14", "15", "16", "17", "18", "19"],
+      ["20", "21", "22", "23", "24", "25", "26"],
+      ["27", "28", "29", "30", "31", "", ""],
+    ];
+  }
+
+  const startX = width * 0.068;
+  const colStep = width * 0.061;
   const startY = height * 0.595;
-  const rowStep = height * 0.032;
-  const targetDay = highlightDay.trim() || "11";
+  const rowStep = height * 0.031;
 
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";

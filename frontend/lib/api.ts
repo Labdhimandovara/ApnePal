@@ -60,11 +60,11 @@ export const ARCHIVED_TEMPLATE_IDS = new Set([
 ]);
 
 export const TOP_PRIORITY_TEMPLATE_IDS = [
+  "now-streaming",
+  "camera-rewind",
   "recap-collage-2027",
   "corridor-2027",
   "tunnel-2026",
-  "now-streaming",
-  "camera-rewind",
   "life-in-slices",
   "this-is-your-sign",
   "lyric-story",

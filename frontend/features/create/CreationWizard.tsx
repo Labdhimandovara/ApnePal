@@ -1307,6 +1307,24 @@ export function CreationWizard({
                   </div>
                 )}
 
+                {selectedTemplate.id === "date-calendar" && (
+                  <div>
+                    <label
+                      htmlFor="wiz-special-date"
+                      className="block text-sm font-medium text-[#302536]"
+                    >
+                      Select Special Date (Full Calendar)
+                    </label>
+                    <input
+                      id="wiz-special-date"
+                      type="date"
+                      value={/^\d{4}-\d{2}-\d{2}$/.test(dateLabel) ? dateLabel : "2026-12-11"}
+                      onChange={(e) => setDateLabel(e.target.value)}
+                      className="mt-1 min-h-[44px] w-full rounded-xl border border-[#E6DDD0] bg-[#FAF6EF] px-3 text-sm text-[#302536]"
+                    />
+                  </div>
+                )}
+
                 {selectedTemplate.id === "vows-trio" && (
                   <div>
                     <label
