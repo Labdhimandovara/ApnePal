@@ -354,13 +354,32 @@ export function applyTimelineOperation(
     }
 
     case "UPDATE_TEXT": {
+      const PRIMARY_TITLE_LAYER_IDS = new Set([
+        "text-main-title",
+        "ns-hero-hud",
+        "ns-player-hud",
+        "yg-main-title",
+        "cr-rewind-title",
+        "sign-explore-title",
+        "slices-title",
+        "lyric-line-1",
+        "bwc-title",
+        "l365-num",
+        "orbit-title",
+        "se-title-main",
+        "tunnel-sub-2",
+        "dc-header",
+        "pf-header",
+        "sd-title",
+        "vt-opening",
+      ]);
       const targetId = op.sceneId ?? timeline.scenes[0]?.id;
       const scenes = timeline.scenes.map((scene) =>
         scene.id === targetId ? { ...scene, textOverlay: op.text } : scene
       );
       const isIntro = targetId === timeline.scenes[0]?.id;
       const compositionLayers = timeline.compositionLayers?.map((layer) =>
-        layer.id === "text-main-title" && isIntro
+        isIntro && PRIMARY_TITLE_LAYER_IDS.has(layer.id)
           ? { ...layer, text: op.text }
           : layer
       );

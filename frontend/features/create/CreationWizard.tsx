@@ -1814,7 +1814,7 @@ export function CreationWizard({
                       text: e.target.value,
                     })
                   }
-                  placeholder="Leave blank for photo-only reel"
+                  placeholder="Custom text (e.g. Happy Birthday, Happy Anniversary)"
                   className="mt-1.5 min-h-[42px] w-full rounded-xl border border-[#B9A5D2]/60 bg-[#FAF6EF] px-3 text-sm text-[#392C49]"
                 />
               </div>

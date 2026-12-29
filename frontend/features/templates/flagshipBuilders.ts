@@ -1795,7 +1795,16 @@ export function buildFlagshipTemplate(params: FlagshipBuildParams): FlagshipBuil
       titleLayer("tunnel-sub-1", "THANKYOU", 0.15, morphEnd - 0.3, "rgba(255,255,255,0.90)", 0.515, 0.44, 60)
     );
     layers.push(
-      titleLayer("tunnel-sub-2", "WELCOME", morphEnd - 0.3, tunnelEnd, "rgba(255,255,255,0.92)", 0.515, 0.44, 60)
+      titleLayer(
+        "tunnel-sub-2",
+        titleText?.trim() ? titleText.trim().toUpperCase() : "WELCOME",
+        morphEnd - 0.3,
+        tunnelEnd,
+        "rgba(255,255,255,0.92)",
+        0.515,
+        0.44,
+        60
+      )
     );
     layers.push({
       id: "tunnel-yr-prefix",
