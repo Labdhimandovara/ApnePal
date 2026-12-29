@@ -141,11 +141,13 @@ export function computeIntelligentPhotoFit(input: PhotoFitInput): PhotoFitOutput
   const cannotFitHorizontal = spanW > effVisW * 0.96;
   const cannotFitVertical = spanH > effVisH * 0.96;
 
-  // Switch to contain-with-blur when cover mode would clip faces (e.g. wide group or two people far apart)
+  // Switch to contain-with-blur when cover mode would clip faces OR crop >52% of the main image
+  const excessiveDetailCrop = visW < 0.48 || visH < 0.48;
   if (
     manualOverride?.mode !== "cover" &&
-    (cannotFitHorizontal || cannotFitVertical) &&
-    (faces.length >= 2 || spanW > 0.45 || spanH > 0.45)
+    (excessiveDetailCrop ||
+      ((cannotFitHorizontal || cannotFitVertical) &&
+        (faces.length >= 1 || spanW > 0.4 || spanH > 0.4)))
   ) {
     const fx = clamp(manualOverride?.focalX ?? (padMinX + padMaxX) * 0.5, 0, 1);
     const fy = clamp(manualOverride?.focalY ?? (padMinY + padMaxY) * 0.5, 0, 1);
@@ -282,6 +284,15 @@ export function applyIntelligentFittingToLayers(
           )
         : layer.heightNorm;
 
+    const isDefaultBuilderCrop =
+      layer.crop &&
+      layer.crop.mode === "cover" &&
+      Math.abs((layer.crop.scale ?? 1) - 1) < 0.01 &&
+      Math.abs((layer.crop.focalX ?? 0.5) - 0.5) < 0.01 &&
+      [0.38, 0.42, 0.45, 0.5].some(
+        (v) => Math.abs((layer.crop?.focalY ?? 0.5) - v) < 0.01
+      );
+
     const fit = computeIntelligentPhotoFit({
       imageWidth: analysis.width,
       imageHeight: analysis.height,
@@ -291,14 +302,15 @@ export function applyIntelligentFittingToLayers(
       maskType: layer.mask ?? "none",
       maxAnimationScale: maxKfScale,
       faces: analysis.faces,
-      manualOverride: layer.crop
-        ? {
-            focalX: layer.crop.focalX,
-            focalY: layer.crop.focalY,
-            scale: layer.crop.scale,
-            mode: layer.crop.mode,
-          }
-        : undefined,
+      manualOverride:
+        layer.crop && !isDefaultBuilderCrop
+          ? {
+              focalX: layer.crop.focalX,
+              focalY: layer.crop.focalY,
+              scale: layer.crop.scale,
+              mode: layer.crop.mode,
+            }
+          : undefined,
     });
 
     // Protect faces throughout animations by capping excessive zoom

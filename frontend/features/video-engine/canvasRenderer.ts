@@ -621,6 +621,34 @@ function renderCompositionLayers(
         dynSkewYDeg = -nx * ny * 11.5;
       }
 
+      if (layer.id.startsWith("corridor-w-")) {
+        const parts = layer.id.split("-");
+        const wall = Number(parts[2] ?? 0); // 0=top, 1=right, 2=bottom, 3=left
+        const slot = Number(parts[3] ?? 0); // 0..5
+        const zDepth = 5.4 - ((slot + timeSec * 1.15) % 6);
+        const persp = Math.pow(0.68, Math.max(0, zDepth));
+        const depthFade = zDepth > 4.6 ? clamp01((5.4 - zDepth) / 0.8) : zDepth < 0.35 ? clamp01(zDepth / 0.35) : 1;
+        ctx.globalAlpha *= depthFade;
+        const spreadX = 0.44 * persp;
+        const spreadY = 0.40 * persp;
+        if (wall === 0) {
+          cx = (0.5 + ((slot % 2 === 0 ? -0.35 : 0.35) * spreadX)) * width;
+          cy = (0.5 - spreadY) * height;
+        } else if (wall === 1) {
+          cx = (0.5 + spreadX) * width;
+          cy = (0.5 + ((slot % 2 === 0 ? -0.32 : 0.32) * spreadY)) * height;
+          dynSkewYDeg = slot % 2 === 0 ? -12 : 12;
+        } else if (wall === 2) {
+          cx = (0.5 + ((slot % 2 === 0 ? 0.35 : -0.35) * spreadX)) * width;
+          cy = (0.5 + spreadY) * height;
+        } else {
+          cx = (0.5 - spreadX) * width;
+          cy = (0.5 + ((slot % 2 === 0 ? 0.32 : -0.32) * spreadY)) * height;
+          dynSkewYDeg = slot % 2 === 0 ? 12 : -12;
+        }
+        dynScale *= Math.max(0.18, persp);
+      }
+
       ctx.translate(cx, cy);
       ctx.rotate((kf.rotationDeg * Math.PI) / 180);
       if (dynSkewYDeg) {

@@ -584,6 +584,9 @@ export function CreationWizard({
       });
       setShowQuickEdit(false);
       setStep("studio");
+    if (typeof window !== "undefined") {
+      window.scrollTo({ top: 0, behavior: "auto" });
+    }
       return;
     }
 
@@ -655,6 +658,9 @@ export function CreationWizard({
     });
     setShowQuickEdit(false);
     setStep("studio");
+    if (typeof window !== "undefined") {
+      window.scrollTo({ top: 0, behavior: "auto" });
+    }
     } catch (err) {
       setAnalysisStatusMsg(null);
       setUploadErrors([
@@ -1798,12 +1804,21 @@ export function CreationWizard({
               </div>
 
               <div>
-                <label
-                  htmlFor="studio-title-input"
-                  className="block text-xs font-semibold uppercase tracking-wide text-[#70518F]"
-                >
-                  Title Text (Optional)
-                </label>
+                <div className="flex items-center justify-between gap-2">
+                  <label
+                    htmlFor="studio-title-input"
+                    className="block text-xs font-semibold uppercase tracking-wide text-[#70518F]"
+                  >
+                    Title Text (Optional)
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() => handleDispatchTimeline({ type: "CLEAR_ALL_TEXT" })}
+                    className="text-xs font-semibold text-[#70518F] hover:underline"
+                  >
+                    Remove All Text
+                  </button>
+                </div>
                 <input
                   id="studio-title-input"
                   type="text"
@@ -1817,6 +1832,24 @@ export function CreationWizard({
                   placeholder="Custom text (e.g. Happy Birthday, Happy Anniversary)"
                   className="mt-1.5 min-h-[42px] w-full rounded-xl border border-[#B9A5D2]/60 bg-[#FAF6EF] px-3 text-sm text-[#392C49]"
                 />
+                <div className="mt-2 flex items-center gap-1.5">
+                  <span className="text-xs font-medium text-[#5B4B63]">Position:</span>
+                  {(["top", "center", "bottom"] as const).map((pos) => (
+                    <button
+                      key={pos}
+                      type="button"
+                      onClick={() =>
+                        handleDispatchTimeline({
+                          type: "SET_TEXT_POSITION",
+                          position: pos,
+                        })
+                      }
+                      className="rounded-lg border border-[#B9A5D2]/60 bg-[#FAF6EF] px-2.5 py-1 text-xs font-semibold capitalize text-[#392C49] hover:border-[#70518F]"
+                    >
+                      {pos}
+                    </button>
+                  ))}
+                </div>
               </div>
 
               <div className="flex items-center justify-between rounded-2xl bg-[#FAF6EF] px-3.5 py-2.5">

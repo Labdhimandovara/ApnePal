@@ -34,6 +34,8 @@ export type TimelineOperation =
   | { type: "SET_STYLE"; template: Template; mediaItems: LocalMediaItem[] }
   | { type: "CHANGE_MOOD"; mood: MoodOption }
   | { type: "UPDATE_TEXT"; sceneId?: string; text: string }
+  | { type: "CLEAR_ALL_TEXT" }
+  | { type: "SET_TEXT_POSITION"; position: "top" | "center" | "bottom" }
   | { type: "REMOVE_SCENE"; sceneId: string }
   | { type: "REORDER_SCENES"; fromIndex: number; toIndex: number }
   | {
@@ -368,6 +370,8 @@ export function applyTimelineOperation(
         "orbit-title",
         "se-title-main",
         "tunnel-custom-title",
+        "rc27-title",
+        "cor27-title",
         "dc-header",
         "pf-header",
         "sd-title",
@@ -402,6 +406,71 @@ export function applyTimelineOperation(
         scenes,
         compositionLayers,
       };
+    }
+
+    case "CLEAR_ALL_TEXT": {
+      const scenes = timeline.scenes.map((scene) => ({
+        ...scene,
+        textOverlay: "",
+      }));
+      const textLayerKinds = new Set([
+        "text",
+        "streaming-profile-hud",
+        "streaming-hero-hud",
+        "streaming-player-hud",
+        "date-calendar-hud",
+        "cassette",
+        "envelope",
+        "viewfinder",
+        "newspaper",
+        "journal-page",
+      ]);
+      const compositionLayers = timeline.compositionLayers?.map((layer) =>
+        textLayerKinds.has(layer.kind)
+          ? { ...layer, text: "", secondaryText: "" }
+          : layer
+      );
+      return {
+        ...timeline,
+        videoTitle: "",
+        scenes,
+        compositionLayers,
+      };
+    }
+
+    case "SET_TEXT_POSITION": {
+      const targetY =
+        op.position === "top" ? 0.16 : op.position === "bottom" ? 0.84 : 0.5;
+      const primaryIds = new Set([
+        "text-main-title",
+        "yg-main-title",
+        "cr-rewind-title",
+        "sign-explore-title",
+        "slices-title",
+        "lyric-line-1",
+        "bwc-title",
+        "l365-num",
+        "orbit-title",
+        "se-title-main",
+        "tunnel-custom-title",
+        "rc27-title",
+        "cor27-title",
+        "dc-header",
+        "pf-header",
+        "sd-title",
+        "vt-opening",
+      ]);
+      const compositionLayers = timeline.compositionLayers?.map((layer) => {
+        if (!primaryIds.has(layer.id)) return layer;
+        return {
+          ...layer,
+          textStyle: layer.textStyle
+            ? { ...layer.textStyle, position: op.position }
+            : undefined,
+          keyframes: layer.keyframes.map((kf) => ({ ...kf, y: targetY })),
+        };
+      });
+      return { ...timeline, compositionLayers };
     }
 
     case "SET_FILTER": {

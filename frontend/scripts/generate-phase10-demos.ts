@@ -137,6 +137,8 @@ async function main() {
   const templates = templatesData as unknown as Template[];
   const onlyIds = process.argv[2] ? process.argv[2].split(",") : null;
   const allTargetIds = [
+    "recap-collage-2027",
+    "corridor-2027",
     "now-streaming",
     "year-in-grid",
     "camera-rewind",

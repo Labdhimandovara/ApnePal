@@ -60,6 +60,8 @@ export const ARCHIVED_TEMPLATE_IDS = new Set([
 ]);
 
 export const TOP_PRIORITY_TEMPLATE_IDS = [
+  "recap-collage-2027",
+  "corridor-2027",
   "tunnel-2026",
   "now-streaming",
   "camera-rewind",

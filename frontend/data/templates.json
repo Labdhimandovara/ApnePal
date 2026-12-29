@@ -1,5 +1,113 @@
 [
   {
+    "id": "recap-collage-2027",
+    "name": "Gold 2027 Recap",
+    "occasion": "custom",
+    "mood": "Dynamic Gold Collage",
+    "description": "5-row drifting photo collage with bold gold serif 2027 RECAP title and tilted center highlight cards.",
+    "preview_asset": "/templates/recap-collage-2027/cover.webp",
+    "preview_video_url": "/templates/recap-collage-2027/preview.mp4",
+    "accent_color": "#E5C158",
+    "min_photos": 6,
+    "recommended_photos": 18,
+    "max_photos": 60,
+    "suggested_duration_sec": 18,
+    "aspect_ratio": "9:16",
+    "is_trending": true,
+    "scenes": [
+      {
+        "id": "collage-intro",
+        "duration_sec": 6,
+        "animation": "pop-in",
+        "text_overlay_hint": "2027 RECAP",
+        "role": "intro",
+        "title": "Drifting 5-Row Collage",
+        "transition": "fade"
+      },
+      {
+        "id": "highlight-cards",
+        "duration_sec": 12,
+        "animation": "zoom-in",
+        "text_overlay_hint": "",
+        "role": "photo",
+        "title": "Tilted Highlight Cards",
+        "transition": "hard-cut"
+      }
+    ],
+    "music_metadata": {
+      "mood": "Energetic",
+      "suggested_track_title": "Path To Victory (Optimistic)",
+      "tempo_bpm": 112,
+      "beat_sync_enabled": true
+    },
+    "guided_photo_instructions": [],
+    "adaptive_behaviour": {
+      "min_photos": 6,
+      "max_photos": 60,
+      "recommended_photos": 18,
+      "collage_fallback": false
+    },
+    "animation_settings": {
+      "pacing": "lively",
+      "motion_style": "cinematic-zoom",
+      "ken_burns_intensity": "medium"
+    }
+  },
+  {
+    "id": "corridor-2027",
+    "name": "3D Memory Corridor",
+    "occasion": "custom",
+    "mood": "3D Perspective Corridor",
+    "description": "Architectural 3D photo corridor flying past ceiling, floor, and side walls into a dark 2027 vanishing point.",
+    "preview_asset": "/templates/corridor-2027/cover.webp",
+    "preview_video_url": "/templates/corridor-2027/preview.mp4",
+    "accent_color": "#D4C5A9",
+    "min_photos": 6,
+    "recommended_photos": 20,
+    "max_photos": 60,
+    "suggested_duration_sec": 14,
+    "aspect_ratio": "9:16",
+    "is_trending": true,
+    "scenes": [
+      {
+        "id": "corridor-fly",
+        "duration_sec": 11,
+        "animation": "zoom-in",
+        "text_overlay_hint": "2027",
+        "role": "intro",
+        "title": "3D Corridor Fly-Through",
+        "transition": "fade"
+      },
+      {
+        "id": "corridor-outro",
+        "duration_sec": 3,
+        "animation": "fade",
+        "text_overlay_hint": "THANK YOU",
+        "role": "outro",
+        "title": "Closing Tribute",
+        "transition": "fade"
+      }
+    ],
+    "music_metadata": {
+      "mood": "Emotional",
+      "suggested_track_title": "Nostalgic Melody",
+      "tempo_bpm": 92,
+      "beat_sync_enabled": true
+    },
+    "guided_photo_instructions": [],
+    "adaptive_behaviour": {
+      "min_photos": 6,
+      "max_photos": 60,
+      "recommended_photos": 20,
+      "collage_fallback": false
+    },
+    "animation_settings": {
+      "pacing": "lively",
+      "motion_style": "cinematic-zoom",
+      "ken_burns_intensity": "medium"
+    }
+  },
+  {
     "id": "now-streaming",
     "name": "Now Streaming",
     "occasion": "custom",

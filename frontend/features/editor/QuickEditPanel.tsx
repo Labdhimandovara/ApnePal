@@ -11,13 +11,11 @@ import {
   Undo2,
 } from "lucide-react";
 import { MusicPickerPanel } from "@/features/music/MusicPickerPanel";
-import { FILTER_PRESET_OPTIONS } from "@/features/video-engine/filters";
 import { OCCASION_PRESETS } from "@/features/templates/occasions";
 import type { LocalMediaItem, Template } from "@/types/template";
 import type {
   AdaptationMode,
   AspectRatio,
-  FilterPreset,
   SpeedPreset,
   VideoProjectTimeline,
 } from "@/types/timeline";
@@ -247,9 +245,30 @@ export function QuickEditPanel({
                   text: e.target.value,
                 });
               }}
-              placeholder="Happy Birthday, Mom!"
+              placeholder="Custom text (e.g. Happy Birthday)"
               className="mt-2 min-h-[48px] w-full rounded-xl border border-[#E6DDD0] bg-[#FAF6EF] px-4 text-base text-[#302536]"
             />
+            <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-1.5">
+                {(["top", "center", "bottom"] as const).map((pos) => (
+                  <button
+                    key={pos}
+                    type="button"
+                    onClick={() => onDispatch({ type: "SET_TEXT_POSITION", position: pos })}
+                    className="rounded-lg border border-[#E6DDD0] bg-[#FAF6EF] px-2.5 py-1 text-xs font-semibold capitalize text-[#302536] hover:border-[#692D50]"
+                  >
+                    {pos}
+                  </button>
+                ))}
+              </div>
+              <button
+                type="button"
+                onClick={() => onDispatch({ type: "CLEAR_ALL_TEXT" })}
+                className="text-xs font-semibold text-[#692D50] underline underline-offset-4"
+              >
+                Remove All Text
+              </button>
+            </div>
           </div>
         </div>
 
@@ -284,81 +303,6 @@ export function QuickEditPanel({
                 </button>
               );
             })}
-          </div>
-        </div>
-
-        {/* Photo Filter & Intensity */}
-        <div className="mt-6 rounded-2xl border border-[#E6DDD0] bg-[#FAF6EF] p-4">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <p className="text-base font-semibold text-[#302536]">
-              Photo Filter
-            </p>
-            <button
-              type="button"
-              onClick={() =>
-                onDispatch({
-                  type: "SET_FILTER",
-                  filterPreset: "natural",
-                  intensity: 1,
-                })
-              }
-              className="text-sm font-semibold text-[#692D50] underline underline-offset-4"
-            >
-              Remove Filter
-            </button>
-          </div>
-
-          <div className="mt-2.5 grid grid-cols-2 gap-2 sm:grid-cols-4">
-            {FILTER_PRESET_OPTIONS.map((f) => {
-              const active = (timeline.filterPreset ?? "natural") === f.id;
-              return (
-                <button
-                  key={f.id}
-                  type="button"
-                  onClick={() =>
-                    onDispatch({
-                      type: "SET_FILTER",
-                      filterPreset: f.id as FilterPreset,
-                    })
-                  }
-                  className={`min-h-[44px] rounded-xl border px-3 text-sm font-medium transition-colors ${
-                    active
-                      ? "border-[#692D50] bg-[#692D50] text-white"
-                      : "border-[#E6DDD0] bg-white text-[#302536] hover:border-[#692D50]"
-                  }`}
-                >
-                  {f.label}
-                </button>
-              );
-            })}
-          </div>
-
-          <div className="mt-4">
-            <label
-              htmlFor="filter-intensity-slider"
-              className="flex justify-between text-sm font-medium text-[#302536]"
-            >
-              <span>Filter Intensity</span>
-              <span>
-                {Math.round((timeline.filterIntensity ?? 1) * 100)}%
-              </span>
-            </label>
-            <input
-              id="filter-intensity-slider"
-              type="range"
-              min={0}
-              max={1}
-              step={0.05}
-              value={timeline.filterIntensity ?? 1}
-              onChange={(e) =>
-                onDispatch({
-                  type: "SET_FILTER",
-                  filterPreset: timeline.filterPreset ?? "retro-flash",
-                  intensity: parseFloat(e.target.value),
-                })
-              }
-              className="mt-1 h-2.5 w-full cursor-pointer accent-[#692D50]"
-            />
           </div>
         </div>
 

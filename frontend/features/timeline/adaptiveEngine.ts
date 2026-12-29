@@ -191,6 +191,8 @@ export function recalculateSceneTimings(
 }
 
 export const FLAGSHIP_12_IDS = new Set([
+  "recap-collage-2027",
+  "corridor-2027",
   "now-streaming",
   "year-in-grid",
   "camera-rewind",

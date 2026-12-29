@@ -455,6 +455,186 @@ export function buildFlagshipTemplate(params: FlagshipBuildParams): FlagshipBuil
     };
   }
 
+  // 01A1. Gold 2027 Recap (recap-collage-2027) — Exact match: 5-row drifting collage + gold serif "2027 RECAP" + tilted overlapping center highlight cards
+  if (styleId === "recap-collage-2027") {
+    const activeFilter = filterPreset ?? "natural";
+    const layers: CompositionLayer[] = [bg("#08080A", dur)];
+    const cursor = createMediaCursor(mediaItems, mediaAnalyses);
+    const sc = (t: number) => Number(((t / 18) * dur).toFixed(2));
+
+    // 5 horizontal edge-to-edge drifting rows (6 tiles per row so edges never expose black)
+    const rowYs = [0.10, 0.30, 0.50, 0.70, 0.90];
+    for (let r = 0; r < rowYs.length; r++) {
+      const dir = r % 2 === 0 ? -1 : 1;
+      for (let c = 0; c < 6; c++) {
+        const item = nextMediaItem(cursor);
+        if (!item) break;
+        const baseX = -0.32 + c * 0.345 + (r % 2 === 1 ? -0.14 : 0.14);
+        const endX = baseX + dir * 0.22;
+        layers.push({
+          id: `rc27-bg-${r}-${c}`,
+          kind: "media",
+          zIndex: 15,
+          startTimeSec: 0,
+          endTimeSec: dur,
+          widthNorm: 0.335,
+          heightNorm: 0.194,
+          mediaId: item.id,
+          frameStyle: "none",
+          mask: "none",
+          filterPreset: activeFilter,
+          filterIntensity,
+          crop: { mode: "cover", focalX: 0.5, focalY: 0.42, scale: 1 },
+          keyframes: [
+            { timeOffsetSec: 0, x: Number(baseX.toFixed(3)), y: rowYs[r], scale: 1, rotationDeg: 0, opacity: 1, clipProgress: 1, easing: "linear" },
+            { timeOffsetSec: dur, x: Number(endX.toFixed(3)), y: rowYs[r], scale: 1, rotationDeg: 0, opacity: 1, clipProgress: 1, easing: "linear" },
+          ],
+        });
+      }
+    }
+
+    // Gold serif title ("2027 RECAP") behind the center highlight pop-out cards
+    const titleEnd = sc(7.5);
+    layers.push({
+      id: "rc27-title",
+      kind: "text",
+      zIndex: 45,
+      startTimeSec: 0.15,
+      endTimeSec: titleEnd,
+      widthNorm: 0.92,
+      heightNorm: 0.16,
+      text: titleText || "2027 RECAP",
+      textStyle: { fontFamily: "serif", color: "#F2C94C", position: "center", animation: "typewriter", sizeScale: 1.55 },
+      keyframes: [
+        { timeOffsetSec: 0, x: 0.5, y: 0.43, scale: 0.96, rotationDeg: 0, opacity: 0, clipProgress: 1, easing: "ease-out-cubic" },
+        { timeOffsetSec: 0.3, x: 0.5, y: 0.43, scale: 1.0, rotationDeg: 0, opacity: 1, clipProgress: 1, easing: "linear" },
+        { timeOffsetSec: Math.max(0.4, titleEnd - 0.35), x: 0.5, y: 0.43, scale: 1.0, rotationDeg: 0, opacity: 1, clipProgress: 1, easing: "linear" },
+        { timeOffsetSec: Math.max(0.45, titleEnd - 0.15), x: 0.5, y: 0.43, scale: 1.0, rotationDeg: 0, opacity: 0, clipProgress: 1, easing: "linear" },
+      ],
+    });
+
+    // Sequential tilted/straight center highlight cards overlapping the background & title
+    const cardStart = sc(2.4);
+    const cardCount = 12;
+    const cardSpan = Math.max(2.0, dur - cardStart);
+    const slotDur = cardSpan / cardCount;
+    const tilts = [-4, 3.5, -2.5, 4, 0, -3.5];
+    for (let i = 0; i < cardCount; i++) {
+      const item = nextMediaItem(cursor);
+      if (!item) break;
+      const s = Number((cardStart + i * slotDur).toFixed(2));
+      const e = Number(Math.min(dur, s + slotDur + 0.03).toFixed(2));
+      const rot = tilts[i % tilts.length];
+      layers.push({
+        id: `rc27-card-${i + 1}`,
+        kind: "media",
+        zIndex: 55 + (i % 3),
+        startTimeSec: s,
+        endTimeSec: e,
+        widthNorm: 0.68,
+        heightNorm: 0.38,
+        mediaId: item.id,
+        frameStyle: "none",
+        mask: "rounded",
+        filterPreset: activeFilter,
+        filterIntensity,
+        crop: { mode: "cover", focalX: 0.5, focalY: 0.42, scale: 1 },
+        keyframes: [
+          { timeOffsetSec: 0, x: 0.5, y: 0.49, scale: 0.84, rotationDeg: rot, opacity: 0, clipProgress: 1, easing: "ease-out-cubic" },
+          { timeOffsetSec: 0.22, x: 0.5, y: 0.49, scale: 1.0, rotationDeg: rot, opacity: 1, clipProgress: 1, easing: "ease-out-cubic" },
+          { timeOffsetSec: Math.max(0.25, e - s), x: 0.5, y: 0.49, scale: 1.04, rotationDeg: rot, opacity: 1, clipProgress: 1, easing: "linear" },
+        ],
+      });
+    }
+
+    return {
+      compositionLayers: layers,
+      scenes: companionScenes(mediaItems, dur, titleText || "2027 RECAP", cardStart),
+      totalDurationSec: dur,
+      defaultFilter: activeFilter,
+      flashTimesSec: [],
+    };
+  }
+
+  // 01A2. 3D Memory Corridor (corridor-2027) — Exact match: 4-wall architectural 3D photo corridor flying to dark "2027" vanishing point -> "THANK YOU"
+  if (styleId === "corridor-2027") {
+    const activeFilter = filterPreset ?? "natural";
+    const layers: CompositionLayer[] = [bg("#060608", dur)];
+    const cursor = createMediaCursor(mediaItems, mediaAnalyses);
+    const sc = (t: number) => Number(((t / 14) * dur).toFixed(2));
+    const flyEnd = sc(11.0);
+
+    // 4 corridor walls (0=top, 1=right, 2=bottom, 3=left) x 6 depth slots
+    for (let wall = 0; wall < 4; wall++) {
+      for (let slot = 0; slot < 6; slot++) {
+        const item = nextMediaItem(cursor);
+        if (!item) break;
+        layers.push({
+          id: `corridor-w-${wall}-${slot}`,
+          kind: "media",
+          zIndex: 20 + slot,
+          startTimeSec: 0,
+          endTimeSec: flyEnd,
+          widthNorm: wall % 2 === 0 ? 0.46 : 0.34,
+          heightNorm: wall % 2 === 0 ? 0.24 : 0.34,
+          mediaId: item.id,
+          frameStyle: "none",
+          mask: "rounded",
+          filterPreset: activeFilter,
+          filterIntensity,
+          crop: { mode: "cover", focalX: 0.5, focalY: 0.42, scale: 1 },
+          keyframes: [
+            { timeOffsetSec: 0, x: 0.5, y: 0.5, scale: 1, rotationDeg: 0, opacity: 1, clipProgress: 1, easing: "linear" },
+            { timeOffsetSec: flyEnd, x: 0.5, y: 0.5, scale: 1, rotationDeg: 0, opacity: 1, clipProgress: 1, easing: "linear" },
+          ],
+        });
+      }
+    }
+
+    layers.push({
+      id: "cor27-title",
+      kind: "text",
+      zIndex: 62,
+      startTimeSec: 0.15,
+      endTimeSec: dur,
+      widthNorm: 0.78,
+      heightNorm: 0.14,
+      text: titleText || "2027",
+      textStyle: { fontFamily: "serif", color: "#FFFFFF", position: "center", animation: "fade-in", sizeScale: 1.32 },
+      keyframes: [
+        { timeOffsetSec: 0, x: 0.5, y: 0.485, scale: 0.94, rotationDeg: 0, opacity: 0, clipProgress: 1, easing: "ease-out-cubic" },
+        { timeOffsetSec: 0.35, x: 0.5, y: 0.485, scale: 1.0, rotationDeg: 0, opacity: 1, clipProgress: 1, easing: "linear" },
+        { timeOffsetSec: Math.max(0.4, dur - 0.15), x: 0.5, y: 0.485, scale: 1.0, rotationDeg: 0, opacity: 1, clipProgress: 1, easing: "linear" },
+      ],
+    });
+
+    const subStart = sc(9.8);
+    layers.push({
+      id: "cor27-sub",
+      kind: "text",
+      zIndex: 62,
+      startTimeSec: subStart,
+      endTimeSec: dur,
+      widthNorm: 0.72,
+      heightNorm: 0.08,
+      text: closingText || "THANK YOU",
+      textStyle: { fontFamily: "sans", color: "rgba(255,255,255,0.90)", position: "center", animation: "fade-in", sizeScale: 0.46 },
+      keyframes: [
+        { timeOffsetSec: 0, x: 0.5, y: 0.545, scale: 0.96, rotationDeg: 0, opacity: 0, clipProgress: 1, easing: "ease-out-cubic" },
+        { timeOffsetSec: 0.4, x: 0.5, y: 0.545, scale: 1.0, rotationDeg: 0, opacity: 1, clipProgress: 1, easing: "linear" },
+        { timeOffsetSec: Math.max(0.45, dur - subStart), x: 0.5, y: 0.545, scale: 1.0, rotationDeg: 0, opacity: 1, clipProgress: 1, easing: "linear" },
+      ],
+    });
+
+    return {
+      compositionLayers: layers,
+      scenes: companionScenes(mediaItems, dur, titleText || "2027", flyEnd),
+      totalDurationSec: dur,
+      defaultFilter: activeFilter,
+      flashTimesSec: [],
+    };
+  }
+
   // 01B. Now Streaming (now-streaming) — Cinema light-streaks intro -> "Who's watching?" 4 profiles -> Hero banner -> Rapid streaming playback montage
   if (styleId === "now-streaming") {
     const activeFilter = filterPreset ?? "natural";
