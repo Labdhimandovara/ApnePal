@@ -9,6 +9,7 @@ import type {
   RecreationPreferences,
   ReferenceLayoutPattern,
   ReferenceTransitionType,
+  TrackedElement,
 } from "@/types/referenceBlueprint";
 import type { LocalMediaItem } from "@/types/template";
 import type {
@@ -137,6 +138,184 @@ function buildHeartMosaicLayers(
   });
 }
 
+export function makePlaceholderMediaId(
+  slotIndex: number,
+  isVideo = false
+): string {
+  return `placeholder-${isVideo ? "video" : "photo"}-${slotIndex + 1}`;
+}
+
+/**
+ * Matches personal photos to reference image slots and personal video clips to
+ * reference video slots, falling back gracefully when only one media type is supplied.
+ */
+export function selectMediaForReferenceSlot(
+  slot: Pick<LayoutLockedSlot, "isVideoSlot" | "mediaType">,
+  mediaIndexHint: number,
+  safeMediaIds: string[],
+  mediaItems: LocalMediaItem[],
+  usageCounts: Map<string, number>
+): { mediaId: string; mediaItem?: LocalMediaItem; usageIndex: number } {
+  const byId = new Map(mediaItems.map((m) => [m.id, m]));
+  const wantsVideo = Boolean(slot.isVideoSlot || slot.mediaType === "video");
+  const wantsImage = !wantsVideo && slot.mediaType === "image";
+
+  const videoIds = safeMediaIds.filter((id) => byId.get(id)?.mediaType === "video");
+  const imageIds = safeMediaIds.filter((id) => byId.get(id)?.mediaType === "image");
+
+  let pool = safeMediaIds;
+  if (wantsVideo && videoIds.length > 0) {
+    pool = videoIds;
+  } else if ((wantsImage || !wantsVideo) && imageIds.length > 0) {
+    pool = imageIds;
+  }
+
+  const chosenId = pool[Math.abs(mediaIndexHint) % pool.length];
+  const usageIndex = usageCounts.get(chosenId) ?? 0;
+  usageCounts.set(chosenId, usageIndex + 1);
+  return {
+    mediaId: chosenId,
+    mediaItem: byId.get(chosenId),
+    usageIndex,
+  };
+}
+
+/**
+ * Selects a sensible trim segment from a longer personal video clip so it fits
+ * the reference slot duration without starting every reused clip at 0.0s.
+ */
+export function computeSmartVideoTrim(
+  mediaItem: LocalMediaItem | undefined,
+  slotDurationSec: number,
+  usageIndex = 0
+): {
+  sourceTrimStartSec?: number;
+  sourceTrimEndSec?: number;
+  playbackRate?: number;
+  originalAudioGain?: number;
+} {
+  if (!mediaItem || mediaItem.mediaType !== "video") {
+    return {};
+  }
+
+  const playbackRate = mediaItem.playbackRate ?? 1;
+  const originalAudioGain = mediaItem.muteOriginalAudio
+    ? 0
+    : (mediaItem.clipVolume ?? 0.35);
+
+  if (
+    typeof mediaItem.trimStartSec === "number" &&
+    typeof mediaItem.trimEndSec === "number" &&
+    mediaItem.trimEndSec > mediaItem.trimStartSec
+  ) {
+    return {
+      sourceTrimStartSec: Number(mediaItem.trimStartSec.toFixed(2)),
+      sourceTrimEndSec: Number(mediaItem.trimEndSec.toFixed(2)),
+      playbackRate,
+      originalAudioGain,
+    };
+  }
+
+  const clipDur = mediaItem.durationSec;
+  if (typeof clipDur !== "number" || !Number.isFinite(clipDur) || clipDur <= 0) {
+    return { playbackRate, originalAudioGain };
+  }
+
+  const neededSourceDur = Math.min(clipDur, Math.max(0.25, slotDurationSec * playbackRate));
+  const slack = Math.max(0, clipDur - neededSourceDur);
+  // Pick a balanced highlight window (skipping the first 15% settle when slack exists)
+  const strideFrac = slack > 0.4 ? Math.min(0.75, 0.15 + usageIndex * 0.28) : 0;
+  const startSec = Number(Math.min(slack, slack * strideFrac).toFixed(2));
+  const endSec = Number(Math.min(clipDur, startSec + neededSourceDur).toFixed(2));
+
+  return {
+    sourceTrimStartSec: startSec,
+    sourceTrimEndSec: endSec,
+    playbackRate,
+    originalAudioGain,
+  };
+}
+
+function buildTrackedDesignLayers(params: {
+  trackedElements: TrackedElement[];
+  durationScale: number;
+  totalDur: number;
+  videoTitle?: string;
+}): CompositionLayer[] {
+  const { trackedElements, durationScale, totalDur, videoTitle } = params;
+  const out: CompositionLayer[] = [];
+
+  for (const el of trackedElements) {
+    if (el.isReplaceableMedia || el.kind === "background") continue;
+    const sTime = Number(Math.max(0, el.startTimeSec * durationScale).toFixed(2));
+    const eTime = Number(
+      Math.min(totalDur, Math.max(sTime + 0.15, el.endTimeSec * durationScale)).toFixed(2)
+    );
+    const keyframes: CompositionKeyframe[] =
+      el.motionPath.length > 0
+        ? el.motionPath.map((pt) => ({
+            timeOffsetSec: Number(Math.max(0, (pt.timeSec - el.startTimeSec) * durationScale).toFixed(2)),
+            x: pt.x,
+            y: pt.y,
+            scale: pt.scaleX,
+            rotationDeg: pt.rotationDeg,
+            opacity: pt.opacity,
+            clipProgress: 1,
+            maskWidthNorm: pt.widthNorm,
+            maskHeightNorm: pt.heightNorm,
+            easing: pt.easing,
+          }))
+        : [
+            {
+              timeOffsetSec: 0,
+              x: el.x,
+              y: el.y,
+              scale: el.scale,
+              rotationDeg: el.rotationDeg,
+              opacity: el.opacity,
+              clipProgress: 1,
+              easing: "linear",
+            },
+          ];
+
+    if (el.kind === "text") {
+      out.push({
+        id: `tracked-${el.elementId}`,
+        kind: "text",
+        zIndex: el.layerOrder,
+        startTimeSec: sTime,
+        endTimeSec: eTime,
+        widthNorm: el.widthNorm,
+        heightNorm: el.heightNorm,
+        text: videoTitle?.trim() || el.textHint || "",
+        textStyle: {
+          fontFamily: "sans",
+          color: el.dominantColor ?? "#FFFFFF",
+          position: el.y < 0.35 ? "top" : el.y > 0.65 ? "bottom" : "center",
+          animation: el.entryAnimation.type === "slide" ? "slide-up" : "fade-in",
+          sizeScale: 1,
+        },
+        keyframes,
+      });
+    } else {
+      // Decorative shapes, UI bars, and non-media objects compile as design shape layers (never media slots)
+      out.push({
+        id: `tracked-${el.elementId}`,
+        kind: "shape",
+        zIndex: el.layerOrder,
+        startTimeSec: sTime,
+        endTimeSec: eTime,
+        widthNorm: el.widthNorm,
+        heightNorm: el.heightNorm,
+        backgroundColor: el.dominantColor ?? "#1F1F24",
+        mask: el.maskType ?? "none",
+        keyframes,
+      });
+    }
+  }
+  return out;
+}
+
 /**
  * Compiles extracted LayoutLockedSlot[] into CompositionLayer[] while strictly
  * preserving slot coordinates, aspect ratios, layer order, clipping masks,
@@ -145,6 +324,9 @@ function buildHeartMosaicLayers(
 function buildLayoutLockedCompositionLayers(params: {
   slots: LayoutLockedSlot[];
   safeMediaIds: string[];
+  hasUserMedia: boolean;
+  slotMediaMap?: Record<string, string>;
+  mediaItems: LocalMediaItem[];
   mediaAnalyses: Record<string, MediaAnalysisResult>;
   durationScale: number;
   totalDur: number;
@@ -154,6 +336,9 @@ function buildLayoutLockedCompositionLayers(params: {
   const {
     slots,
     safeMediaIds,
+    hasUserMedia,
+    slotMediaMap,
+    mediaItems,
     mediaAnalyses,
     durationScale,
     totalDur,
@@ -162,6 +347,7 @@ function buildLayoutLockedCompositionLayers(params: {
   } = params;
 
   const layers: CompositionLayer[] = [];
+  const usageCounts = new Map<string, number>();
 
   for (const slot of slots) {
     const override = customSlotBounds?.[slot.slotId];
@@ -189,8 +375,36 @@ function buildLayoutLockedCompositionLayers(params: {
         Math.min(totalDur, Math.max(sTime + 0.25, ev.endTimeSec * durationScale)).toFixed(2)
       );
       const dur = Math.max(0.25, eTime - sTime);
-      const mediaId = safeMediaIds[ev.mediaIndex % safeMediaIds.length];
+      const isVideoSlot = Boolean(slot.isVideoSlot || slot.mediaType === "video");
+      const explicitMediaId = slotMediaMap?.[slot.slotId];
+      const byId = new Map(mediaItems.map((m) => [m.id, m]));
+
+      let mediaId: string;
+      let matchedItem: LocalMediaItem | undefined;
+      let usageIdx = 0;
+
+      if (explicitMediaId && byId.has(explicitMediaId)) {
+        mediaId = explicitMediaId;
+        matchedItem = byId.get(explicitMediaId);
+        usageIdx = usageCounts.get(mediaId) ?? 0;
+        usageCounts.set(mediaId, usageIdx + 1);
+      } else if (hasUserMedia && !slotMediaMap) {
+        const matched = selectMediaForReferenceSlot(
+          slot,
+          ev.mediaIndex,
+          safeMediaIds,
+          mediaItems,
+          usageCounts
+        );
+        mediaId = matched.mediaId;
+        matchedItem = matched.mediaItem;
+        usageIdx = matched.usageIndex;
+      } else {
+        mediaId = makePlaceholderMediaId(slot.slotIndex, isVideoSlot);
+      }
+
       const analysis = mediaAnalyses[mediaId];
+      const videoTrim = computeSmartVideoTrim(matchedItem, dur, usageIdx);
 
       const hasScrollKeyframes =
         Boolean(slot.scrollDirection) &&
@@ -208,6 +422,30 @@ function buildLayoutLockedCompositionLayers(params: {
       const startY = Number((cy - slot.motionTrajectory.ty * 0.5).toFixed(3));
       const endY = Number((cy + slot.motionTrajectory.ty * 0.5).toFixed(3));
 
+      const isWindowMask =
+        slot.clippingMask.maskType === "horizontal-window" ||
+        slot.clippingMask.maskType === "vertical-window";
+      const interpGeoAt = (tSec: number) => {
+        const gks = [...slot.geometryKeyframes].sort((a, b) => a.timeSec - b.timeSec);
+        if (tSec <= gks[0].timeSec) return gks[0];
+        if (tSec >= gks[gks.length - 1].timeSec) return gks[gks.length - 1];
+        for (let gi = 0; gi < gks.length - 1; gi++) {
+          const a = gks[gi];
+          const b = gks[gi + 1];
+          if (tSec >= a.timeSec && tSec <= b.timeSec) {
+            const p = (tSec - a.timeSec) / Math.max(0.001, b.timeSec - a.timeSec);
+            return {
+              ...a,
+              timeSec: tSec,
+              widthNorm: a.widthNorm + (b.widthNorm - a.widthNorm) * p,
+              heightNorm: a.heightNorm + (b.heightNorm - a.heightNorm) * p,
+              opacity: a.opacity + (b.opacity - a.opacity) * p,
+              clipProgress: a.clipProgress + (b.clipProgress - a.clipProgress) * p,
+            };
+          }
+        }
+        return gks[gks.length - 1];
+      };
       const kfs: CompositionKeyframe[] =
         hasScrollKeyframes
           ? slot.geometryKeyframes.map((gk) => ({
@@ -220,8 +458,58 @@ function buildLayoutLockedCompositionLayers(params: {
               rotationDeg: gk.rotationDeg,
               opacity: gk.opacity,
               clipProgress: gk.clipProgress,
+              maskWidthNorm: gk.widthNorm,
+              maskHeightNorm: gk.heightNorm,
               easing: "linear",
             }))
+          : isWindowMask && slot.geometryKeyframes.length >= 2
+          ? (() => {
+              const sRef = sTime / Math.max(0.01, durationScale);
+              const eRef = eTime / Math.max(0.01, durationScale);
+              const gStart = interpGeoAt(sRef);
+              const gEnd = interpGeoAt(eRef);
+              const midKfs = slot.geometryKeyframes
+                .filter((gk) => gk.timeSec > sRef + 0.02 && gk.timeSec < eRef - 0.02)
+                .map((gk) => ({
+                  timeOffsetSec: Number((gk.timeSec * durationScale - sTime).toFixed(2)),
+                  x: cx,
+                  y: cy,
+                  scale: 1,
+                  rotationDeg: gk.rotationDeg,
+                  opacity: gk.opacity,
+                  clipProgress: gk.clipProgress,
+                  maskWidthNorm: gk.widthNorm,
+                  maskHeightNorm: gk.heightNorm,
+                  easing: gk.easing,
+                }));
+              return [
+                {
+                  timeOffsetSec: 0,
+                  x: cx,
+                  y: cy,
+                  scale: 1,
+                  rotationDeg: gStart.rotationDeg,
+                  opacity: gStart.opacity,
+                  clipProgress: gStart.clipProgress,
+                  maskWidthNorm: gStart.widthNorm,
+                  maskHeightNorm: gStart.heightNorm,
+                  easing: gStart.easing,
+                },
+                ...midKfs,
+                {
+                  timeOffsetSec: Number(dur.toFixed(2)),
+                  x: cx,
+                  y: cy,
+                  scale: 1,
+                  rotationDeg: gEnd.rotationDeg,
+                  opacity: gEnd.opacity,
+                  clipProgress: gEnd.clipProgress,
+                  maskWidthNorm: gEnd.widthNorm,
+                  maskHeightNorm: gEnd.heightNorm,
+                  easing: gEnd.easing,
+                },
+              ];
+            })()
           : !hasMeasuredMotion && slot.geometryKeyframes.length >= 2 && assignments.length === 1
           ? slot.geometryKeyframes.map((gk) => ({
               timeOffsetSec: Number(
@@ -266,9 +554,16 @@ function buildLayoutLockedCompositionLayers(params: {
         zIndex: slot.zIndex,
         startTimeSec: sTime,
         endTimeSec: eTime,
-        widthNorm,
-        heightNorm,
+        widthNorm:
+          slot.clippingMask.maskType === "vertical-window" && slot.geometryKeyframes.length > 0
+            ? 1
+            : widthNorm,
+        heightNorm:
+          slot.clippingMask.maskType === "horizontal-window" && slot.geometryKeyframes.length > 0
+            ? 1
+            : heightNorm,
         mediaId,
+        ...videoTrim,
         crop: {
           mode:
             analysis?.recommendedCrop?.mode === "contain-blur"
@@ -326,7 +621,7 @@ function buildProgressiveCollageLayers(params: {
       ).toFixed(2)
     );
     const localEnd = Math.max(0.5, Number((eTime - sTime).toFixed(2)));
-    const enterDur = Math.min(0.45, localEnd * 0.4);
+    const enterDur = Math.min(0.28, localEnd * 0.3);
 
     layers.push({
       id: `ref-collage-${panel.id}`,
@@ -358,7 +653,7 @@ function buildProgressiveCollageLayers(params: {
           scale: panel.revealAnimation === "pop-in" ? 0.9 : 0.96,
           rotationDeg: 0,
           opacity: 0,
-          clipProgress: 0.15,
+          clipProgress: panel.revealAnimation === "fade-in" || panel.revealAnimation === "pop-in" ? 1 : 0.45,
           easing: "ease-out-cubic",
         },
         {
@@ -466,6 +761,7 @@ export function compileBlueprintToTimeline(params: {
   mediaIds: string[];
   mediaItems?: LocalMediaItem[];
   mediaAnalyses?: Record<string, MediaAnalysisResult>;
+  slotMediaMap?: Record<string, string>;
   occasionId?: string;
   videoTitle?: string;
   closingText?: string;
@@ -476,6 +772,7 @@ export function compileBlueprintToTimeline(params: {
     mediaIds,
     mediaItems = [],
     mediaAnalyses = {},
+    slotMediaMap,
     occasionId = "custom",
     videoTitle,
     closingText,
@@ -521,7 +818,17 @@ export function compileBlueprintToTimeline(params: {
           : "Emotional"
   );
 
-  const safeMediaIds = mediaIds.length > 0 ? mediaIds : ["sample-1"];
+  const hasUserMedia = mediaIds.length > 0;
+  const placeholderCount = Math.max(
+    1,
+    blueprint.layoutLockedSlots?.length ?? 0,
+    blueprint.scenes.length
+  );
+  const safeMediaIds = hasUserMedia
+    ? mediaIds
+    : Array.from({ length: placeholderCount }, (_, i) =>
+        makePlaceholderMediaId(i, false)
+      );
   const colorGrade: ColorGradePreset = !prefs.keepColors
     ? "none"
     : blueprint.stylePalette.isVintage
@@ -784,6 +1091,208 @@ export function compileBlueprintToTimeline(params: {
     (prefs.recreationMode ?? blueprint.recreationMode ?? "match_reference") ===
     "match_reference";
 
+  // Reconstruct procedural design & HUD overlays (e.g. staggered red intro bars, cursor + spinner HUD, hero HUD)
+  for (let i = 0; i < (blueprint.proceduralOverlays ?? []).length; i++) {
+    const ov = blueprint.proceduralOverlays![i];
+    const sTime = Number(Math.max(0, ov.startTimeSec * durationScale).toFixed(2));
+    const eTime = Number(Math.min(totalDur, Math.max(sTime + 0.25, ov.endTimeSec * durationScale)).toFixed(2));
+    const span = Math.max(0.2, eTime - sTime);
+    const zoomStart = Number((sTime + span * 0.52).toFixed(2));
+    const childElements =
+      ov.kind === "streaming-profile-hud"
+        ? [
+            {
+              id: `ref-proc-${ov.kind}-${i + 1}-heading`,
+              kind: "text" as const,
+              x: 0.5,
+              y: 0.37,
+              widthNorm: 0.32,
+              heightNorm: 0.05,
+              zIndex: ov.zIndex,
+              startTimeSec: sTime,
+              endTimeSec: zoomStart,
+            },
+            {
+              id: `ref-proc-${ov.kind}-${i + 1}-spinner`,
+              kind: "ui" as const,
+              x: 0.5,
+              y: 0.6,
+              widthNorm: 0.08,
+              heightNorm: 0.05,
+              zIndex: ov.zIndex,
+              startTimeSec: zoomStart,
+              endTimeSec: eTime,
+            },
+          ]
+        : undefined;
+    compositionLayers.push({
+      id: `ref-proc-${ov.kind}-${i + 1}`,
+      kind: ov.kind,
+      zIndex: ov.zIndex,
+      startTimeSec: sTime,
+      endTimeSec: eTime,
+      widthNorm: 1,
+      heightNorm: 1,
+      text: videoTitle?.trim() || ov.text || undefined,
+      childElements,
+      keyframes: [
+        {
+          timeOffsetSec: 0,
+          x: 0.5,
+          y: 0.5,
+          scale: 1,
+          rotationDeg: 0,
+          opacity: 1,
+          clipProgress: 1,
+          easing: "linear",
+        },
+      ],
+    });
+  }
+
+  // Reconstruct non-media tracked design elements (shapes, UI, text) as design layers,
+  // skipping any shape that overlaps an already-compiled media slot/panel.
+  if (blueprint.trackedElements && blueprint.trackedElements.length > 0 && isMatchReference) {
+    const existingMediaBoxes = (blueprint.layoutLockedSlots ?? []).map((s) => ({
+      x0: s.x - s.widthNorm / 2,
+      x1: s.x + s.widthNorm / 2,
+      y0: s.y - s.heightNorm / 2,
+      y1: s.y + s.heightNorm / 2,
+      start: s.activeRange.startTimeSec,
+      end: s.activeRange.endTimeSec,
+    }));
+    const procRanges = (blueprint.proceduralOverlays ?? []).map((o) => ({
+      start: o.startTimeSec,
+      end: o.endTimeSec,
+    }));
+    const nonOverlapping = blueprint.trackedElements.filter((el) => {
+      if (el.isReplaceableMedia || el.kind === "background") return false;
+      if (el.kind === "text" || el.kind === "ui") return true;
+      if (
+        el.kind === "shape" &&
+        procRanges.some((pr) => el.startTimeSec < pr.end + 0.1 && el.endTimeSec > pr.start - 0.1)
+      ) {
+        return false;
+      }
+      const ex0 = el.x - el.widthNorm / 2;
+      const ex1 = el.x + el.widthNorm / 2;
+      const ey0 = el.y - el.heightNorm / 2;
+      const ey1 = el.y + el.heightNorm / 2;
+      return !existingMediaBoxes.some((mb) => {
+        if (el.endTimeSec < mb.start || el.startTimeSec > mb.end) return false;
+        const ix = Math.max(0, Math.min(ex1, mb.x1) - Math.max(ex0, mb.x0));
+        const iy = Math.max(0, Math.min(ey1, mb.y1) - Math.max(ey0, mb.y0));
+        const inter = ix * iy;
+        const elArea = Math.max(0.0001, el.widthNorm * el.heightNorm);
+        return inter / elArea > 0.45;
+      });
+    });
+    compositionLayers.push(
+      ...buildTrackedDesignLayers({
+        trackedElements: nonOverlapping,
+        durationScale,
+        totalDur,
+        videoTitle,
+      })
+    );
+
+    // Also compile any replaceable-media trackedElements not already covered by layoutLockedSlots or progressivePanels
+    if (!blueprint.isProgressiveCollage) {
+      const coveredBoxes = [
+        ...(blueprint.layoutLockedSlots ?? []).map((s) => ({
+          x0: s.x - s.widthNorm / 2,
+          x1: s.x + s.widthNorm / 2,
+          y0: s.y - s.heightNorm / 2,
+          y1: s.y + s.heightNorm / 2,
+          start: s.activeRange.startTimeSec,
+          end: s.activeRange.endTimeSec,
+          isFullscreen: s.widthNorm >= 0.92 && s.heightNorm >= 0.92,
+        })),
+      ];
+      const hudProcRanges = (blueprint.proceduralOverlays ?? [])
+        .filter((o) => o.kind === "streaming-intro" || o.kind === "streaming-profile-hud")
+        .map((o) => ({ start: o.startTimeSec, end: o.endTimeSec }));
+      const uncoveredMedia = blueprint.trackedElements.filter((el) => {
+        if (!el.isReplaceableMedia) return false;
+        if (
+          hudProcRanges.some(
+            (pr) => el.startTimeSec < pr.end - 0.1 && el.endTimeSec > pr.start + 0.1
+          )
+        ) {
+          return false;
+        }
+        const ex0 = el.x - el.widthNorm / 2;
+        const ex1 = el.x + el.widthNorm / 2;
+        const ey0 = el.y - el.heightNorm / 2;
+        const ey1 = el.y + el.heightNorm / 2;
+        return !coveredBoxes.some((mb) => {
+          if (el.endTimeSec < mb.start - 0.05 || el.startTimeSec > mb.end + 0.05) return false;
+          const ix = Math.max(0, Math.min(ex1, mb.x1) - Math.max(ex0, mb.x0));
+          const iy = Math.max(0, Math.min(ey1, mb.y1) - Math.max(ey0, mb.y0));
+          const elArea = Math.max(0.0001, el.widthNorm * el.heightNorm);
+          if ((ix * iy) / elArea > 0.45) return true;
+          return false;
+        });
+      });
+
+      uncoveredMedia.forEach((el, idx) => {
+        const sTime = Number(Math.max(0, el.startTimeSec * durationScale).toFixed(2));
+        const eTime = Number(
+          Math.min(totalDur, Math.max(sTime + 0.15, el.endTimeSec * durationScale)).toFixed(2)
+        );
+        const mediaId = safeMediaIds[(el.slotIndex ?? idx) % safeMediaIds.length];
+        const analysis = mediaAnalyses[mediaId];
+        compositionLayers.push({
+          id: `tracked-media-${el.elementId}`,
+          sourceElementId: el.elementId,
+          slotId: el.slotIndex !== undefined ? `slot-${el.slotIndex + 1}` : el.elementId,
+          kind: "media",
+          zIndex: Math.max(2, el.layerOrder),
+          startTimeSec: sTime,
+          endTimeSec: eTime,
+          widthNorm: el.widthNorm,
+          heightNorm: el.heightNorm,
+          mediaId,
+          crop: {
+            mode: analysis?.recommendedCrop?.mode === "contain-blur" ? "contain" : "cover",
+            focalX: analysis?.recommendedCrop?.focalX ?? 0.5,
+            focalY: analysis?.recommendedCrop?.focalY ?? 0.42,
+            scale: 1,
+          },
+          mask: el.maskType ?? "rounded",
+          filterPreset,
+          filterIntensity: 0.85,
+          keyframes:
+            el.motionPath.length > 0
+              ? el.motionPath.map((pt) => ({
+                  timeOffsetSec: Number(Math.max(0, (pt.timeSec - el.startTimeSec) * durationScale).toFixed(2)),
+                  x: pt.x,
+                  y: pt.y,
+                  scale: pt.scaleX,
+                  rotationDeg: pt.rotationDeg,
+                  opacity: pt.opacity,
+                  clipProgress: 1,
+                  maskWidthNorm: pt.widthNorm,
+                  maskHeightNorm: pt.heightNorm,
+                  easing: pt.easing,
+                }))
+              : [
+                  {
+                    timeOffsetSec: 0,
+                    x: el.x,
+                    y: el.y,
+                    scale: 1,
+                    rotationDeg: el.rotationDeg,
+                    opacity: el.opacity,
+                    clipProgress: 1,
+                    easing: "ease-out-cubic",
+                  },
+                ],
+        });
+      });
+    }
+  }
+
   // Heart Mosaic, Layout-Locked Slots, Progressive Collage, or Extracted Layers
   if (objects.includes("heart_mosaic") && !isMatchReference) {
     compositionLayers.push(
@@ -813,6 +1322,9 @@ export function compileBlueprintToTimeline(params: {
       ...buildLayoutLockedCompositionLayers({
         slots: blueprint.layoutLockedSlots,
         safeMediaIds,
+        hasUserMedia,
+        slotMediaMap,
+        mediaItems,
         mediaAnalyses,
         durationScale,
         totalDur,
@@ -1093,6 +1605,47 @@ export function compileBlueprintToTimeline(params: {
         },
       ],
     });
+  }
+
+  // If a profile-selection HUD is active, close the multi-card media layers at zoomStart
+  // and represent the single zoomed card independently from zoomStart..eTime.
+  const profileHud = compositionLayers.find((l) => l.kind === "streaming-profile-hud");
+  if (profileHud) {
+    const hudSpan = Math.max(0.2, profileHud.endTimeSec - profileHud.startTimeSec);
+    const zoomStart = Number((profileHud.startTimeSec + hudSpan * 0.52).toFixed(2));
+    const hudCards = compositionLayers.filter(
+      (l) =>
+        l.kind === "media" &&
+        l.startTimeSec >= profileHud.startTimeSec - 0.15 &&
+        l.endTimeSec <= profileHud.endTimeSec + 0.15
+    );
+    if (hudCards.length >= 2) {
+      for (const c of hudCards) {
+        c.endTimeSec = zoomStart;
+      }
+      const chosen = hudCards[hudCards.length - 1];
+      compositionLayers.push({
+        ...chosen,
+        id: `${chosen.id}-zoomed`,
+        startTimeSec: zoomStart,
+        endTimeSec: profileHud.endTimeSec,
+        widthNorm: 0.25,
+        heightNorm: 0.16,
+        zIndex: chosen.zIndex + 1,
+        keyframes: [
+          {
+            timeOffsetSec: 0,
+            x: 0.54,
+            y: 0.46,
+            scale: 1,
+            rotationDeg: 0,
+            opacity: 1,
+            clipProgress: 1,
+            easing: "ease-out-cubic",
+          },
+        ],
+      });
+    }
   }
 
   const targetAspectRatio = prefs.aspectRatioOverride ?? blueprint.aspectRatio;

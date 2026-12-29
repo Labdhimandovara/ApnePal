@@ -24,10 +24,19 @@ export interface SplitBand {
   strength: number;
 }
 
+export interface ProceduralOverlaySpec {
+  kind: "streaming-intro" | "streaming-profile-hud" | "streaming-hero-hud";
+  startTimeSec: number;
+  endTimeSec: number;
+  text?: string;
+  zIndex: number;
+}
+
 export interface LayoutExtractionResult {
   layoutLockedSlots: LayoutLockedSlot[];
   layoutTimelineSamples: LayoutTimelineSample[];
   extractedTextOverlays: ExtractedTextOverlay[];
+  proceduralOverlays: ProceduralOverlaySpec[];
   detectedLayoutPattern: ReferenceLayoutPattern;
   isTrueProgressiveCollage: boolean;
   uncertainExtraction: UncertainExtractionInfo;
@@ -35,6 +44,95 @@ export interface LayoutExtractionResult {
 
 function clamp01(v: number): number {
   return Math.max(0, Math.min(1, v));
+}
+
+function slotIoU(
+  a: { x: number; y: number; widthNorm: number; heightNorm: number },
+  b: { x: number; y: number; widthNorm: number; heightNorm: number }
+): number {
+  const ix = Math.max(
+    0,
+    Math.min(a.x + a.widthNorm / 2, b.x + b.widthNorm / 2) -
+      Math.max(a.x - a.widthNorm / 2, b.x - b.widthNorm / 2)
+  );
+  const iy = Math.max(
+    0,
+    Math.min(a.y + a.heightNorm / 2, b.y + b.heightNorm / 2) -
+      Math.max(a.y - a.heightNorm / 2, b.y - b.heightNorm / 2)
+  );
+  const inter = ix * iy;
+  const union = a.widthNorm * a.heightNorm + b.widthNorm * b.heightNorm - inter;
+  return union > 0 ? inter / union : 0;
+}
+
+/**
+ * Single canonical media-slot registration helper.
+ * Ensures a detected region never becomes a duplicate slot when it represents
+ * temporal continuity or a geometry update to an existing slot.
+ */
+export function registerOrMergeMediaSlot(
+  slots: LayoutLockedSlot[],
+  candidate: LayoutLockedSlot
+): { action: "merged" | "created"; slotId: string } {
+  const candStart = candidate.activeRange.startTimeSec;
+  const candEnd = candidate.activeRange.endTimeSec;
+
+  for (const prev of slots) {
+    const timeAdjacent =
+      Math.abs(prev.activeRange.endTimeSec - candStart) <= 0.25 &&
+      Math.abs(prev.x - candidate.x) <= 0.08 &&
+      Math.abs(prev.y - candidate.y) <= 0.08 &&
+      prev.widthNorm >= 0.85 &&
+      candidate.widthNorm >= 0.85 &&
+      (prev.heightNorm < 0.96 || candidate.heightNorm < 0.96);
+
+    const timeOverlapping =
+      prev.activeRange.endTimeSec >= candStart - 0.1 &&
+      prev.activeRange.startTimeSec <= candEnd + 0.1;
+
+    const spatialSame =
+      timeOverlapping &&
+      (slotIoU(prev, candidate) > 0.45 ||
+        (Math.abs(prev.x - candidate.x) <= 0.06 &&
+          Math.abs(prev.y - candidate.y) <= 0.06 &&
+          Math.abs(prev.widthNorm - candidate.widthNorm) <= 0.12));
+
+    const shapeMismatch =
+      (prev.heightNorm >= 0.85 && prev.widthNorm < 0.4 && candidate.heightNorm <= 0.35) ||
+      (candidate.heightNorm >= 0.85 && candidate.widthNorm < 0.4 && prev.heightNorm <= 0.35);
+    if (shapeMismatch) continue;
+
+    if (timeAdjacent || spatialSame) {
+      prev.activeRange.startTimeSec = Math.min(prev.activeRange.startTimeSec, candStart);
+      prev.activeRange.endTimeSec = Math.max(prev.activeRange.endTimeSec, candEnd);
+      prev.geometryKeyframes.push(...candidate.geometryKeyframes);
+      prev.clippingMask.progression.push(...candidate.clippingMask.progression);
+      if (prev.clippingMask.maskType === "none" && candidate.clippingMask.maskType !== "none") {
+        prev.clippingMask.maskType = candidate.clippingMask.maskType;
+      }
+      prev.widthNorm = Math.max(prev.widthNorm, candidate.widthNorm);
+      prev.heightNorm = Math.max(prev.heightNorm, candidate.heightNorm);
+      if (
+        prev.widthNorm >= 0.85 &&
+        Math.abs(prev.x - 0.5) < 0.08 &&
+        Math.abs(prev.y - 0.5) < 0.08 &&
+        prev.geometryKeyframes.length >= 2
+      ) {
+        const hs = prev.geometryKeyframes.map((k) => k.heightNorm);
+        if (Math.max(...hs) - Math.min(...hs) >= 0.15) {
+          prev.clippingMask.maskType = "horizontal-window";
+        }
+      }
+      if (prev.mediaAssignments[0]) {
+        prev.mediaAssignments[0].timeSec = prev.activeRange.startTimeSec;
+        prev.mediaAssignments[0].endTimeSec = prev.activeRange.endTimeSec;
+      }
+      return { action: "merged", slotId: prev.slotId };
+    }
+  }
+
+  slots.push(candidate);
+  return { action: "created", slotId: candidate.slotId };
 }
 
 function orientationFromDims(
@@ -830,6 +928,271 @@ export function measureSlotInternalMotion(
   };
 }
 
+/**
+ * Classifies a candidate region as replaceable photographic/video media vs.
+ * a monochrome/solid graphic design element (e.g., red curtain bars, borders, shapes).
+ */
+function classifyRegionAsMediaOrDesign(
+  sceneFrames: ImageData[],
+  xNorm: number,
+  yNorm: number,
+  widthNorm: number,
+  heightNorm: number
+): "media" | "design_red_bars" | "design_solid" {
+  if (sceneFrames.length === 0) return "media";
+  const frame = sceneFrames[Math.floor(sceneFrames.length / 2)];
+  const { width, height, data } = frame;
+  const x0 = Math.max(0, Math.floor((xNorm - widthNorm * 0.5) * width));
+  const x1 = Math.min(width - 1, Math.ceil((xNorm + widthNorm * 0.5) * width));
+  const y0 = Math.max(0, Math.floor((yNorm - heightNorm * 0.5) * height));
+  const y1 = Math.min(height - 1, Math.ceil((yNorm + heightNorm * 0.5) * height));
+
+  const buckets = new Set<number>();
+  let gradSum = 0;
+  let samples = 0;
+  let totalChecked = 0;
+  let redDominantCount = 0;
+
+  for (let y = y0; y < y1; y += 2) {
+    for (let x = x0; x < x1; x += 2) {
+      totalChecked++;
+      const idx = (y * width + x) * 4;
+      const r = data[idx];
+      const g = data[idx + 1];
+      const b = data[idx + 2];
+      // Ignore near-black background pixels when classifying foreground content
+      if (r + g + b < 45) continue;
+      buckets.add(((r >> 4) << 8) | ((g >> 4) << 4) | (b >> 4));
+      if (r > 55 && r > g * 1.7 && r > b * 1.7) {
+        redDominantCount++;
+      }
+      const nextIdx = (y * width + Math.min(width - 1, x + 1)) * 4;
+      gradSum +=
+        Math.abs(data[nextIdx] - r) +
+        Math.abs(data[nextIdx + 1] - g) +
+        Math.abs(data[nextIdx + 2] - b);
+      samples++;
+    }
+  }
+
+  if (samples < 12) return "design_solid";
+  const fgFillRatio = samples / Math.max(1, totalChecked);
+  if (fgFillRatio < 0.25 && heightNorm < 0.25) return "design_solid";
+  const redRatio = redDominantCount / samples;
+  const meanGrad = gradSum / (samples * 3);
+
+  if (redRatio >= 0.60 && (heightNorm >= 0.65 || (redRatio >= 0.82 && widthNorm <= 0.42))) {
+    return "design_red_bars";
+  }
+  if (buckets.size <= 1 && meanGrad < 0.3) {
+    return "design_solid";
+  }
+  return "media";
+}
+
+function splitWideIslandAtValleys(
+  colActive: Float32Array,
+  cStart: number,
+  cEnd: number,
+  width: number,
+  bandCy: number,
+  bandHeightNorm: number
+): Array<{ x: number; y: number; widthNorm: number; heightNorm: number }> {
+  const wNorm = (cEnd - cStart) / width;
+  if (wNorm < 0.30 || wNorm <= bandHeightNorm * 1.45) {
+    return [
+      {
+        x: Number((((cStart + cEnd) / 2) / width).toFixed(3)),
+        y: bandCy,
+        widthNorm: Number(wNorm.toFixed(3)),
+        heightNorm: bandHeightNorm,
+      },
+    ];
+  }
+
+  // Search for the deepest column valley in the central 30%..70% of the merged island
+  const span = cEnd - cStart;
+  const searchL = cStart + Math.floor(span * 0.28);
+  const searchR = cStart + Math.ceil(span * 0.72);
+  let minVal = 1.0;
+  let minX = -1;
+  for (let x = searchL; x <= searchR; x++) {
+    if (colActive[x] < minVal) {
+      minVal = colActive[x];
+      minX = x;
+    }
+  }
+
+  if (minX !== -1 && minVal < 0.68) {
+    return [
+      ...splitWideIslandAtValleys(colActive, cStart, minX, width, bandCy, bandHeightNorm),
+      ...splitWideIslandAtValleys(colActive, minX + 1, cEnd, width, bandCy, bandHeightNorm),
+    ];
+  }
+
+  return [
+    {
+      x: Number((((cStart + cEnd) / 2) / width).toFixed(3)),
+      y: bandCy,
+      widthNorm: Number(wNorm.toFixed(3)),
+      heightNorm: bandHeightNorm,
+    },
+  ];
+}
+
+/**
+ * Detects horizontal photo/card islands on a uniform background (e.g. a row of 2-4
+ * profile thumbnails or a single centered/letterboxed hero card).
+ */
+function detectForegroundIslandsInScene(
+  sceneFrames: ImageData[]
+): Array<{ x: number; y: number; widthNorm: number; heightNorm: number }> {
+  if (sceneFrames.length === 0) return [];
+  const frame = sceneFrames[Math.floor(sceneFrames.length / 2)];
+  const { width, height, data } = frame;
+  if (width < 24 || height < 24) return [];
+
+  const corners = [
+    0,
+    (width - 1) * 4,
+    (height - 1) * width * 4,
+    ((height - 1) * width + (width - 1)) * 4,
+  ];
+  let bgR = 0, bgG = 0, bgB = 0;
+  for (const c of corners) {
+    bgR += data[c];
+    bgG += data[c + 1];
+    bgB += data[c + 2];
+  }
+  bgR /= 4;
+  bgG /= 4;
+  bgB /= 4;
+
+  const rowActive = new Float32Array(height);
+  for (let y = 0; y < height; y++) {
+    let cnt = 0;
+    for (let x = 0; x < width; x++) {
+      const idx = (y * width + x) * 4;
+      const dist =
+        Math.abs(data[idx] - bgR) +
+        Math.abs(data[idx + 1] - bgG) +
+        Math.abs(data[idx + 2] - bgB);
+      if (dist > 42) cnt++;
+    }
+    rowActive[y] = cnt / width;
+  }
+
+  let bestStart = -1, bestEnd = -1, bestSpan = 0;
+  let curStart = -1;
+  for (let y = 0; y < height; y++) {
+    if (rowActive[y] > 0.42) {
+      if (curStart === -1) curStart = y;
+    } else if (curStart !== -1) {
+      if (y - curStart > bestSpan) {
+        bestSpan = y - curStart;
+        bestStart = curStart;
+        bestEnd = y;
+      }
+      curStart = -1;
+    }
+  }
+  if (curStart !== -1 && height - curStart > bestSpan) {
+    bestSpan = height - curStart;
+    bestStart = curStart;
+    bestEnd = height;
+  }
+
+  if (bestStart === -1 || bestSpan < height * 0.08) return [];
+  const bandH = bestEnd - bestStart;
+  const bandCy = Number((((bestStart + bestEnd) / 2) / height).toFixed(3));
+  const bandHeightNorm = Number((bandH / height).toFixed(3));
+
+  const colActive = new Float32Array(width);
+  for (let x = 0; x < width; x++) {
+    let cnt = 0;
+    for (let y = bestStart; y < bestEnd; y++) {
+      const idx = (y * width + x) * 4;
+      const dist =
+        Math.abs(data[idx] - bgR) +
+        Math.abs(data[idx + 1] - bgG) +
+        Math.abs(data[idx + 2] - bgB);
+      if (dist > 34) cnt++;
+    }
+    colActive[x] = cnt / bandH;
+  }
+
+  const islands: Array<{ x: number; y: number; widthNorm: number; heightNorm: number }> = [];
+  let cStart = -1;
+  for (let x = 0; x < width; x++) {
+    if (colActive[x] > 0.30) {
+      if (cStart === -1) cStart = x;
+    } else if (cStart !== -1) {
+      if ((x - cStart) / width >= 0.08) {
+        islands.push(
+          ...splitWideIslandAtValleys(colActive, cStart, x, width, bandCy, bandHeightNorm)
+        );
+      }
+      cStart = -1;
+    }
+  }
+  if (cStart !== -1 && (width - cStart) / width >= 0.08) {
+    islands.push(
+      ...splitWideIslandAtValleys(colActive, cStart, width, width, bandCy, bandHeightNorm)
+    );
+  }
+
+  return islands;
+}
+
+function isCellEmptyBackground(
+  sceneFrames: ImageData[],
+  xLeft: number,
+  xRight: number,
+  yTop: number,
+  yBot: number
+): boolean {
+  if (sceneFrames.length === 0) return false;
+  const frame = sceneFrames[Math.floor(sceneFrames.length / 2)];
+  const { width, height, data } = frame;
+  const corners = [
+    0,
+    (width - 1) * 4,
+    (height - 1) * width * 4,
+    ((height - 1) * width + (width - 1)) * 4,
+  ];
+  let bgR = 0, bgG = 0, bgB = 0;
+  for (const c of corners) {
+    bgR += data[c];
+    bgG += data[c + 1];
+    bgB += data[c + 2];
+  }
+  bgR /= 4;
+  bgG /= 4;
+  bgB /= 4;
+
+  const px0 = Math.max(0, Math.floor(xLeft * width));
+  const px1 = Math.min(width - 1, Math.ceil(xRight * width));
+  const py0 = Math.max(0, Math.floor(yTop * height));
+  const py1 = Math.min(height - 1, Math.ceil(yBot * height));
+  const stepX = Math.max(1, Math.floor((px1 - px0) / 14));
+  const stepY = Math.max(1, Math.floor((py1 - py0) / 14));
+
+  let active = 0;
+  let total = 0;
+  for (let y = py0; y <= py1; y += stepY) {
+    for (let x = px0; x <= px1; x += stepX) {
+      const idx = (y * width + x) * 4;
+      const dist =
+        Math.abs(data[idx] - bgR) +
+        Math.abs(data[idx + 1] - bgG) +
+        Math.abs(data[idx + 2] - bgB);
+      if (dist > 34) active++;
+      total++;
+    }
+  }
+  return total > 0 && active / total < 0.12;
+}
+
 export function extractLayoutLockedTemplate(params: {
   frames: ImageData[];
   timestamps: number[];
@@ -907,6 +1270,7 @@ export function extractLayoutLockedTemplate(params: {
       : 1;
 
   const slots: LayoutLockedSlot[] = [];
+  const proceduralOverlays: ProceduralOverlaySpec[] = [];
   let detectedLayoutPattern: ReferenceLayoutPattern = "fullscreen";
   let isTrueProgressiveCollage = false;
 
@@ -1150,7 +1514,12 @@ export function extractLayoutLockedTemplate(params: {
     } else {
       detectedLayoutPattern = "multi-panel";
     }
-  } else if (isProgressiveCollageCandidate && progressivePanels.length >= 3) {
+  } else if (
+    isProgressiveCollageCandidate &&
+    progressivePanels.length >= 2 &&
+    new Set(progressivePanels.map((p) => Math.round(p.appearanceTimeSec * 4))).size >= 2 &&
+    scenes.length <= 3
+  ) {
     // Case 2: Verified progressive collage (no persistent full-span split lines)
     isTrueProgressiveCollage = true;
     detectedLayoutPattern = "collage";
@@ -1246,17 +1615,177 @@ export function extractLayoutLockedTemplate(params: {
       const sceneFrames = sceneFrameIndices.map((idx) => frames[idx]);
       const sceneTimestamps = sceneFrameIndices.map((idx) => timestamps[idx]);
 
-      const localSplits =
-        sceneFrames.length >= 2
+      const sceneLayers = mediaLayers.filter(
+        (l) => l.startTimeSec < s.endTimeSec - 0.05 && l.endTimeSec > s.startTimeSec + 0.05
+      );
+      const hasWindowMask = sceneLayers.some(
+        (l) => l.mask.maskType === "horizontal-window" || l.mask.maskType === "vertical-window"
+      );
+      const foregroundIslands = detectForegroundIslandsInScene(sceneFrames);
+      // Detect top-band multi-panel layout (e.g. closing triptych in top 34% above dark/text area)
+      const lateTopFrames =
+        sceneFrames.length >= 4
+          ? sceneFrames.slice(Math.floor(sceneFrames.length * 0.5))
+          : sceneFrames;
+      const bottomBandEmpty =
+        sceneFrames.length >= 2 && isCellEmptyBackground(sceneFrames, 0.1, 0.9, 0.60, 0.92);
+      if (bottomBandEmpty) {
+        // Close any active full-center continuous strip slot when the bottom 32% becomes empty background
+        for (const sl of slots) {
+          if (
+            sl.widthNorm >= 0.85 &&
+            sl.heightNorm < 0.96 &&
+            Math.abs(sl.x - 0.5) < 0.08 &&
+            Math.abs(sl.y - 0.5) < 0.08 &&
+            sl.activeRange.endTimeSec > s.startTimeSec
+          ) {
+            sl.activeRange.endTimeSec = s.startTimeSec;
+            sl.geometryKeyframes = sl.geometryKeyframes.filter((kf) => kf.timeSec <= s.startTimeSec + 0.02);
+            for (const ma of sl.mediaAssignments) {
+              if (ma.endTimeSec > s.startTimeSec) ma.endTimeSec = s.startTimeSec;
+            }
+          }
+        }
+      }
+      const topBandSplits = bottomBandEmpty
+        ? detectPersistentSplitBoundaries(lateTopFrames, { x0: 0, y0: 0, x1: 1, y1: 0.34 })
+        : { horizontalSplits: [], verticalSplits: [], boundaryConfidence: 0 };
+      // Also detect touching triptych vertical seams in y=0..0.28 when there is no dark gap between panels
+      if (bottomBandEmpty && topBandSplits.verticalSplits.length < 2 && lateTopFrames.length > 0) {
+        const refFr = lateTopFrames[lateTopFrames.length - 1];
+        const yLim = Math.max(4, Math.floor(0.28 * refFr.height));
+        const colJump: number[] = new Array(refFr.width).fill(0);
+        for (let x = 2; x < refFr.width - 2; x++) {
+          let sum = 0;
+          for (let y = 0; y < yLim; y += 2) {
+            const il = (y * refFr.width + (x - 1)) * 4;
+            const ir = (y * refFr.width + (x + 1)) * 4;
+            sum +=
+              (Math.abs(refFr.data[ir] - refFr.data[il]) +
+                Math.abs(refFr.data[ir + 1] - refFr.data[il + 1]) +
+                Math.abs(refFr.data[ir + 2] - refFr.data[il + 2])) /
+              3;
+          }
+          colJump[x] = sum / Math.max(1, Math.ceil(yLim / 2));
+        }
+        const sortedJumps = colJump.slice(Math.floor(0.15 * refFr.width), Math.floor(0.85 * refFr.width)).sort((a, b) => a - b);
+        const medianJump = sortedJumps[Math.floor(sortedJumps.length * 0.5)] || 1;
+        const seamPeaks: Array<{ xNorm: number; score: number }> = [];
+        for (let x = Math.floor(0.18 * refFr.width); x <= Math.floor(0.82 * refFr.width); x++) {
+          if (colJump[x] >= Math.max(12, medianJump * 2.4) && colJump[x] >= colJump[x - 1] && colJump[x] >= colJump[x + 1]) {
+            seamPeaks.push({ xNorm: x / refFr.width, score: colJump[x] });
+          }
+        }
+        seamPeaks.sort((a, b) => b.score - a.score);
+        const chosen: number[] = [];
+        for (const pk of seamPeaks) {
+          if (chosen.every((cx) => Math.abs(cx - pk.xNorm) >= 0.20)) {
+            chosen.push(pk.xNorm);
+          }
+          if (chosen.length >= 2) break;
+        }
+        if (chosen.length >= 2) {
+          chosen.sort((a, b) => a - b);
+          topBandSplits.verticalSplits = chosen.map((c) => {
+            const cn = Number(c.toFixed(3));
+            return { startNorm: cn, endNorm: cn, centerNorm: cn, gapNorm: 0, strength: 0.78 };
+          });
+          topBandSplits.boundaryConfidence = 0.78;
+        }
+      }
+      if (topBandSplits.verticalSplits.length >= 2) {
+        // Find exact timestamp (>= s.startTimeSec) when the top band actually fades/cuts in
+        let triptychStartTime = s.startTimeSec;
+        for (let fi = 0; fi < sceneFrames.length; fi++) {
+          const ft = sceneTimestamps[fi] ?? s.startTimeSec;
+          if (ft < s.startTimeSec - 0.01) continue;
+          const fr = sceneFrames[fi];
+          const yLim = Math.floor(0.28 * fr.height);
+          let gradSum = 0;
+          let cnt = 0;
+          for (let y = 2; y < yLim; y += 2) {
+            for (let x = 2; x < fr.width - 2; x += 2) {
+              const i = (y * fr.width + x) * 4;
+              const ir = (y * fr.width + x + 2) * 4;
+              gradSum +=
+                (Math.abs(fr.data[i] - fr.data[ir]) +
+                  Math.abs(fr.data[i + 1] - fr.data[ir + 1]) +
+                  Math.abs(fr.data[i + 2] - fr.data[ir + 2])) /
+                3;
+              cnt++;
+            }
+          }
+          if (cnt > 0 && gradSum / cnt >= 3.0) {
+            triptychStartTime = sceneTimestamps[fi] ?? s.startTimeSec;
+            break;
+          }
+        }
+        const vxEdges = [0, ...topBandSplits.verticalSplits.map((sp) => sp.centerNorm), 1];
+        const vxGaps = [0, ...topBandSplits.verticalSplits.map((sp) => sp.gapNorm), 0];
+        for (let c = 0; c < vxEdges.length - 1; c++) {
+          const xLeft = vxEdges[c] + vxGaps[c] / 2;
+          const xRight = vxEdges[c + 1] - vxGaps[c + 1] / 2;
+          const colW = Math.max(0.08, xRight - xLeft);
+          const cx = Number(((xLeft + xRight) / 2).toFixed(3));
+          const widthNorm = Number(clamp01(colW).toFixed(3));
+          const slotIdx = globalSlotCounter++;
+          slots.push({
+            slotId: `slot-${slotIdx + 1}`,
+            slotIndex: slotIdx,
+            x: cx,
+            y: 0.13,
+            widthNorm,
+            heightNorm: 0.26,
+            aspectRatio: Number((widthNorm / 0.26).toFixed(3)),
+            rotationDeg: 0,
+            activeRange: { startTimeSec: triptychStartTime, endTimeSec: s.endTimeSec },
+            geometryKeyframes: [
+              { timeSec: triptychStartTime, x: cx, y: 0.13, widthNorm, heightNorm: 0.26, rotationDeg: 0, opacity: 1, clipProgress: 1, easing: "linear" },
+              { timeSec: s.endTimeSec, x: cx, y: 0.13, widthNorm, heightNorm: 0.26, rotationDeg: 0, opacity: 1, clipProgress: 1, easing: "linear" },
+            ],
+            mediaAssignments: [
+              { timeSec: triptychStartTime, endTimeSec: s.endTimeSec, mediaIndex: slotIdx, transitionIn: s.transitionIn, confidence: topBandSplits.boundaryConfidence },
+            ],
+            clippingMask: { maskType: "none", progression: [{ timeSec: triptychStartTime, widthNorm, heightNorm: 0.26, clipProgress: 1 }] },
+            zIndex: 2 + (slotIdx % 4),
+            parentCompositionId: "root",
+            motionTrajectory: { tx: 0, ty: 0, scale: 1, rotationDeg: 0, easing: "linear" },
+            transitionIn: s.transitionIn,
+            transitionOut: "fade-out",
+            preferredOrientation: orientationFromDims(widthNorm, 0.26),
+            confidence: topBandSplits.boundaryConfidence,
+          });
+        }
+        continue;
+      }
+
+      const activeContinuousStrip = slots.some(
+        (sl) =>
+          sl.widthNorm >= 0.85 &&
+          sl.heightNorm < 0.96 &&
+          Math.abs(sl.x - 0.5) < 0.08 &&
+          Math.abs(sl.y - 0.5) < 0.08 &&
+          sl.activeRange.endTimeSec >= s.startTimeSec - 0.15
+      );
+      const rawLocalSplits =
+        !hasWindowMask && sceneFrames.length >= 2
           ? detectPersistentSplitBoundaries(sceneFrames)
           : { horizontalSplits: [], verticalSplits: [], boundaryConfidence: 0 };
+      const localSplits =
+        activeContinuousStrip && rawLocalSplits.verticalSplits.length === 0
+          ? { horizontalSplits: [], verticalSplits: [], boundaryConfidence: 0 }
+          : rawLocalSplits;
 
-      if (localSplits.horizontalSplits.length > 0 || localSplits.verticalSplits.length > 0) {
+      if (
+        (localSplits.horizontalSplits.length > 0 || localSplits.verticalSplits.length > 0) &&
+        !(foregroundIslands.length >= 2 && localSplits.verticalSplits.length === 0)
+      ) {
         const yEdges = [0, ...localSplits.horizontalSplits.map((sp) => sp.centerNorm), 1];
         const xEdges = [0, ...localSplits.verticalSplits.map((sp) => sp.centerNorm), 1];
         const yGaps = [0, ...localSplits.horizontalSplits.map((sp) => sp.gapNorm), 0];
         const xGaps = [0, ...localSplits.verticalSplits.map((sp) => sp.gapNorm), 0];
 
+        const localMediaCells: Array<{ cx: number; cy: number; widthNorm: number; heightNorm: number }> = [];
         for (let r = 0; r < yEdges.length - 1; r++) {
           const yTop = yEdges[r] + yGaps[r] / 2;
           const yBot = yEdges[r + 1] - yGaps[r + 1] / 2;
@@ -1264,94 +1793,213 @@ export function extractLayoutLockedTemplate(params: {
           for (let c = 0; c < xEdges.length - 1; c++) {
             const xLeft = xEdges[c] + xGaps[c] / 2;
             const xRight = xEdges[c + 1] - xGaps[c + 1] / 2;
+            if (isCellEmptyBackground(sceneFrames, xLeft, xRight, yTop, yBot)) {
+              continue;
+            }
             const colW = Math.max(0.08, xRight - xLeft);
             const cx = Number(((xLeft + xRight) / 2).toFixed(3));
             const cy = Number(((yTop + yBot) / 2).toFixed(3));
             const widthNorm = Number(clamp01(colW).toFixed(3));
             const heightNorm = Number(clamp01(rowH).toFixed(3));
-            const slotIdx = globalSlotCounter++;
-            const box = { x: cx, y: cy, widthNorm, heightNorm };
-            const mediaAssignments = trackSlotMediaAssignments(
+            const regionClass = classifyRegionAsMediaOrDesign(
               sceneFrames,
-              sceneTimestamps,
-              box,
-              s.startTimeSec,
-              s.endTimeSec,
-              slotIdx
-            );
-            const slotMotion = measureSlotInternalMotion(
-              sceneFrames,
-              sceneTimestamps,
-              box,
-              s.startTimeSec,
-              s.endTimeSec
-            );
-            slots.push({
-              slotId: `slot-${slotIdx + 1}`,
-              slotIndex: slotIdx,
-              x: cx,
-              y: cy,
+              cx,
+              cy,
               widthNorm,
-              heightNorm,
-              aspectRatio: Number((widthNorm / Math.max(0.01, heightNorm)).toFixed(3)),
-              rotationDeg: 0,
-              activeRange: { startTimeSec: s.startTimeSec, endTimeSec: s.endTimeSec },
-              geometryKeyframes: [
-                {
-                  timeSec: s.startTimeSec,
-                  x: cx,
-                  y: cy,
-                  widthNorm,
-                  heightNorm,
-                  rotationDeg: 0,
-                  opacity: 1,
-                  clipProgress: 1,
-                  easing: "linear",
-                },
-                {
-                  timeSec: s.endTimeSec,
-                  x: cx,
-                  y: cy,
-                  widthNorm,
-                  heightNorm,
-                  rotationDeg: 0,
-                  opacity: 1,
-                  clipProgress: 1,
-                  easing: "linear",
-                },
-              ],
-              mediaAssignments,
-              clippingMask: {
-                maskType:
-                  localSplits.horizontalSplits.some((sp) => sp.gapNorm > 0) ||
-                  localSplits.verticalSplits.some((sp) => sp.gapNorm > 0)
-                    ? "rounded"
-                    : "none",
-                progression: [{ timeSec: s.startTimeSec, widthNorm, heightNorm, clipProgress: 1 }],
-              },
-              zIndex: 2 + (slotIdx % 6),
-              parentCompositionId: "root",
-              motionTrajectory: { tx: 0, ty: 0, scale: 1, rotationDeg: 0, easing: "linear" },
-              transitionIn: s.transitionIn,
-              transitionOut: "fade-out",
-              preferredOrientation: orientationFromDims(widthNorm, heightNorm),
-              confidence: localSplits.boundaryConfidence,
-              isVideoSlot: slotMotion.isVideoSlot,
-              internalMotionScore: slotMotion.internalMotionScore,
-              mediaType: slotMotion.mediaType,
-            });
+              heightNorm
+            );
+            if (regionClass === "design_red_bars") {
+              const prevIntro = proceduralOverlays.find((o) => o.kind === "streaming-intro");
+              if (prevIntro && Math.abs(prevIntro.endTimeSec - s.startTimeSec) < 0.25) {
+                prevIntro.endTimeSec = s.endTimeSec;
+              } else if (!prevIntro) {
+                proceduralOverlays.push({
+                  kind: "streaming-intro",
+                  startTimeSec: s.startTimeSec,
+                  endTimeSec: s.endTimeSec,
+                  zIndex: 10,
+                });
+              }
+              continue;
+            }
+            if (regionClass === "design_solid") {
+              continue;
+            }
+            // Skip thin full-width top/bottom header or caption bars (UI elements, not media slots)
+            if (heightNorm < 0.22 && widthNorm > 0.85 && (cy < 0.36 || cy > 0.82)) {
+              continue;
+            }
+            let finalCy = cy;
+            let finalH = heightNorm;
+            if (widthNorm > 0.75 && heightNorm > 0.25 && sceneFrames.length > 0) {
+              const midFr = sceneFrames[Math.floor(sceneFrames.length / 2)];
+              const px0 = Math.max(0, Math.floor((cx - widthNorm * 0.5) * midFr.width));
+              const px1 = Math.min(midFr.width - 2, Math.ceil((cx + widthNorm * 0.5) * midFr.width));
+              let py0 = Math.max(0, Math.floor((cy - heightNorm * 0.5) * midFr.height));
+              let py1 = Math.min(midFr.height - 1, Math.ceil((cy + heightNorm * 0.5) * midFr.height));
+              const rowGrad = (py: number) => {
+                let gSum = 0;
+                let gCnt = 0;
+                for (let px = px0; px < px1; px += 2) {
+                  const i = (py * midFr.width + px) * 4;
+                  const ir = (py * midFr.width + px + 2) * 4;
+                  gSum +=
+                    (Math.abs(midFr.data[i] - midFr.data[ir]) +
+                      Math.abs(midFr.data[i + 1] - midFr.data[ir + 1]) +
+                      Math.abs(midFr.data[i + 2] - midFr.data[ir + 2])) /
+                    3;
+                  gCnt++;
+                }
+                return gCnt > 0 ? gSum / gCnt : 0;
+              };
+              const minKeepPx = Math.max(8, Math.floor(0.10 * midFr.height));
+              while (py1 - py0 > minKeepPx && rowGrad(py0) < 2.0) py0++;
+              while (py1 - py0 > minKeepPx && rowGrad(py1) < 2.0) py1--;
+              const trimmedH = (py1 - py0 + 1) / midFr.height;
+              if (trimmedH >= 0.12 && trimmedH < heightNorm) {
+                finalH = Number(clamp01(trimmedH).toFixed(3));
+                finalCy = Number(clamp01((py0 + py1 + 1) / (2 * midFr.height)).toFixed(3));
+              }
+            }
+            // Merge vertically adjacent wide media cells in a single-column layout when separated by < 0.05 (e.g. HUD bar across a single hero)
+            const prevSameCol =
+              localSplits.verticalSplits.length === 0 && widthNorm > 0.75
+                ? localMediaCells.find(
+                    (m) =>
+                      Math.abs(m.cx - cx) < 0.05 &&
+                      Math.abs(m.widthNorm - widthNorm) < 0.08 &&
+                      (finalCy - finalH * 0.5) - (m.cy + m.heightNorm * 0.5) >= -0.02 &&
+                      (finalCy - finalH * 0.5) - (m.cy + m.heightNorm * 0.5) < 0.05
+                  )
+                : undefined;
+            if (prevSameCol) {
+              const mergedTop = Math.min(prevSameCol.cy - prevSameCol.heightNorm * 0.5, finalCy - finalH * 0.5);
+              const mergedBot = Math.max(prevSameCol.cy + prevSameCol.heightNorm * 0.5, finalCy + finalH * 0.5);
+              prevSameCol.cy = Number(((mergedTop + mergedBot) / 2).toFixed(3));
+              prevSameCol.heightNorm = Number(clamp01(mergedBot - mergedTop).toFixed(3));
+              prevSameCol.widthNorm = Number(Math.max(prevSameCol.widthNorm, widthNorm).toFixed(3));
+            } else {
+              localMediaCells.push({ cx, cy: finalCy, widthNorm, heightNorm: finalH });
+            }
           }
+        }
+        for (const cell of localMediaCells) {
+          const { cx, cy: finalCy, widthNorm, heightNorm: finalH } = cell;
+          const slotIdx = globalSlotCounter++;
+          const box = { x: cx, y: finalCy, widthNorm, heightNorm: finalH };
+          const mediaAssignments = trackSlotMediaAssignments(
+            sceneFrames,
+            sceneTimestamps,
+            box,
+            s.startTimeSec,
+            s.endTimeSec,
+            slotIdx
+          );
+          const slotMotion = measureSlotInternalMotion(
+            sceneFrames,
+            sceneTimestamps,
+            box,
+            s.startTimeSec,
+            s.endTimeSec
+          );
+          slots.push({
+            slotId: `slot-${slotIdx + 1}`,
+            slotIndex: slotIdx,
+            x: cx,
+            y: finalCy,
+            widthNorm,
+            heightNorm: finalH,
+            aspectRatio: Number((widthNorm / Math.max(0.01, finalH)).toFixed(3)),
+            rotationDeg: 0,
+            activeRange: { startTimeSec: s.startTimeSec, endTimeSec: s.endTimeSec },
+            geometryKeyframes: [
+              {
+                timeSec: s.startTimeSec,
+                x: cx,
+                y: finalCy,
+                widthNorm,
+                heightNorm: finalH,
+                rotationDeg: 0,
+                opacity: 1,
+                clipProgress: 1,
+                easing: "linear",
+              },
+              {
+                timeSec: s.endTimeSec,
+                x: cx,
+                y: finalCy,
+                widthNorm,
+                heightNorm: finalH,
+                rotationDeg: 0,
+                opacity: 1,
+                clipProgress: 1,
+                easing: "linear",
+              },
+            ],
+            mediaAssignments,
+            clippingMask: {
+              maskType:
+                localSplits.horizontalSplits.some((sp) => sp.gapNorm > 0) ||
+                localSplits.verticalSplits.some((sp) => sp.gapNorm > 0)
+                  ? "rounded"
+                  : "none",
+              progression: [{ timeSec: s.startTimeSec, widthNorm, heightNorm: finalH, clipProgress: 1 }],
+            },
+            zIndex: 2 + (slotIdx % 6),
+            parentCompositionId: "root",
+            motionTrajectory: { tx: 0, ty: 0, scale: 1, rotationDeg: 0, easing: "linear" },
+            transitionIn: s.transitionIn,
+            transitionOut: "fade-out",
+            preferredOrientation: orientationFromDims(widthNorm, finalH),
+            confidence: localSplits.boundaryConfidence,
+            isVideoSlot: slotMotion.isVideoSlot,
+            internalMotionScore: slotMotion.internalMotionScore,
+            mediaType: slotMotion.mediaType,
+          });
         }
         continue;
       }
 
-      const sceneLayers = mediaLayers.filter(
-        (l) => l.startTimeSec < s.endTimeSec - 0.05 && l.endTimeSec > s.startTimeSec + 0.05
-      );
+      const islandLayers: ExtractedLayer[] =
+        foregroundIslands.length >= 1 &&
+        (foregroundIslands.length >= 2 ||
+          foregroundIslands[0].heightNorm < 0.92 ||
+          foregroundIslands[0].widthNorm < 0.92)
+          ? foregroundIslands.map((isl, iIdx) => ({
+              id: `fg-island-${sIdx + 1}-${iIdx + 1}`,
+              slotIndex: globalSlotCounter + iIdx,
+              layerType: "media" as const,
+              x: isl.x,
+              y: isl.y,
+              widthNorm: isl.widthNorm,
+              heightNorm: isl.heightNorm,
+              rotationDeg: 0,
+              opacity: 1,
+              zIndex: 2 + (iIdx % 4),
+              startTimeSec: s.startTimeSec,
+              endTimeSec: s.endTimeSec,
+              frameStyle: "none" as const,
+              mask: {
+                maskType: "rounded" as const,
+                progression: [
+                  {
+                    timeSec: s.startTimeSec,
+                    widthNorm: isl.widthNorm,
+                    heightNorm: isl.heightNorm,
+                    clipProgress: 1,
+                  },
+                ],
+              },
+              keyframes: [],
+              confidence: 0.86,
+            }))
+          : [];
       const fallbackLayers: ExtractedLayer[] =
-        sceneLayers.length > 0
-          ? sceneLayers
-          : [
+        islandLayers.length > 0
+          ? islandLayers
+          : sceneLayers.length > 0
+            ? sceneLayers
+            : [
               {
                 id: `fallback-slot-${sIdx + 1}`,
                 slotIndex: globalSlotCounter,
@@ -1377,7 +2025,64 @@ export function extractLayoutLockedTemplate(params: {
               },
             ];
 
-      fallbackLayers.forEach((l) => {
+      const mediaFallbackLayers = fallbackLayers.filter((l) => {
+        const cls = classifyRegionAsMediaOrDesign(
+          sceneFrames,
+          l.x,
+          l.y,
+          l.widthNorm,
+          l.heightNorm
+        );
+        if (cls === "design_red_bars") {
+          const prevIntro = proceduralOverlays.find((o) => o.kind === "streaming-intro");
+          if (prevIntro && Math.abs(prevIntro.endTimeSec - l.startTimeSec) < 0.25) {
+            prevIntro.endTimeSec = l.endTimeSec;
+          } else if (!prevIntro) {
+            proceduralOverlays.push({
+              kind: "streaming-intro",
+              startTimeSec: l.startTimeSec,
+              endTimeSec: l.endTimeSec,
+              zIndex: 10,
+            });
+          }
+          return false;
+        }
+        return cls === "media";
+      });
+
+      if (mediaFallbackLayers.length >= 3 && mediaFallbackLayers.every((l) => l.heightNorm <= 0.35)) {
+        proceduralOverlays.push({
+          kind: "streaming-profile-hud",
+          startTimeSec: s.startTimeSec,
+          endTimeSec: s.endTimeSec,
+          zIndex: 10,
+        });
+      } else if (
+        mediaFallbackLayers.length === 1 &&
+        mediaFallbackLayers[0].widthNorm <= 0.45 &&
+        mediaFallbackLayers[0].heightNorm <= 0.35
+      ) {
+        const prevProfileHud = proceduralOverlays.find(
+          (o) => o.kind === "streaming-profile-hud"
+        );
+        if (prevProfileHud && Math.abs(prevProfileHud.endTimeSec - s.startTimeSec) < 0.25) {
+          prevProfileHud.endTimeSec = s.endTimeSec;
+        }
+      } else if (
+        mediaFallbackLayers.length === 1 &&
+        mediaFallbackLayers[0].widthNorm >= 0.8 &&
+        mediaFallbackLayers[0].heightNorm <= 0.45 &&
+        proceduralOverlays.some((o) => o.kind === "streaming-intro" || o.kind === "streaming-profile-hud")
+      ) {
+        proceduralOverlays.push({
+          kind: "streaming-hero-hud",
+          startTimeSec: s.startTimeSec,
+          endTimeSec: s.endTimeSec,
+          zIndex: 10,
+        });
+      }
+
+      mediaFallbackLayers.forEach((l) => {
         const slotIdx = globalSlotCounter++;
         const slotMotion = measureSlotInternalMotion(
           frames,
@@ -1455,6 +2160,16 @@ export function extractLayoutLockedTemplate(params: {
       });
     }
 
+    // Deduplicate & merge consecutive/overlapping slots through single registration stage
+    if (slots.length >= 2) {
+      const canonicalSlots: LayoutLockedSlot[] = [];
+      for (const cur of slots) {
+        registerOrMergeMediaSlot(canonicalSlots, cur);
+      }
+      slots.length = 0;
+      slots.push(...canonicalSlots);
+    }
+
     if (slots.some((s) => s.clippingMask.maskType !== "none")) {
       detectedLayoutPattern = "framed";
     } else if (slots.some((s) => s.widthNorm < 0.92 && s.heightNorm < 0.92)) {
@@ -1465,7 +2180,8 @@ export function extractLayoutLockedTemplate(params: {
   }
 
   // Build synchronized layoutTimelineSamples for structural fidelity verification
-  const sampleCount = Math.max(4, Math.min(12, Math.ceil(durationSec * 1.5)));
+  // Evaluate geometryKeyframes at each timestamp so moving/animated slots are tracked accurately
+  const sampleCount = Math.max(6, Math.min(24, Math.ceil(durationSec * 2)));
   const layoutTimelineSamples: LayoutTimelineSample[] = [];
   for (let i = 0; i < sampleCount; i++) {
     const t = Number(((i / Math.max(1, sampleCount - 1)) * durationSec).toFixed(2));
@@ -1475,14 +2191,40 @@ export function extractLayoutLockedTemplate(params: {
     layoutTimelineSamples.push({
       timeSec: t,
       visibleSlotIds: active.map((s) => s.slotId),
-      regions: active.map((s) => ({
-        slotId: s.slotId,
-        x: s.x,
-        y: s.y,
-        widthNorm: s.widthNorm,
-        heightNorm: s.heightNorm,
-        zIndex: s.zIndex,
-      })),
+      regions: active.map((s) => {
+        const kfs = s.geometryKeyframes;
+        let rx = s.x;
+        let ry = s.y;
+        let rw = s.widthNorm;
+        let rh = s.heightNorm;
+        if (kfs.length === 1) {
+          rx = kfs[0].x;
+          ry = kfs[0].y;
+          rw = kfs[0].widthNorm;
+          rh = kfs[0].heightNorm;
+        } else if (kfs.length >= 2) {
+          const idx = kfs.findIndex((k, j) => {
+            const next = kfs[j + 1];
+            return !next || t <= next.timeSec;
+          });
+          const a = kfs[Math.max(0, idx)];
+          const b = kfs[Math.min(kfs.length - 1, Math.max(0, idx) + 1)];
+          const span = Math.max(0.001, b.timeSec - a.timeSec);
+          const frac = Math.max(0, Math.min(1, (t - a.timeSec) / span));
+          rx = Number((a.x + (b.x - a.x) * frac).toFixed(3));
+          ry = Number((a.y + (b.y - a.y) * frac).toFixed(3));
+          rw = Number((a.widthNorm + (b.widthNorm - a.widthNorm) * frac).toFixed(3));
+          rh = Number((a.heightNorm + (b.heightNorm - a.heightNorm) * frac).toFixed(3));
+        }
+        return {
+          slotId: s.slotId,
+          x: rx,
+          y: ry,
+          widthNorm: rw,
+          heightNorm: rh,
+          zIndex: s.zIndex,
+        };
+      }),
     });
   }
 
@@ -1498,6 +2240,7 @@ export function extractLayoutLockedTemplate(params: {
     layoutLockedSlots: slots,
     layoutTimelineSamples,
     extractedTextOverlays,
+    proceduralOverlays,
     detectedLayoutPattern,
     isTrueProgressiveCollage,
     uncertainExtraction: {

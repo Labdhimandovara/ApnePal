@@ -109,6 +109,9 @@ export function revokeReferenceAttachment(
   attachment: ReferenceAttachment | null
 ): void {
   if (!attachment) return;
+  if (typeof URL === "undefined" || typeof URL.revokeObjectURL !== "function") {
+    return;
+  }
   for (const url of attachment.previewUrls) {
     if (url.startsWith("blob:")) {
       URL.revokeObjectURL(url);

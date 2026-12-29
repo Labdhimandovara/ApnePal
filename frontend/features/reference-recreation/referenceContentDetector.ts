@@ -200,12 +200,28 @@ export function detectReferenceContentRegion(
   const widthNorm = Number(activeWidthNorm.toFixed(3));
   const heightNorm = Number(activeHeightNorm.toFixed(3));
 
+  // Verify that excluded top/bottom margins actually contain stationary UI chrome / status bar
+  // rather than pure dark negative space of a native 9:16 composition.
+  let maxMarginLum = 0;
+  let minMarginLum = 255;
+  for (let y = 0; y < bestStart; y++) {
+    if (rowLum[y] > maxMarginLum) maxMarginLum = rowLum[y];
+    if (rowLum[y] < minMarginLum) minMarginLum = rowLum[y];
+  }
+  for (let y = bestEnd + 1; y < h; y++) {
+    if (rowLum[y] > maxMarginLum) maxMarginLum = rowLum[y];
+    if (rowLum[y] < minMarginLum) minMarginLum = rowLum[y];
+  }
+  const hasStaticChromeInMargins = maxMarginLum > 26 || maxMarginLum - minMarginLum > 14;
+
   // Detect stationary UI / letterbox / pillarbox outside active band
   const hasTopLetterboxOrStatus = yNorm > 0.12;
   const hasBottomLetterboxOrUI = yNorm + heightNorm < 0.84;
   const hasPillarbox = activeWidthNorm < 0.78 && (xNorm > 0.08 || xNorm + widthNorm < 0.92);
   const isPortraitScreenRec =
-    isPortrait && (activeHeightNorm < 0.72 || (hasTopLetterboxOrStatus && hasBottomLetterboxOrUI));
+    isPortrait &&
+    hasStaticChromeInMargins &&
+    (activeHeightNorm < 0.72 || (hasTopLetterboxOrStatus && hasBottomLetterboxOrUI));
   const isLetterboxedOrScreenRec = isPortraitScreenRec || hasPillarbox;
 
   if (!isLetterboxedOrScreenRec) {

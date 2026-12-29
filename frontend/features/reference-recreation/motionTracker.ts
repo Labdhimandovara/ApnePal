@@ -226,3 +226,121 @@ export function summarizeSegmentTrajectory(
     vectors,
   };
 }
+
+export interface ElementBoxNorm {
+  x: number;
+  y: number;
+  widthNorm: number;
+  heightNorm: number;
+}
+
+export interface ElementMotionSample {
+  timestampSec: number;
+  dx: number;
+  dy: number;
+  scaleDelta: number;
+  rotationDegDelta: number;
+  opacityEst: number;
+  confidence: number;
+}
+
+/**
+ * Tracks local block motion inside a specific normalized element bounding box
+ * between two consecutive frames, avoiding global-frame background washout.
+ */
+export function trackElementMotion(
+  prev: ImageData,
+  curr: ImageData,
+  box: ElementBoxNorm,
+  timestampSec: number
+): ElementMotionSample {
+  const { width: w, height: h, data: d1 } = prev;
+  const d2 = curr.data;
+  if (w < 16 || h < 16 || d1.length !== d2.length) {
+    return {
+      timestampSec,
+      dx: 0,
+      dy: 0,
+      scaleDelta: 0,
+      rotationDegDelta: 0,
+      opacityEst: 1,
+      confidence: 0.2,
+    };
+  }
+
+  const x0 = Math.max(2, Math.floor((box.x - box.widthNorm / 2) * w));
+  const x1 = Math.min(w - 2, Math.ceil((box.x + box.widthNorm / 2) * w));
+  const y0 = Math.max(2, Math.floor((box.y - box.heightNorm / 2) * h));
+  const y1 = Math.min(h - 2, Math.ceil((box.y + box.heightNorm / 2) * h));
+  const bw = x1 - x0;
+  const bh = y1 - y0;
+
+  if (bw < 6 || bh < 6) {
+    return {
+      timestampSec,
+      dx: 0,
+      dy: 0,
+      scaleDelta: 0,
+      rotationDegDelta: 0,
+      opacityEst: 1,
+      confidence: 0.25,
+    };
+  }
+
+  const searchR = Math.max(2, Math.min(6, Math.floor(Math.min(bw, bh) * 0.15)));
+  const stepX = Math.max(1, Math.floor(bw / 10));
+  const stepY = Math.max(1, Math.floor(bh / 10));
+
+  let bestDx = 0;
+  let bestDy = 0;
+  let bestSad = Infinity;
+  let lum1Sum = 0;
+  let lum2Sum = 0;
+  let sampleCnt = 0;
+
+  for (let py = y0 + searchR; py < y1 - searchR; py += stepY) {
+    for (let px = x0 + searchR; px < x1 - searchR; px += stepX) {
+      const i1 = (py * w + px) * 4;
+      lum1Sum += 0.299 * d1[i1] + 0.587 * d1[i1 + 1] + 0.114 * d1[i1 + 2];
+      lum2Sum += 0.299 * d2[i1] + 0.587 * d2[i1 + 1] + 0.114 * d2[i1 + 2];
+      sampleCnt++;
+    }
+  }
+
+  for (let dy = -searchR; dy <= searchR; dy++) {
+    for (let dx = -searchR; dx <= searchR; dx++) {
+      let sad = 0;
+      for (let py = y0 + searchR; py < y1 - searchR; py += stepY) {
+        for (let px = x0 + searchR; px < x1 - searchR; px += stepX) {
+          const i1 = (py * w + px) * 4;
+          const i2 = ((py + dy) * w + (px + dx)) * 4;
+          sad +=
+            Math.abs(d1[i1] - d2[i2]) +
+            Math.abs(d1[i1 + 1] - d2[i2 + 1]) +
+            Math.abs(d1[i1 + 2] - d2[i2 + 2]);
+        }
+      }
+      if (sad < bestSad) {
+        bestSad = sad;
+        bestDx = dx;
+        bestDy = dy;
+      }
+    }
+  }
+
+  const meanLum1 = sampleCnt > 0 ? lum1Sum / sampleCnt : 128;
+  const meanLum2 = sampleCnt > 0 ? lum2Sum / sampleCnt : 128;
+  const opacityEst = Number(
+    Math.max(0.1, Math.min(1, meanLum2 / Math.max(24, meanLum1))).toFixed(2)
+  );
+
+  return {
+    timestampSec,
+    dx: Number((bestDx / w).toFixed(4)),
+    dy: Number((bestDy / h).toFixed(4)),
+    scaleDelta: 0,
+    rotationDegDelta: 0,
+    opacityEst,
+    confidence: Number(Math.min(0.92, 0.45 + sampleCnt * 0.01).toFixed(2)),
+  };
+}

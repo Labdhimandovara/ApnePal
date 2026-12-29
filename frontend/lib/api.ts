@@ -56,7 +56,6 @@ export const ARCHIVED_TEMPLATE_IDS = new Set([
   "storybook-scrapbook",
   "torn-memories",
   "nocturne-collage",
-  "beige-grid",
 ]);
 
 export const TOP_PRIORITY_TEMPLATE_IDS = [
@@ -64,6 +63,7 @@ export const TOP_PRIORITY_TEMPLATE_IDS = [
   "camera-rewind",
   "recap-collage-2027",
   "corridor-2027",
+  "beige-grid",
   "tunnel-2026",
   "life-in-slices",
   "this-is-your-sign",

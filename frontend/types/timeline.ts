@@ -132,6 +132,10 @@ export interface CompositionKeyframe {
 
 export interface CompositionLayer {
   id: string;
+  /** Traceable link to the upstream Visual Element ID */
+  sourceElementId?: string;
+  /** Traceable link to the Replaceable Media Slot ID (only for replaceable media) */
+  slotId?: string;
   kind:
     | "background"
     | "media"
@@ -180,6 +184,19 @@ export interface CompositionLayer {
   stationeryTheme?: StationeryTheme;
   textStyle?: SceneTextStyle;
   keyframes: CompositionKeyframe[];
+  /** Independently identifiable child elements exposed by composite/procedural layers */
+  childElements?: Array<{
+    id: string;
+    kind: "media" | "text" | "shape" | "ui";
+    x: number;
+    y: number;
+    widthNorm: number;
+    heightNorm: number;
+    zIndex: number;
+    startTimeSec: number;
+    endTimeSec: number;
+    keyframes?: CompositionKeyframe[];
+  }>;
 }
 
 export interface SceneLayer {

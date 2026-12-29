@@ -17,7 +17,8 @@ export default async function CreatePage({ searchParams }: CreatePageProps) {
   const initialMethod: CreationMethod | undefined =
     rawMethod === "template" ||
     rawMethod === "describe" ||
-    rawMethod === "trending"
+    rawMethod === "trending" ||
+    rawMethod === "reference"
       ? rawMethod
       : undefined;
 

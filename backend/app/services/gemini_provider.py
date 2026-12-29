@@ -115,9 +115,10 @@ def interpret_edit_with_gemini(
 def analyze_reference_frames_with_gemini(
     keyframes_base64: list[str],
     user_prompt: str = "",
+    keyframe_timestamps_sec: list[float] | None = None,
 ) -> ReferenceUnderstandResponse:
     """
-    Optional multimodal semantic understanding of up to 4 reference keyframes.
+    Optional multimodal semantic understanding of up to 10 chronological reference keyframes.
     Never logs or stores keyframes; falls back cleanly if Gemini is disabled or errors.
     """
     if not settings.is_gemini_ready or not keyframes_base64:
@@ -128,22 +129,43 @@ def analyze_reference_frames_with_gemini(
 
     import base64
 
+    max_frames = max(1, min(10, settings.max_reference_keyframes))
+    if keyframe_timestamps_sec and len(keyframe_timestamps_sec) == len(keyframes_base64):
+        paired = sorted(
+            zip(keyframe_timestamps_sec, keyframes_base64),
+            key=lambda item: item[0],
+        )
+        ordered_pairs = paired[:max_frames]
+        ordered_timestamps = [t for t, _ in ordered_pairs]
+        ordered_frames = [f for _, f in ordered_pairs]
+    else:
+        ordered_frames = keyframes_base64[:max_frames]
+        ordered_timestamps = []
+
     try:
         client = genai.Client(api_key=settings.gemini_api_key)
+        ts_note = (
+            f" Keyframe timestamps (sec): {ordered_timestamps}."
+            if ordered_timestamps
+            else ""
+        )
         parts: list[Any] = [
-            "Inspect these reference video keyframes in chronological order. Identify: "
+            "Inspect these chronological reference video keyframes (up to 10). Identify: "
             "1) creative objects (cassette_player, digital_camera, film_strip, polaroid_frame, "
             "envelope_letter, newspaper, heart_mosaic, milestone_number), "
             "2) overall layout_hint (fullscreen, split-screen, multi-panel, photo-grid, polaroid, "
             "heart-mosaic, film-strip, framed, editorial, collage), "
-            "3) camera_movement (static, pan, zoom, parallax, scroll), "
-            "4) scene_hints (each scene's start_ratio, end_ratio, layout_type, slot_count, motion_type, "
-            "transition_type, has_video_motion), "
-            "5) typography_hints (text_summary, region, alignment, style, animation), and "
-            "6) any complex unsupported 3D/particle/liquify effects. "
+            "3) camera_movement (static, pan, zoom, parallax, scroll) and overall editing_pace (slow, medium, fast, rapid), "
+            "4) color_palette (up to 5 hex colors), visual_treatment, and storytelling_structure, "
+            "5) scene_hints (start_ratio, end_ratio, layout_type, slot_count, motion_type, transition_type, "
+            "has_video_motion, visual_description, zoom_pan_behavior, overlapping_elements, editing_pace), "
+            "6) typography_hints (text_summary, region, alignment, style, animation), and "
+            "7) unsupported_effects that a 2D Canvas renderer cannot reproduce. "
+            "Use only standard layout/transition names and never invent unsupported renderer animation IDs."
+            f"{ts_note} "
             f"User request: {user_prompt or 'Match this video style.'}"
         ]
-        for b64 in keyframes_base64[:4]:
+        for b64 in ordered_frames:
             clean = b64.split(",", 1)[-1]
             parts.append(
                 types.Part.from_bytes(
@@ -165,6 +187,7 @@ def analyze_reference_frames_with_gemini(
             raise ValueError("Empty multimodal response.")
         parsed = ReferenceUnderstandResponse.model_validate_json(response.text)
         parsed.used_gemini = True
+        parsed.keyframes_analyzed = len(ordered_frames)
         return parsed
     except Exception:
         return ReferenceUnderstandResponse(

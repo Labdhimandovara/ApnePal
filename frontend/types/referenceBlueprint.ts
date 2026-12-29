@@ -105,6 +105,169 @@ export interface ReferenceFidelityReport {
   framePixelIoU?: number;
   frameEdgeOverlap?: number;
   evaluationMode?: "blueprint" | "rendered-frames";
+  /** Temporal analysis & element-level fidelity metrics */
+  sceneBoundaryErrorSec?: number;
+  elementPositionError?: number;
+  elementSizeError?: number;
+  elementTimingErrorSec?: number;
+  motionTrajectoryError?: number;
+  visualSimilarity?: number;
+  unsupportedElements?: Array<{
+    elementId: string;
+    kind: string;
+    reason: string;
+    confidence: number;
+  }>;
+  /** Full-frame composition completeness metrics */
+  missingElementCount?: number;
+  spuriousElementCount?: number;
+  compositionCompletenessScore?: number;
+  backgroundColorError?: number;
+  missingRegions?: Array<{
+    timestampSec: number;
+    x: number;
+    y: number;
+    widthNorm: number;
+    heightNorm: number;
+  }>;
+  /** Separate per-dimension independent validation scores (0..1) */
+  elementDetectionScore?: number;
+  elementPositionSizeScore?: number;
+  timingAccuracyScore?: number;
+  geometryInterpolationScore?: number;
+  layerOrderOverlapScore?: number;
+  duplicateDetectionCount?: number;
+  unresolvedIdentityConflicts?: number;
+  rawDetectionCount?: number;
+  uniqueVisualElementCount?: number;
+  slotCreationReasons?: Array<{
+    slotId: string;
+    reason: string;
+    startTimeSec: number;
+    endTimeSec: number;
+  }>;
+  timestampDiagnostics?: Array<{
+    timeSec: number;
+    groundTruthVisualElements: number;
+    detectedVisualElements: number;
+    replaceableMediaSlots: number;
+    renderingLayers: number;
+    matchedIdentities: string[];
+    unmatchedElements: string[];
+    duplicateOrConflictingIdentities: string[];
+    mismatchReasons: string[];
+  }>;
+}
+
+export interface TemporalPrecisionInfo {
+  sourceFps: number | null;
+  isVariableFrameRate: boolean;
+  precisionMode: "source-frame" | "estimated";
+  meanSeekJitterSec: number;
+  sampledTimestampsSec: number[];
+  adaptiveRefinementCount: number;
+}
+
+export interface TemporalTransitionDetail {
+  type: ReferenceTransitionType;
+  startTimeSec: number;
+  endTimeSec: number;
+  durationSec: number;
+  overlapStartSec?: number;
+  overlapEndSec?: number;
+  direction?: "left" | "right" | "up" | "down" | "in" | "out";
+  easing: EasingFunctionName;
+  confidence: number;
+}
+
+export type TrackedElementKind =
+  | "media"
+  | "text"
+  | "background"
+  | "shape"
+  | "ui"
+  | "object"
+  | "procedural";
+
+export interface TrackedElementMotionPoint {
+  timeSec: number;
+  x: number;
+  y: number;
+  widthNorm: number;
+  heightNorm: number;
+  scaleX: number;
+  scaleY: number;
+  rotationDeg: number;
+  opacity: number;
+  easing: EasingFunctionName;
+}
+
+export interface TrackedElementAnimation {
+  type: "none" | "fade" | "slide" | "zoom" | "wipe" | "pop" | "rotate";
+  startTimeSec: number;
+  endTimeSec: number;
+  durationSec: number;
+  easing: EasingFunctionName;
+  params: {
+    dx?: number;
+    dy?: number;
+    fromScale?: number;
+    toScale?: number;
+    fromOpacity?: number;
+    toOpacity?: number;
+    fromRotationDeg?: number;
+    toRotationDeg?: number;
+  };
+}
+
+export interface TrackedElement {
+  elementId: string;
+  kind: TrackedElementKind;
+  isReplaceableMedia: boolean;
+  slotIndex?: number;
+  startTimeSec: number;
+  endTimeSec: number;
+  durationSec: number;
+  x: number;
+  y: number;
+  widthNorm: number;
+  heightNorm: number;
+  layerOrder: number;
+  opacity: number;
+  scale: number;
+  rotationDeg: number;
+  motionPath: TrackedElementMotionPoint[];
+  entryAnimation: TrackedElementAnimation;
+  exitAnimation: TrackedElementAnimation;
+  dominantColor?: string;
+  textHint?: string;
+  maskType?: LayerMaskType;
+  confidence: number;
+  supported: boolean;
+  unsupportedReason?: string;
+}
+
+export interface FrameLayoutReconstruction {
+  timestampSec: number;
+  precision: "source-frame" | "estimated";
+  background: {
+    color: string;
+    isGradient: boolean;
+  };
+  visibleElements: Array<{
+    elementId: string;
+    kind: TrackedElementKind;
+    x: number;
+    y: number;
+    widthNorm: number;
+    heightNorm: number;
+    layerOrder: number;
+    opacity: number;
+    scale: number;
+    rotationDeg: number;
+    clipped: boolean;
+    maskType: LayerMaskType;
+  }>;
 }
 
 export interface LayoutSlotEvent {
@@ -248,6 +411,8 @@ export interface ReferenceSceneSegment {
   durationSec: number;
   transitionIn: ReferenceTransitionType;
   transitionConfidence: number; // 0..1
+  transitionDetail?: TemporalTransitionDetail;
+  overlappingWithPrevSec?: number;
   motionType: PhotoAnimationType;
   motionIntensity: number; // 0.5..2.0
   layoutPattern: ReferenceLayoutPattern;
@@ -384,6 +549,13 @@ export interface CreativeStyleBlueprint {
   selectedSegmentEndSec?: number;
   uncertainExtraction?: UncertainExtractionInfo;
   /** Reference Reconstruction 2.0 hybrid validation & refinement tracking */
+  proceduralOverlays?: Array<{
+    kind: "streaming-intro" | "streaming-profile-hud" | "streaming-hero-hud";
+    startTimeSec: number;
+    endTimeSec: number;
+    text?: string;
+    zIndex: number;
+  }>;
   hybridValidationSummary?: {
     usedMultimodal: boolean;
     cvConfirmedScenes: number;
@@ -391,6 +563,10 @@ export interface CreativeStyleBlueprint {
     notes: string;
   };
   refinementIterations?: number;
+  /** Temporal reverse-engineering extensions */
+  temporalPrecision?: TemporalPrecisionInfo;
+  trackedElements?: TrackedElement[];
+  frameLayouts?: FrameLayoutReconstruction[];
 }
 
 export interface RecreationPreferences {

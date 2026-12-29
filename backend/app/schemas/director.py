@@ -150,7 +150,8 @@ class ReferenceUnderstandRequest(BaseModel):
     """Consent-gated multimodal reference analysis request (zero user photos)."""
 
     consent_granted: bool = False
-    keyframes_base64: list[str] = Field(default_factory=list, max_length=4)
+    keyframes_base64: list[str] = Field(default_factory=list, max_length=10)
+    keyframe_timestamps_sec: list[float] = Field(default_factory=list, max_length=10)
     user_prompt: str = Field(default="", max_length=400)
 
 
@@ -164,6 +165,10 @@ class ReferenceSceneHint(BaseModel):
     motion_type: str = Field(default="gentle-zoom")
     transition_type: str = Field(default="cross-dissolve")
     has_video_motion: bool = False
+    visual_description: str = Field(default="", max_length=240)
+    zoom_pan_behavior: str = Field(default="", max_length=120)
+    overlapping_elements: list[str] = Field(default_factory=list)
+    editing_pace: Literal["slow", "medium", "fast", "rapid"] = "medium"
 
 
 class ReferenceTypographyHint(BaseModel):
@@ -185,5 +190,10 @@ class ReferenceUnderstandResponse(BaseModel):
     creative_notes: str = ""
     unsupported_effects: list[str] = Field(default_factory=list)
     camera_movement: str = "static"
+    editing_pace: Literal["slow", "medium", "fast", "rapid"] = "medium"
+    color_palette: list[str] = Field(default_factory=list)
+    visual_treatment: str = Field(default="", max_length=160)
+    storytelling_structure: list[str] = Field(default_factory=list)
+    keyframes_analyzed: int = Field(default=0, ge=0, le=10)
     scene_hints: list[ReferenceSceneHint] = Field(default_factory=list)
     typography_hints: list[ReferenceTypographyHint] = Field(default_factory=list)

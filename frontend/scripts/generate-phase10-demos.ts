@@ -39,13 +39,31 @@ const CURATED_DIR = path.join(FRONTEND_DIR, "public", "samples", "curated");
 const TEMPLATE_THEME_MAP: Record<string, string> = {
   "flash-recap": "flash-recap",
   "sunlit-days": "sunlit-days",
+  "summer-evening": "sunlit-days",
+  "life-in-365": "travel-dump",
   "vows-trio": "vows-trio",
+  "date-calendar": "couple-anniversary",
   "noir-editorial": "noir-editorial",
   "polaroid-dump": "travel-dump",
   "beige-grid": "beige-minimal",
   "storybook-scrapbook": "storybook",
   "rolling-stack": "rolling-stack",
   "nocturne-collage": "nocturne",
+  "corridor-2027": "nocturne",
+};
+
+const CURATED_OFFSET_MAP: Record<string, number> = {
+  "now-streaming": 0,
+  "camera-rewind": 10,
+  "recap-collage-2027": 20,
+  "tunnel-2026": 30,
+  "life-in-slices": 40,
+  "this-is-your-sign": 50,
+  "lyric-story": 6,
+  "memory-orbit": 16,
+  "polaroid-flip": 26,
+  "year-in-grid": 36,
+  "bw-to-color-grid": 46,
 };
 
 async function loadThemeMedia(themeFolder: string, idPrefix: string): Promise<{
@@ -64,10 +82,8 @@ async function loadThemeMedia(themeFolder: string, idPrefix: string): Promise<{
     .filter((f) => /\.(jpe?g|png|webp)$/i.test(f))
     .sort();
   if (dir === CURATED_DIR) {
-    // Deterministic slice per template so each curated template gets unique photos
-    let hash = 0;
-    for (let c = 0; c < idPrefix.length; c++) hash = (hash * 31 + idPrefix.charCodeAt(c)) % files.length;
-    const rotated = [...files.slice(hash), ...files.slice(0, hash)];
+    const startIdx = (CURATED_OFFSET_MAP[idPrefix] ?? 0) % Math.max(1, files.length);
+    const rotated = [...files.slice(startIdx), ...files.slice(0, startIdx)];
     files = rotated.slice(0, 12);
   }
 
@@ -139,6 +155,7 @@ async function main() {
   const allTargetIds = [
     "recap-collage-2027",
     "corridor-2027",
+    "beige-grid",
     "now-streaming",
     "year-in-grid",
     "camera-rewind",

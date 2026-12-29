@@ -43,12 +43,11 @@ import {
   buildSmartCompositionPlan,
 } from "@/features/media-analysis/smartCompositionPlanner";
 import { compileBlueprintToTimeline } from "@/features/reference-recreation/referenceCompiler";
-import { sharedReferenceAnalysisEngine } from "@/features/reference-recreation/referenceAnalysisEngine";
+import { ReferenceRecreatePanel } from "@/features/reference-recreation/ReferenceRecreatePanel";
 import {
-  revokeReferenceAttachment,
-  validateReferenceFiles,
-  type ReferenceAttachment,
-} from "@/features/reference-recreation/referenceValidation";
+  getDetectedSlotsFromBlueprint,
+  ReferenceSlotFiller,
+} from "@/features/reference-recreation/ReferenceSlotFiller";
 import { analyzeLocalAudioUrl } from "@/features/music/audioAnalysisEngine";
 import type {
   DuplicateGroup,
@@ -199,60 +198,8 @@ export function CreationWizard({
   });
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
-  const refFileInputRef = useRef<HTMLInputElement | null>(null);
-  const [refAttachment, setRefAttachment] = useState<ReferenceAttachment | null>(null);
-  const [refAnalyzing, setRefAnalyzing] = useState(false);
-  const [refProgress, setRefProgress] = useState(0);
-  const [refStage, setRefStage] = useState("");
-  const [refError, setRefError] = useState<string | null>(null);
   const [localBlueprint, setLocalBlueprint] = useState<typeof session extends { referenceBlueprint?: infer B } ? B : any>(session?.referenceBlueprint ?? null);
-
-  const handleReferenceSelected = async (files: FileList | null) => {
-    if (!files || files.length === 0) return;
-    const res = validateReferenceFiles(files);
-    if (!res.valid) {
-      setRefError(res.error || "Please upload a valid MP4, WebM, MOV video or screenshots.");
-      return;
-    }
-    setRefError(null);
-    if (refAttachment) revokeReferenceAttachment(refAttachment);
-    const attachment: ReferenceAttachment = {
-      id: `ref-${Date.now()}`,
-      sourceType: res.sourceType,
-      files: res.acceptedFiles,
-      previewUrls: res.acceptedFiles.map((f) => URL.createObjectURL(f)),
-      label: res.acceptedFiles[0]?.name || "Reference video",
-    };
-    setRefAttachment(attachment);
-    setRefAnalyzing(true);
-    setRefProgress(8);
-    setRefStage("Reading reference video frames...");
-    try {
-      const blueprint = await sharedReferenceAnalysisEngine.analyzeAttachment(attachment, {
-        onProgress: (p: { progress: number; message: string }) => {
-          setRefProgress(Math.round(p.progress * 100));
-          setRefStage(p.message);
-        },
-      });
-      const finalBp = {
-        ...blueprint,
-        recreationMode: blueprint.recreationMode || ("match_reference" as const),
-      };
-      setLocalBlueprint(finalBp);
-      session?.setReferenceBlueprint(finalBp);
-      setRefProgress(100);
-      setRefStage("Layout & clips extracted!");
-    } catch (err) {
-      setRefError(
-        err instanceof Error
-          ? err.message
-          : "Could not extract reference video. Please try another MP4 or WebM."
-      );
-    } finally {
-      setRefAnalyzing(false);
-      if (refFileInputRef.current) refFileInputRef.current.value = "";
-    }
-  };
+  const [slotMediaMap, setSlotMediaMap] = useState<Record<string, string>>({});
   const editSectionRef = useRef<HTMLDivElement | null>(null);
   const exportSectionRef = useRef<HTMLDivElement | null>(null);
   const directorSectionRef = useRef<HTMLDivElement | null>(null);
@@ -479,6 +426,112 @@ export function CreationWizard({
         fileInputRef.current.value = "";
       }
     }
+  };
+
+  const buildReferenceTimeline = (
+    bp: NonNullable<typeof localBlueprint>,
+    items: LocalMediaItem[],
+    slotMap: Record<string, string>,
+    existing?: typeof history extends { present: infer P } | null ? P : never
+  ) => {
+    const compiled = compileBlueprintToTimeline({
+      blueprint: bp,
+      mediaIds: items.map((m) => m.id),
+      mediaItems: items,
+      mediaAnalyses,
+      slotMediaMap: Object.keys(slotMap).length > 0 ? slotMap : undefined,
+      occasionId: selectedOccasionId || selectedTemplate?.occasion || "custom",
+      videoTitle: existing?.videoTitle ?? (storyNote.trim() || undefined),
+      preferences: session?.recreationPrefs,
+    });
+    if (!existing) return compiled;
+    return {
+      ...compiled,
+      filterPreset: existing.filterPreset,
+      filterIntensity: existing.filterIntensity,
+      music: existing.music,
+    };
+  };
+
+  const enrichUploadedMedia = async (
+    fileList: FileList | null
+  ): Promise<LocalMediaItem[]> => {
+    if (!fileList || fileList.length === 0) return [];
+    const { validItems, errors } = validateAndCreateLocalMedia(
+      fileList,
+      photos.length
+    );
+    setUploadErrors(errors);
+    if (validItems.length === 0) return [];
+    return Promise.all(
+      validItems.map(async (item) => {
+        if (item.mediaType !== "video") return item;
+        try {
+          const [dur, thumb] = await Promise.all([
+            readVideoDuration(item.previewUrl),
+            extractVideoThumbnail(item.previewUrl),
+          ]);
+          return {
+            ...item,
+            durationSec: dur ?? undefined,
+            trimEndSec: dur ? Math.min(dur, 10) : undefined,
+            thumbnailUrl: thumb ?? undefined,
+          };
+        } catch {
+          return item;
+        }
+      })
+    );
+  };
+
+  const handleReferenceBulkUpload = async (fileList: FileList | null) => {
+    const activeBp = localBlueprint ?? session?.referenceBlueprint ?? null;
+    if (!activeBp) return;
+    const enriched = await enrichUploadedMedia(fileList);
+    if (enriched.length === 0) return;
+
+    const nextPhotos = [...photos, ...enriched];
+    const detectedSlots = getDetectedSlotsFromBlueprint(activeBp);
+    const nextMap = { ...slotMediaMap };
+    let addedIdx = 0;
+    for (const slot of detectedSlots) {
+      if (!nextMap[slot.slotId] && addedIdx < enriched.length) {
+        nextMap[slot.slotId] = enriched[addedIdx].id;
+        addedIdx++;
+      }
+    }
+    setPhotos(nextPhotos);
+    setSlotMediaMap(nextMap);
+    const updated = buildReferenceTimeline(activeBp, nextPhotos, nextMap, history?.present);
+    setHistory({ past: [], present: updated, future: [] });
+  };
+
+  const handleReferenceSlotUpload = async (
+    slotId: string,
+    fileList: FileList | null
+  ) => {
+    const activeBp = localBlueprint ?? session?.referenceBlueprint ?? null;
+    if (!activeBp) return;
+    const enriched = await enrichUploadedMedia(fileList);
+    if (enriched.length === 0) return;
+
+    const chosen = enriched[0];
+    const nextPhotos = [...photos, ...enriched];
+    const nextMap = { ...slotMediaMap, [slotId]: chosen.id };
+    setPhotos(nextPhotos);
+    setSlotMediaMap(nextMap);
+    const updated = buildReferenceTimeline(activeBp, nextPhotos, nextMap, history?.present);
+    setHistory({ past: [], present: updated, future: [] });
+  };
+
+  const handleReferenceSlotClear = (slotId: string) => {
+    const activeBp = localBlueprint ?? session?.referenceBlueprint ?? null;
+    if (!activeBp) return;
+    const nextMap = { ...slotMediaMap };
+    delete nextMap[slotId];
+    setSlotMediaMap(nextMap);
+    const updated = buildReferenceTimeline(activeBp, photos, nextMap, history?.present);
+    setHistory({ past: [], present: updated, future: [] });
   };
 
   const handleRemovePhoto = (id: string) => {
@@ -834,85 +887,30 @@ export function CreationWizard({
                 : "Choose your video style"}
           </h1>
           {method === "reference" ? (
-            <div className="mt-6 space-y-5 rounded-3xl border border-[#B9A5D2]/60 bg-white p-5 shadow-xs sm:p-7">
-              <div>
-                <h2 className="font-editorial text-2xl font-semibold text-[#392C49]">
-                  Upload any reference video
-                </h2>
-                <p className="mt-1 text-sm text-[#5B4B63] sm:text-base">
-                  We extract the scenes, layout slots, timing, and cuts directly in your browser—then fill them with your own photos and clips.
-                </p>
-              </div>
-
-              <div className="rounded-2xl border-2 border-dashed border-[#70518F]/40 bg-[#FAF6EF] p-6 text-center">
-                <input
-                  ref={refFileInputRef}
-                  id="reference-video-upload"
-                  type="file"
-                  accept="video/*,.mp4,.mov,.webm,image/*"
-                  multiple
-                  onChange={(e) => handleReferenceSelected(e.target.files)}
-                  className="sr-only"
-                />
-                <label
-                  htmlFor="reference-video-upload"
-                  className="inline-flex min-h-[48px] cursor-pointer items-center justify-center gap-2 rounded-2xl bg-[#70518F] px-6 py-2.5 text-sm font-semibold text-white hover:bg-[#392C49] sm:text-base"
-                >
-                  <Upload className="h-4 w-4" aria-hidden="true" />
-                  <span>{refAnalyzing ? "Extracting..." : "Upload Reference Video"}</span>
-                </label>
-                <p className="mt-2 text-xs text-[#5B4B63]">
-                  MP4, MOV, WebM (up to 60s) · Processed privately on your device
-                </p>
-              </div>
-
-              {refAnalyzing && (
-                <div className="rounded-2xl bg-[#E8DFF3]/35 p-4">
-                  <div className="flex items-center justify-between text-sm font-semibold text-[#392C49]">
-                    <span>{refStage || "Analyzing reference..."}</span>
-                    <span>{refProgress}%</span>
-                  </div>
-                  <div className="mt-2 h-2.5 w-full overflow-hidden rounded-full bg-[#E8DFF3]">
-                    <div
-                      className="h-full rounded-full bg-[#70518F] transition-all"
-                      style={{ width: `${refProgress}%` }}
-                    />
-                  </div>
-                </div>
-              )}
-
-              {refError && (
-                <div role="alert" className="rounded-2xl border border-[#70518F]/40 bg-[#E8DFF3]/40 p-4 text-sm text-[#392C49]">
-                  {refError}
-                </div>
-              )}
-
-              {session?.referenceBlueprint && !refAnalyzing && (
-                <div className="rounded-2xl border border-[#70518F]/40 bg-[#E8DFF3]/25 p-4 sm:p-5">
-                  <div className="flex flex-wrap items-center justify-between gap-3">
-                    <div>
-                      <p className="text-xs font-semibold uppercase tracking-wide text-[#70518F]">
-                        Reference Extracted
-                      </p>
-                      <p className="font-editorial text-xl font-semibold text-[#392C49]">
-                        {session.referenceBlueprint.scenes.length} clips · {session.referenceBlueprint.referenceDurationSec.toFixed(1)}s · {session.referenceBlueprint.aspectRatio}
-                      </p>
-                      <p className="mt-0.5 text-xs text-[#5B4B63]">
-                        Layout: {session.referenceBlueprint.layoutPatterns.join(", ")} · {session.referenceBlueprint.layoutLockedSlots?.length ?? session.referenceBlueprint.scenes.length} media slots
-                      </p>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => setStep("photos")}
-                      className="inline-flex min-h-[48px] items-center gap-2 rounded-2xl bg-[#70518F] px-6 py-2.5 text-sm font-semibold text-white hover:bg-[#392C49]"
-                    >
-                      <span>Add Your Photos &amp; Clips</span>
-                      <ArrowRight className="h-4 w-4" aria-hidden="true" />
-                    </button>
-                  </div>
-                </div>
-              )}
-            </div>
+            <ReferenceRecreatePanel
+              blueprint={localBlueprint ?? session?.referenceBlueprint ?? null}
+              onBlueprintExtracted={(bp) => {
+                setLocalBlueprint(bp);
+                session?.setReferenceBlueprint(bp);
+                if (!bp) {
+                  setSlotMediaMap({});
+                  return;
+                }
+                const detectedSlots = getDetectedSlotsFromBlueprint(bp);
+                const initialMap: Record<string, string> = {};
+                detectedSlots.forEach((slot, idx) => {
+                  if (photos[idx]) {
+                    initialMap[slot.slotId] = photos[idx].id;
+                  }
+                });
+                setSlotMediaMap(initialMap);
+                const draftTimeline = buildReferenceTimeline(bp, photos, initialMap);
+                setHistory({ past: [], present: draftTimeline, future: [] });
+                setShowQuickEdit(false);
+                setStep("studio");
+              }}
+              onContinueToMedia={() => setStep("studio")}
+            />
           ) : (
           <>
           <p className="mt-3 text-lg text-[#5B4B63]">
@@ -1307,13 +1305,16 @@ export function CreationWizard({
                   </div>
                 )}
 
-                {selectedTemplate.id === "date-calendar" && (
+                {(selectedTemplate.id === "date-calendar" ||
+                  selectedTemplate.id === "memory-orbit") && (
                   <div>
                     <label
                       htmlFor="wiz-special-date"
                       className="block text-sm font-medium text-[#302536]"
                     >
-                      Select Special Date (Full Calendar)
+                      {selectedTemplate.id === "memory-orbit"
+                        ? "Select Photo Album Date"
+                        : "Select Special Date (Full Calendar)"}
                     </label>
                     <input
                       id="wiz-special-date"
@@ -1737,6 +1738,16 @@ export function CreationWizard({
                   <span>Download</span>
                 </button>
               </div>
+                          {(localBlueprint ?? session?.referenceBlueprint) && (
+                <ReferenceSlotFiller
+                  blueprint={(localBlueprint ?? session?.referenceBlueprint)!}
+                  photos={photos}
+                  slotMediaMap={slotMediaMap}
+                  onUploadBulk={handleReferenceBulkUpload}
+                  onUploadForSlot={handleReferenceSlotUpload}
+                  onClearSlot={handleReferenceSlotClear}
+                />
+              )}
             </div>
 
             <div className="space-y-4 rounded-3xl border border-[#B9A5D2]/40 bg-white p-5 shadow-xs">

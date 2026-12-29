@@ -4,6 +4,7 @@ import type {
   ProceduralObjectType,
   ReferenceLayoutPattern,
   ReferenceMediaSlot,
+  TrackedElementKind,
 } from "@/types/referenceBlueprint";
 import type { LayerFrameStyle } from "@/types/timeline";
 
@@ -526,4 +527,369 @@ export function extractSceneLayers(params: {
         : "fullscreen";
 
   return { layers, slots, objects, layoutPattern: inferredLayout };
+}
+
+export interface FrameElementDetection {
+  kind: TrackedElementKind;
+  isReplaceableMedia: boolean;
+  x: number;
+  y: number;
+  widthNorm: number;
+  heightNorm: number;
+  layerOrder: number;
+  opacity: number;
+  dominantColor: string;
+  confidence: number;
+}
+
+export interface FrameElementsSnapshot {
+  timestampSec: number;
+  backgroundColor: string;
+  elements: FrameElementDetection[];
+}
+
+function toHexColor(r: number, g: number, b: number): string {
+  const c = (v: number) => Math.max(0, Math.min(255, Math.round(v)));
+  return (
+    "#" +
+    [c(r), c(g), c(b)]
+      .map((v) => v.toString(16).padStart(2, "0"))
+      .join("")
+      .toUpperCase()
+  );
+}
+
+/**
+ * Segments a single frame into independent visual elements (media, text,
+ * decorative shapes, UI elements, animated objects) without merging adjacent
+ * distinct regions, and separates background from foreground.
+ */
+export function extractFrameElements(
+  frame: ImageData,
+  timestampSec: number,
+  prevFrame?: ImageData
+): FrameElementsSnapshot {
+  const { width: w, height: h, data } = frame;
+  if (w < 16 || h < 16) {
+    return { timestampSec, backgroundColor: "#000000", elements: [] };
+  }
+
+  // Estimate smooth background color from outer border ring
+  const borderSamples: Array<[number, number, number]> = [];
+  for (let i = 0; i < 12; i++) {
+    const bx = Math.min(w - 1, Math.floor(((i + 0.5) / 12) * w));
+    const topIdx = bx * 4;
+    const botIdx = ((h - 1) * w + bx) * 4;
+    borderSamples.push([data[topIdx], data[topIdx + 1], data[topIdx + 2]]);
+    borderSamples.push([data[botIdx], data[botIdx + 1], data[botIdx + 2]]);
+  }
+  const sortedR = borderSamples.map((s) => s[0]).sort((a, b) => a - b);
+  const sortedG = borderSamples.map((s) => s[1]).sort((a, b) => a - b);
+  const sortedB = borderSamples.map((s) => s[2]).sort((a, b) => a - b);
+  const mid = Math.floor(borderSamples.length / 2);
+  const bgR = sortedR[mid];
+  const bgG = sortedG[mid];
+  const bgB = sortedB[mid];
+  const backgroundColor = toHexColor(bgR, bgG, bgB);
+
+  const COLS = Math.min(72, Math.max(24, Math.round(w / 4)));
+  const ROWS = Math.min(96, Math.max(24, Math.round(h / 4)));
+  const cellW = w / COLS;
+  const cellH = h / ROWS;
+
+  const cellR = new Float32Array(ROWS * COLS);
+  const cellG = new Float32Array(ROWS * COLS);
+  const cellB = new Float32Array(ROWS * COLS);
+  const cellLum = new Float32Array(ROWS * COLS);
+  const cellVar = new Float32Array(ROWS * COLS);
+  const cellFg = new Uint8Array(ROWS * COLS);
+  const cellMoving = new Uint8Array(ROWS * COLS);
+
+  let fgCount = 0;
+  for (let gy = 0; gy < ROWS; gy++) {
+    const y0 = Math.floor(gy * cellH);
+    const y1 = Math.min(h, Math.ceil((gy + 1) * cellH));
+    for (let gx = 0; gx < COLS; gx++) {
+      const x0 = Math.floor(gx * cellW);
+      const x1 = Math.min(w, Math.ceil((gx + 1) * cellW));
+      let rSum = 0, gSum = 0, bSum = 0, lumSum = 0, lumSq = 0, motionSum = 0, cnt = 0;
+      for (let y = y0; y < y1; y++) {
+        for (let x = x0; x < x1; x++) {
+          const idx = (y * w + x) * 4;
+          const r = data[idx];
+          const g = data[idx + 1];
+          const b = data[idx + 2];
+          const lum = 0.299 * r + 0.587 * g + 0.114 * b;
+          rSum += r;
+          gSum += g;
+          bSum += b;
+          lumSum += lum;
+          lumSq += lum * lum;
+          if (prevFrame && prevFrame.data.length === data.length) {
+            motionSum +=
+              (Math.abs(r - prevFrame.data[idx]) +
+                Math.abs(g - prevFrame.data[idx + 1]) +
+                Math.abs(b - prevFrame.data[idx + 2])) /
+              3;
+          }
+          cnt++;
+        }
+      }
+      const cIdx = gy * COLS + gx;
+      const mr = rSum / Math.max(1, cnt);
+      const mg = gSum / Math.max(1, cnt);
+      const mb = bSum / Math.max(1, cnt);
+      const mLum = lumSum / Math.max(1, cnt);
+      const std = Math.sqrt(Math.max(0, lumSq / Math.max(1, cnt) - mLum * mLum));
+      cellR[cIdx] = mr;
+      cellG[cIdx] = mg;
+      cellB[cIdx] = mb;
+      cellLum[cIdx] = mLum;
+      cellVar[cIdx] = std;
+
+      if (motionSum / Math.max(1, cnt) > 14) {
+        cellMoving[cIdx] = 1;
+      }
+    }
+  }
+
+  // Vignette-invariant foreground classification:
+  // Smooth radial vignettes have very low internal variance (std < 5) and low
+  // cell-to-cell gradient, whereas real photos/cards/text/bars have high variance,
+  // strong local edge contrast, or high color distance from the border.
+  for (let gy = 0; gy < ROWS; gy++) {
+    for (let gx = 0; gx < COLS; gx++) {
+      const cIdx = gy * COLS + gx;
+      const mr = cellR[cIdx];
+      const mg = cellG[cIdx];
+      const mb = cellB[cIdx];
+      const std = cellVar[cIdx];
+      const bgDist = (Math.abs(mr - bgR) + Math.abs(mg - bgG) + Math.abs(mb - bgB)) / 3;
+      const chroma = Math.max(mr, mg, mb) - Math.min(mr, mg, mb);
+
+      let maxNeighborDiff = 0;
+      if (gx > 0) maxNeighborDiff = Math.max(maxNeighborDiff, Math.abs(cellLum[cIdx] - cellLum[cIdx - 1]));
+      if (gx + 1 < COLS) maxNeighborDiff = Math.max(maxNeighborDiff, Math.abs(cellLum[cIdx] - cellLum[cIdx + 1]));
+      if (gy > 0) maxNeighborDiff = Math.max(maxNeighborDiff, Math.abs(cellLum[cIdx] - cellLum[cIdx - COLS]));
+      if (gy + 1 < ROWS) maxNeighborDiff = Math.max(maxNeighborDiff, Math.abs(cellLum[cIdx] - cellLum[cIdx + COLS]));
+
+      const isTextured = std >= 9;
+      const isSharpEdge = maxNeighborDiff >= 12;
+      const isDistinctColor = bgDist >= 28 || (bgDist >= 18 && chroma >= 22);
+
+      if (isTextured || isSharpEdge || isDistinctColor) {
+        cellFg[cIdx] = 1;
+        fgCount++;
+      }
+    }
+  }
+
+  // If almost the entire frame differs from the corner color (fullscreen media),
+  // avoid treating the whole screen as a single giant foreground blob unless we
+  // also check for strong internal seam barriers.
+  const totalCells = ROWS * COLS;
+  const fgRatio = fgCount / totalCells;
+  const visited = new Uint8Array(totalCells);
+  const elements: FrameElementDetection[] = [];
+
+  if (fgRatio > 0.9) {
+    // Fullscreen media base element + check for high-contrast UI/text/moving overlays
+    elements.push({
+      kind: "media",
+      isReplaceableMedia: true,
+      x: 0.5,
+      y: 0.5,
+      widthNorm: 1,
+      heightNorm: 1,
+      layerOrder: 1,
+      opacity: 1,
+      dominantColor: toHexColor(
+        cellR[Math.floor(totalCells / 2)],
+        cellG[Math.floor(totalCells / 2)],
+        cellB[Math.floor(totalCells / 2)]
+      ),
+      confidence: 0.85,
+    });
+    return { timestampSec, backgroundColor, elements };
+  }
+
+  // Connected-component clustering with color/edge barrier so two close elements do not merge
+  for (let sy = 0; sy < ROWS; sy++) {
+    for (let sx = 0; sx < COLS; sx++) {
+      const startIdx = sy * COLS + sx;
+      if (!cellFg[startIdx] || visited[startIdx]) continue;
+
+      const queue: number[] = [startIdx];
+      visited[startIdx] = 1;
+      const cells: number[] = [];
+
+      while (queue.length > 0) {
+        const curr = queue.shift()!;
+        cells.push(curr);
+        const cx = curr % COLS;
+        const cy = Math.floor(curr / COLS);
+
+        const neighbors = [
+          cx + 1 < COLS ? curr + 1 : -1,
+          cx - 1 >= 0 ? curr - 1 : -1,
+          cy + 1 < ROWS ? curr + COLS : -1,
+          cy - 1 >= 0 ? curr - COLS : -1,
+        ];
+
+        for (const nIdx of neighbors) {
+          if (nIdx < 0 || !cellFg[nIdx] || visited[nIdx]) continue;
+          // Edge/color barrier: prevent merging two distinct adjacent elements
+          const colorJump =
+            (Math.abs(cellR[curr] - cellR[nIdx]) +
+              Math.abs(cellG[curr] - cellG[nIdx]) +
+              Math.abs(cellB[curr] - cellB[nIdx])) /
+            3;
+          const bothUniformDifferent =
+            cellVar[curr] < 14 && cellVar[nIdx] < 14 && colorJump > 32;
+          const motionMismatch =
+            prevFrame && cellMoving[curr] !== cellMoving[nIdx] && colorJump > 26;
+          if (bothUniformDifferent || motionMismatch) continue;
+
+          visited[nIdx] = 1;
+          queue.push(nIdx);
+        }
+      }
+
+      if (cells.length < 2) continue;
+
+      let minX = COLS, maxX = 0, minY = ROWS, maxY = 0;
+      let rSum = 0, gSum = 0, bSum = 0, varSum = 0;
+      for (const c of cells) {
+        const gx = c % COLS;
+        const gy = Math.floor(c / COLS);
+        if (gx < minX) minX = gx;
+        if (gx > maxX) maxX = gx;
+        if (gy < minY) minY = gy;
+        if (gy > maxY) maxY = gy;
+        rSum += cellR[c];
+        gSum += cellG[c];
+        bSum += cellB[c];
+        varSum += cellVar[c];
+      }
+
+      const x0 = minX / COLS;
+      const x1 = (maxX + 1) / COLS;
+      const y0 = minY / ROWS;
+      const y1 = (maxY + 1) / ROWS;
+      const widthNorm = Number(Math.max(0.03, x1 - x0).toFixed(3));
+      const heightNorm = Number(Math.max(0.02, y1 - y0).toFixed(3));
+      const areaNorm = widthNorm * heightNorm;
+      if (areaNorm < 0.004) continue;
+
+      const cx = Number(((x0 + x1) / 2).toFixed(3));
+      const cy = Number(((y0 + y1) / 2).toFixed(3));
+      const meanVar = varSum / cells.length;
+      const mr = rSum / cells.length;
+      const mg = gSum / cells.length;
+      const mb = bSum / cells.length;
+
+      // Classify element kind without misclassifying decorative shapes/text as replaceable media
+      let kind: TrackedElementKind = "shape";
+      let isReplaceableMedia = false;
+
+      const isThinBar = widthNorm < 0.06 || heightNorm < 0.045;
+      const isTextLike =
+        heightNorm <= 0.22 &&
+        widthNorm >= 0.14 &&
+        widthNorm / Math.max(0.01, heightNorm) >= 2.1 &&
+        meanVar >= 14;
+      const isUiLike =
+        areaNorm < 0.09 &&
+        (cy < 0.16 || cy > 0.84) &&
+        meanVar < 26;
+      const isPhotoLike =
+        areaNorm >= 0.018 &&
+        !isThinBar &&
+        meanVar >= 12 &&
+        widthNorm >= 0.12 &&
+        heightNorm >= 0.09;
+
+      if (isPhotoLike) {
+        // Check if this wide media region actually contains multiple side-by-side cards separated by true dark/uniform background gutters
+        const boxWCells = maxX - minX + 1;
+        const boxHCells = maxY - minY + 1;
+        const splitCols: number[] = [];
+        if (widthNorm >= 0.48 && boxWCells >= 14 && boxHCells >= 5) {
+          for (let gx = minX + 3; gx <= maxX - 3; gx++) {
+            let gutterLike = 0;
+            for (let gy = minY; gy <= maxY; gy++) {
+              const ci = gy * COLS + gx;
+              const dBg = (Math.abs(cellR[ci] - bgR) + Math.abs(cellG[ci] - bgG) + Math.abs(cellB[ci] - bgB)) / 3;
+              if (dBg < 14 && cellVar[ci] < 7) gutterLike++;
+            }
+            if (gutterLike / boxHCells >= 0.85) {
+              if (splitCols.length === 0 || gx - splitCols[splitCols.length - 1] >= 5) {
+                splitCols.push(gx);
+              }
+            }
+          }
+        }
+        if (splitCols.length >= 1) {
+          const edges = [minX, ...splitCols, maxX + 1];
+          for (let s = 0; s < edges.length - 1; s++) {
+            const sx0 = edges[s] + (s > 0 ? 1 : 0);
+            const sx1 = edges[s + 1];
+            if (sx1 - sx0 < 3) continue;
+            const sw = Number(((sx1 - sx0) / COLS).toFixed(3));
+            const scx = Number(((sx0 + sx1) / (2 * COLS)).toFixed(3));
+            const isCard = sw >= 0.12 && heightNorm >= 0.09;
+            elements.push({
+              kind: isCard ? "media" : "shape",
+              isReplaceableMedia: isCard,
+              x: scx,
+              y: cy,
+              widthNorm: sw,
+              heightNorm,
+              layerOrder: isCard ? 2 : 10,
+              opacity: 1,
+              dominantColor: toHexColor(mr, mg, mb),
+              confidence: isCard ? 0.84 : 0.65,
+            });
+          }
+          continue;
+        }
+        kind = "media";
+        isReplaceableMedia = true;
+      } else if (isTextLike) {
+        kind = "text";
+      } else if (isUiLike) {
+        kind = "ui";
+      } else if (meanVar < 12 || isThinBar) {
+        kind = "shape";
+      } else {
+        kind = "object";
+      }
+
+      elements.push({
+        kind,
+        isReplaceableMedia,
+        x: cx,
+        y: cy,
+        widthNorm,
+        heightNorm,
+        layerOrder: kind === "media" ? 2 : kind === "shape" ? 4 : 6,
+        opacity: 1,
+        dominantColor: toHexColor(mr, mg, mb),
+        confidence: Number(Math.min(0.95, 0.62 + Math.min(0.3, areaNorm * 0.8)).toFixed(2)),
+      });
+    }
+  }
+
+  // Assign deterministic layerOrder (larger media behind smaller overlays/text)
+  elements.sort((a, b) => b.widthNorm * b.heightNorm - a.widthNorm * a.heightNorm);
+  elements.forEach((el, idx) => {
+    el.layerOrder =
+      el.kind === "media"
+        ? 2 + idx
+        : el.kind === "shape"
+          ? 10 + idx
+          : 15 + idx;
+  });
+
+  return { timestampSec, backgroundColor, elements };
 }

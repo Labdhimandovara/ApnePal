@@ -149,6 +149,47 @@ export async function seekVideosForTime(
   }
 }
 
+function drawPlaceholderSlot(
+  ctx: CanvasRenderingContext2D,
+  left: number,
+  top: number,
+  boxW: number,
+  boxH: number,
+  mediaId: string
+): void {
+  const isVideo = mediaId.includes("video");
+  const numMatch = mediaId.match(/(\d+)$/);
+  const slotNum = numMatch ? numMatch[1] : "1";
+  const label = isVideo ? `Clip ${slotNum}` : `Photo ${slotNum}`;
+
+  ctx.save();
+  const grad = ctx.createLinearGradient(left, top, left + boxW, top + boxH);
+  grad.addColorStop(0, "#E8DFF3");
+  grad.addColorStop(1, "#FAF6EF");
+  ctx.fillStyle = grad;
+  ctx.fillRect(left, top, boxW, boxH);
+
+  const inset = Math.max(4, Math.min(boxW, boxH) * 0.04);
+  ctx.strokeStyle = "rgba(112, 81, 143, 0.45)";
+  ctx.lineWidth = Math.max(1.5, Math.min(boxW, boxH) * 0.008);
+  ctx.setLineDash([8, 6]);
+  ctx.strokeRect(
+    left + inset,
+    top + inset,
+    Math.max(8, boxW - inset * 2),
+    Math.max(8, boxH - inset * 2)
+  );
+  ctx.setLineDash([]);
+
+  const fontSize = Math.max(14, Math.min(28, Math.round(Math.min(boxW, boxH) * 0.11)));
+  ctx.fillStyle = "#392C49";
+  ctx.font = `600 ${fontSize}px system-ui, -apple-system, sans-serif`;
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillText(label, left + boxW * 0.5, top + boxH * 0.5);
+  ctx.restore();
+}
+
 function drawImageCover(
   ctx: CanvasRenderingContext2D,
   img: MediaElement,
@@ -589,7 +630,8 @@ function renderCompositionLayers(
           layer.blendMode === "normal" ? "source-over" : layer.blendMode;
       }
       const el = images.get(layer.mediaId);
-      if (!el) {
+      const isPlaceholder = !el && layer.mediaId.startsWith("placeholder-");
+      if (!el && !isPlaceholder) {
         ctx.restore();
         continue;
       }
@@ -709,17 +751,19 @@ function renderCompositionLayers(
         const sCx = vanX + Math.cos(midA) * midR;
         const sCy = vanY + Math.sin(midA) * midR;
         const patch = Math.max(baseOuter - baseInner, midR * stepRad) * 1.25;
-        drawImageCover(
-          ctx,
-          el,
-          sCx - patch * 0.5,
-          sCy - patch * 0.5,
-          patch,
-          patch,
-          layer.crop?.focalX ?? 0.5,
-          layer.crop?.focalY ?? 0.42,
-          1.0
-        );
+        if (el) {
+          drawImageCover(
+            ctx,
+            el,
+            sCx - patch * 0.5,
+            sCy - patch * 0.5,
+            patch,
+            patch,
+            layer.crop?.focalX ?? 0.5,
+            layer.crop?.focalY ?? 0.42,
+            1.0
+          );
+        }
         // Strong 3D tunnel depth darkening receding into the center vanishing point
         const depthShade = [0.74, 0.54, 0.36, 0.20, 0.08, 0][rIdx] ?? 0;
         if (depthShade > 0) {
@@ -737,14 +781,14 @@ function renderCompositionLayers(
 
       if (layer.id.startsWith("dc-wedge-")) {
         const wIdx = Math.max(0, Math.min(4, Number(layer.id.replace("dc-wedge-", "")) - 1));
-        const arcCx = width * 0.14 - width * 0.5;
-        const arcCy = height * 0.43 - height * 0.5;
-        const rInner = width * 0.34;
-        const rOuter = width * 0.88;
-        const totalDeg = 96;
+        const arcCx = width * 0.11 - width * 0.5;
+        const arcCy = height * 0.44 - height * 0.5;
+        const rInner = width * 0.28;
+        const rOuter = width * 0.96;
+        const totalDeg = 104;
         const stepDeg = totalDeg / 5;
-        const a0 = ((-92 + wIdx * stepDeg) * Math.PI) / 180;
-        const a1 = ((-92 + (wIdx + 1) * stepDeg) * Math.PI) / 180;
+        const a0 = ((-96 + wIdx * stepDeg) * Math.PI) / 180;
+        const a1 = ((-96 + (wIdx + 1) * stepDeg) * Math.PI) / 180;
         const buildWedge = () => {
           ctx.beginPath();
           ctx.arc(arcCx, arcCy, rOuter, a0, a1, false);
@@ -759,17 +803,19 @@ function renderCompositionLayers(
         const wCx = arcCx + Math.cos(midA) * midR;
         const wCy = arcCy + Math.sin(midA) * midR;
         const patchSize = (rOuter - rInner) * 1.18;
-        drawImageCover(
-          ctx,
-          el,
-          wCx - patchSize * 0.5,
-          wCy - patchSize * 0.5,
-          patchSize,
-          patchSize,
-          layer.crop?.focalX ?? 0.5,
-          layer.crop?.focalY ?? 0.38,
-          layer.crop?.scale ?? 1.0
-        );
+        if (el) {
+          drawImageCover(
+            ctx,
+            el,
+            wCx - patchSize * 0.5,
+            wCy - patchSize * 0.5,
+            patchSize,
+            patchSize,
+            layer.crop?.focalX ?? 0.5,
+            layer.crop?.focalY ?? 0.38,
+            layer.crop?.scale ?? 1.0
+          );
+        }
         ctx.restore();
         buildWedge();
         ctx.strokeStyle = "#FFFFFF";
@@ -838,7 +884,9 @@ function renderCompositionLayers(
         ctx.filter = filterStr;
       }
 
-      if (layer.crop?.mode === "contain" && !layer.id.startsWith("stream-")) {
+      if (!el) {
+        drawPlaceholderSlot(ctx, left, top, boxW, boxH, layer.mediaId);
+      } else if (layer.crop?.mode === "contain" && !layer.id.startsWith("stream-")) {
         drawImageContainWithBlur(
           ctx,
           el,

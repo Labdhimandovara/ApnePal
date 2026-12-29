@@ -53,30 +53,57 @@ const ALLOWED_TRANSITIONS: Set<ReferenceTransitionType> = new Set([
 
 /**
  * Consent-gated optional call to backend Gemini multimodal reference understanding.
- * Personal replacement photos/videos are never transmitted; only up to 4 reference keyframes
- * are sent if and only if the user explicitly grants consent.
+ * Personal replacement photos/videos are never transmitted; only up to 10 chronological
+ * reference keyframes are sent if and only if the user explicitly grants consent.
  */
 export async function requestOptionalReferenceUnderstanding(
   keyframesBase64: string[],
-  userPrompt: string,
-  consentGranted: boolean,
-  apiBaseUrl = process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8000"
+  userPrompt = "",
+  consentGranted = false,
+  apiBaseUrl = process.env.NEXT_PUBLIC_API_BASE_URL ||
+    process.env.NEXT_PUBLIC_API_URL ||
+    "http://127.0.0.1:8000",
+  keyframeTimestampsSec?: number[]
 ): Promise<SemanticReferenceUnderstandResponse | null> {
   if (!consentGranted || keyframesBase64.length === 0) {
     return null;
   }
 
+  const paired = keyframesBase64.map((frame, idx) => ({
+    frame,
+    ts:
+      keyframeTimestampsSec && typeof keyframeTimestampsSec[idx] === "number"
+        ? keyframeTimestampsSec[idx]
+        : idx,
+  }));
+
+  if (keyframeTimestampsSec && keyframeTimestampsSec.length === keyframesBase64.length) {
+    paired.sort((a, b) => a.ts - b.ts);
+  }
+
+  const limited = paired.slice(0, 10);
+  const orderedFrames = limited.map((p) => p.frame);
+  const orderedTimestamps =
+    keyframeTimestampsSec && keyframeTimestampsSec.length > 0
+      ? limited.map((p) => Number(p.ts.toFixed(2)))
+      : undefined;
+
   try {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 8000);
-    const res = await fetch(`${apiBaseUrl}/api/v1/director/analyze-reference`, {
+    const body: Record<string, unknown> = {
+      consent_granted: true,
+      keyframes_base64: orderedFrames,
+      user_prompt: userPrompt.slice(0, 400),
+    };
+    if (orderedTimestamps) {
+      body.keyframe_timestamps_sec = orderedTimestamps;
+    }
+
+    const res = await fetch(`${apiBaseUrl.replace(/\/+$/, "")}/api/v1/director/analyze-reference`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        consent_granted: true,
-        keyframes_base64: keyframesBase64.slice(0, 4),
-        user_prompt: userPrompt.slice(0, 400),
-      }),
+      body: JSON.stringify(body),
       signal: controller.signal,
     });
     clearTimeout(timer);

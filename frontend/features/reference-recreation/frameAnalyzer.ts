@@ -2,8 +2,9 @@ import type {
   ReferenceLayoutPattern,
   ReferenceTransitionType,
   StylePalette,
+  TemporalTransitionDetail,
 } from "@/types/referenceBlueprint";
-import type { PhotoAnimationType } from "@/types/timeline";
+import type { EasingFunctionName, PhotoAnimationType } from "@/types/timeline";
 
 export interface FrameDeltaMetrics {
   timestampSec: number;
@@ -24,6 +25,14 @@ export interface DetectedBoundary {
   peakIndex: number;
   transitionIn: ReferenceTransitionType;
   confidence: number;
+  transitionDetail?: TemporalTransitionDetail;
+  overlappingWithPrevSec?: number;
+}
+
+export interface AdaptiveRefinementWindow {
+  startTimeSec: number;
+  endTimeSec: number;
+  reason: "cut-candidate" | "fade-or-dissolve" | "motion-burst";
 }
 
 function clamp(v: number, min: number, max: number): number {
@@ -213,11 +222,148 @@ export function classifyTransition(
     return { transition: "hard-cut", confidence: 0.82 };
   }
 
+  if (delta.histDiff >= 0.12 && delta.mae >= 0.06) {
+    return { transition: "hard-cut", confidence: 0.74 };
+  }
+
+  if (delta.mae >= 0.035 && (delta.histDiff >= 0.04 || Math.abs(delta.lumDelta) >= 0.03)) {
+    return { transition: "cross-dissolve", confidence: 0.65 };
+  }
+
   return { transition: "unknown", confidence: 0.35 };
 }
 
 /**
- * Segments sampled frames into scenes using adaptive thresholds on MAE and histogram change.
+ * Identifies local time windows around candidate cuts, fades/dissolves, or motion
+ * bursts so the decoder can sample densely only where temporal precision matters.
+ */
+export function findAdaptiveRefinementWindows(
+  deltas: FrameDeltaMetrics[],
+  totalDurationSec: number
+): AdaptiveRefinementWindow[] {
+  if (deltas.length < 3) return [];
+
+  const sortedMaes = deltas
+    .slice(1)
+    .map((d) => d.mae)
+    .sort((a, b) => a - b);
+  const medianMae =
+    sortedMaes.length > 0 ? sortedMaes[Math.floor(sortedMaes.length / 2)] : 0.04;
+  const candidateThresh = clamp(Math.max(0.04, medianMae * 2.0), 0.04, 0.14);
+
+  const rawWindows: AdaptiveRefinementWindow[] = [];
+  for (let i = 1; i < deltas.length; i++) {
+    const d = deltas[i];
+    const isCut = d.mae >= candidateThresh || d.histDiff >= 0.11 || d.flashScore >= 0.35;
+    const isFade = Math.abs(d.lumDelta) >= 0.05 && d.mae >= 0.025;
+    const isMotion = Math.hypot(d.dx, d.dy) >= 0.16;
+    if (!isCut && !isFade && !isMotion) continue;
+
+    const reason: AdaptiveRefinementWindow["reason"] = isCut
+      ? "cut-candidate"
+      : isFade
+        ? "fade-or-dissolve"
+        : "motion-burst";
+    const pad = reason === "fade-or-dissolve" ? 0.4 : 0.28;
+    rawWindows.push({
+      startTimeSec: Number(Math.max(0, d.timestampSec - pad).toFixed(3)),
+      endTimeSec: Number(Math.min(totalDurationSec, d.timestampSec + pad).toFixed(3)),
+      reason,
+    });
+  }
+
+  // Merge overlapping windows
+  rawWindows.sort((a, b) => a.startTimeSec - b.startTimeSec);
+  const merged: AdaptiveRefinementWindow[] = [];
+  for (const w of rawWindows) {
+    const prev = merged[merged.length - 1];
+    if (prev && w.startTimeSec <= prev.endTimeSec + 0.08) {
+      prev.endTimeSec = Math.max(prev.endTimeSec, w.endTimeSec);
+      if (w.reason === "cut-candidate") prev.reason = "cut-candidate";
+    } else {
+      merged.push({ ...w });
+    }
+  }
+  return merged;
+}
+
+function estimateTransitionDetail(
+  deltas: FrameDeltaMetrics[],
+  peakIdx: number,
+  transition: ReferenceTransitionType,
+  confidence: number
+): TemporalTransitionDetail {
+  const peak = deltas[peakIdx];
+  const peakTime = peak?.timestampSec ?? 0;
+
+  // Walk backward and forward while frame-to-frame delta remains elevated
+  const baseNoise = 0.018;
+  let startIdx = peakIdx;
+  let endIdx = peakIdx;
+  while (startIdx > 1 && deltas[startIdx - 1].mae > Math.max(baseNoise, peak.mae * 0.28)) {
+    startIdx--;
+    if (peakIdx - startIdx >= 8) break;
+  }
+  while (
+    endIdx + 1 < deltas.length &&
+    deltas[endIdx + 1].mae > Math.max(baseNoise, peak.mae * 0.28)
+  ) {
+    endIdx++;
+    if (endIdx - peakIdx >= 8) break;
+  }
+
+  const rawStart = deltas[Math.max(0, startIdx - 1)]?.timestampSec ?? peakTime;
+  const rawEnd = deltas[endIdx]?.timestampSec ?? peakTime;
+  const isHardCut = transition === "hard-cut" || transition === "flash";
+  const startTimeSec = Number((isHardCut ? peakTime : rawStart).toFixed(3));
+  const endTimeSec = Number(
+    (isHardCut ? Math.max(peakTime + 0.033, rawEnd) : Math.max(startTimeSec + 0.08, rawEnd)).toFixed(3)
+  );
+  const durationSec = Number(Math.max(0.033, endTimeSec - startTimeSec).toFixed(3));
+
+  let direction: TemporalTransitionDetail["direction"];
+  if (transition === "horizontal-slide") {
+    direction = (peak?.dx ?? 0) >= 0 ? "right" : "left";
+  } else if (transition === "vertical-slide") {
+    direction = (peak?.dy ?? 0) >= 0 ? "down" : "up";
+  } else if (transition === "expanding-frame" || transition === "zoom-in") {
+    direction = "in";
+  } else if (transition === "zoom-out") {
+    direction = "out";
+  }
+
+  const isGradual =
+    transition === "cross-dissolve" ||
+    transition === "fade-in" ||
+    transition === "fade-out";
+  const easing: EasingFunctionName = isHardCut
+    ? "linear"
+    : isGradual
+      ? "ease-in-out-sine"
+      : "ease-out-cubic";
+
+  const hasOverlap =
+    (transition === "cross-dissolve" ||
+      transition === "horizontal-slide" ||
+      transition === "vertical-slide") &&
+    durationSec >= 0.12;
+
+  return {
+    type: transition,
+    startTimeSec,
+    endTimeSec,
+    durationSec,
+    overlapStartSec: hasOverlap ? startTimeSec : undefined,
+    overlapEndSec: hasOverlap ? endTimeSec : undefined,
+    direction,
+    easing,
+    confidence,
+  };
+}
+
+/**
+ * Segments sampled frames into scenes using adaptive thresholds on MAE and histogram change,
+ * and parameterizes transition start/end/duration and scene overlap.
  */
 export function detectSceneBoundaries(
   deltas: FrameDeltaMetrics[],
@@ -241,20 +387,40 @@ export function detectSceneBoundaries(
     .sort((a, b) => a - b);
   const medianMae =
     sortedMaes.length > 0 ? sortedMaes[Math.floor(sortedMaes.length / 2)] : 0.05;
-  const adaptiveMaeThresh = clamp(Math.max(0.12, medianMae * 2.4), 0.12, 0.24);
+  const isSparseForeground = medianMae < 0.025;
+  const adaptiveMaeThresh = isSparseForeground
+    ? clamp(Math.max(0.042, medianMae * 4.0), 0.042, 0.12)
+    : clamp(Math.max(0.12, medianMae * 2.4), 0.12, 0.24);
+  const adaptiveHistThresh = isSparseForeground ? 0.08 : 0.22;
 
   const cutIndices: number[] = [0];
   let lastCutTime = 0;
 
   for (let i = 1; i < deltas.length; i++) {
     const d = deltas[i];
+    const prev = deltas[i - 1];
+    const twoFrameTransition =
+      isSparseForeground &&
+      prev.mae >= 0.025 &&
+      d.mae >= 0.025 &&
+      prev.mae + d.mae >= 0.062;
+
     const isCut =
       d.mae >= adaptiveMaeThresh ||
-      d.histDiff >= 0.22 ||
-      d.flashScore >= 0.45;
-    if (isCut && d.timestampSec - lastCutTime >= 0.45) {
-      cutIndices.push(i);
-      lastCutTime = d.timestampSec;
+      d.histDiff >= adaptiveHistThresh ||
+      d.flashScore >= 0.45 ||
+      twoFrameTransition;
+    if (isCut && d.timestampSec - lastCutTime >= 0.42) {
+      // Pick the local peak within ±2 samples so dense adaptive sampling snaps to exact cut frame
+      let bestIdx = i;
+      for (let k = i + 1; k < Math.min(deltas.length, i + 3); k++) {
+        if (deltas[k].mae > deltas[bestIdx].mae) {
+          bestIdx = k;
+        }
+      }
+      cutIndices.push(bestIdx);
+      lastCutTime = deltas[bestIdx].timestampSec;
+      i = bestIdx;
     }
   }
 
@@ -271,13 +437,20 @@ export function detectSceneBoundaries(
       idx > 0 ? deltas[idx - 1] : undefined,
       s === 0
     );
+    const transitionDetail = estimateTransitionDetail(deltas, idx, transition, confidence);
+    const overlappingWithPrevSec =
+      s > 0 && transitionDetail.overlapStartSec !== undefined
+        ? Number(Math.max(0, start - transitionDetail.overlapStartSec).toFixed(3))
+        : 0;
 
     segments.push({
-      startTimeSec: Number(start.toFixed(2)),
-      endTimeSec: Number(end.toFixed(2)),
+      startTimeSec: Number(start.toFixed(3)),
+      endTimeSec: Number(end.toFixed(3)),
       peakIndex: idx,
       transitionIn: transition,
       confidence,
+      transitionDetail,
+      overlappingWithPrevSec,
     });
   }
 

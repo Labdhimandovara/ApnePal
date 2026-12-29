@@ -24,6 +24,12 @@ class Settings(BaseSettings):
     enable_multimodal_reference_analysis: bool = False
     daily_gemini_budget: int = 250
     director_timeout_sec: float = 12.0
+    max_reference_keyframes: int = 10
+
+    # Public reference video URL validation & streaming limits (zero disk retention)
+    max_reference_url_bytes: int = 120 * 1024 * 1024
+    url_fetch_timeout_sec: float = 15.0
+    max_url_redirects: int = 5
 
     model_config = SettingsConfigDict(
         env_file=str(BACKEND_DIR / ".env"),

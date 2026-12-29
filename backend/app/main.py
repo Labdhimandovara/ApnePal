@@ -5,6 +5,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.api.v1.routes import router as v1_router
 from app.api.v1.director_routes import router as director_router
+from app.api.v1.reference_routes import router as reference_router
 from app.core.config import settings
 from app.schemas.template import HealthResponse
 
@@ -34,3 +35,4 @@ def health_check() -> HealthResponse:
 
 app.include_router(v1_router)
 app.include_router(director_router)
+app.include_router(reference_router)

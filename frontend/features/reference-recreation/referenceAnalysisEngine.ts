@@ -4,13 +4,17 @@ import {
   detectSceneBoundaries,
   estimateSegmentMotion,
   extractStylePaletteAndLayout,
+  findAdaptiveRefinementWindows,
   type FrameDeltaMetrics,
 } from "@/features/reference-recreation/frameAnalyzer";
 import {
   extractMaskProgression,
   extractSceneLayers,
 } from "@/features/reference-recreation/layerExtractor";
-import { analyzePersistentLayersAndCollage } from "@/features/reference-recreation/persistentLayerTracker";
+import {
+  analyzePersistentLayersAndCollage,
+  trackElementsAcrossFrames,
+} from "@/features/reference-recreation/persistentLayerTracker";
 import { extractLayoutLockedTemplate } from "@/features/reference-recreation/layoutExtractionEngine";
 import {
   requestOptionalReferenceUnderstanding,
@@ -54,6 +58,40 @@ const COARSE_DIM = 200;
 const MOTION_DIM = 360;
 const KEYFRAME_DIM = 720;
 const blueprintCache = new Map<string, CreativeStyleBlueprint>();
+
+/**
+ * Selects up to `maxKeyframes` (default 10) chronological representative frame indices
+ * across the reference video, prioritizing start, end, and any detected scene boundaries.
+ */
+export function selectChronologicalKeyframeIndices(
+  totalFrames: number,
+  maxKeyframes = 10,
+  sceneBoundaryIndices?: number[]
+): number[] {
+  if (totalFrames <= 0 || maxKeyframes <= 0) return [];
+  if (totalFrames <= maxKeyframes) {
+    return Array.from({ length: totalFrames }, (_, i) => i);
+  }
+
+  const chosen = new Set<number>([0, totalFrames - 1]);
+  if (sceneBoundaryIndices) {
+    for (const idx of sceneBoundaryIndices) {
+      if (chosen.size >= maxKeyframes) break;
+      if (idx >= 0 && idx < totalFrames) {
+        chosen.add(idx);
+      }
+    }
+  }
+
+  for (let k = 1; chosen.size < maxKeyframes && k < maxKeyframes; k++) {
+    const idx = Math.round((k * (totalFrames - 1)) / (maxKeyframes - 1));
+    chosen.add(Math.max(0, Math.min(totalFrames - 1, idx)));
+  }
+
+  return Array.from(chosen)
+    .sort((a, b) => a - b)
+    .slice(0, maxKeyframes);
+}
 
 function mapTransitionToEngine(t: string): TransitionType {
   switch (t) {
@@ -196,6 +234,239 @@ export function buildLayerKeyframes(
  * 3) High-res (up to 720px) keyframe pass -> multi-layer extraction & objects
  */
 export class ReferenceAnalysisEngine {
+  /**
+   * Analyzes an already-decoded sequence of frames (e.g. from ffmpeg/Node verification
+   * or WebCodecs) through the exact same temporal segmentation, element tracking,
+   * and layout-locked extraction pipeline.
+   */
+  analyzeDecodedFrames(params: {
+    id: string;
+    frames: ImageData[];
+    timestamps: number[];
+    durationSec: number;
+    videoWidth: number;
+    videoHeight: number;
+    sourceFps?: number | null;
+    isVariableFrameRate?: boolean;
+    precisionMode?: "source-frame" | "estimated";
+    adaptiveRefinementCount?: number;
+  }): CreativeStyleBlueprint {
+    const {
+      id,
+      frames,
+      timestamps,
+      durationSec,
+      videoWidth,
+      videoHeight,
+      sourceFps = null,
+      isVariableFrameRate = false,
+      precisionMode = "source-frame",
+      adaptiveRefinementCount = 0,
+    } = params;
+
+    const refDuration = Math.min(MAX_REFERENCE_VIDEO_SEC, Math.max(0.5, durationSec));
+    const regionFrames =
+      frames.length > 6 ? frames.slice(Math.floor(frames.length * 0.15)) : frames;
+    const contentRegion = detectReferenceContentRegion(
+      regionFrames,
+      videoWidth,
+      videoHeight
+    );
+    const croppedFrames = frames.map((rf) =>
+      cropImageDataToRegion(rf, contentRegion.contentBox)
+    );
+
+    const deltas: FrameDeltaMetrics[] = croppedFrames.map((cf, i) =>
+      i === 0
+        ? {
+            timestampSec: timestamps[0] ?? 0,
+            mae: 0,
+            histDiff: 0,
+            lumDelta: 0,
+            flashScore: 0,
+            centerDiff: 0,
+            borderDiff: 0,
+            dx: 0,
+            dy: 0,
+            currLumMean: 128,
+          }
+        : computeFrameDelta(croppedFrames[i - 1], cf, timestamps[i])
+    );
+
+    const collageAnalysis = analyzePersistentLayersAndCollage(
+      croppedFrames,
+      timestamps,
+      refDuration
+    );
+    const boundaries = detectSceneBoundaries(deltas, refDuration);
+    const elementTracking = trackElementsAcrossFrames({
+      frames: croppedFrames,
+      timestamps,
+      durationSec: refDuration,
+      precisionMode,
+      sceneBoundaryTimesSec: boundaries.slice(1).map((b) => b.startTimeSec),
+    });
+
+    const paletteSamples = croppedFrames.filter(
+      (_, i) => i === 0 || i >= Math.floor(croppedFrames.length * 0.45)
+    ).slice(0, 6);
+    const { stylePalette, layoutPattern, textPosition } =
+      extractStylePaletteAndLayout(paletteSamples);
+
+    const scenes: ReferenceSceneSegment[] = boundaries.map((b, sIdx) => {
+      const segDur = Math.max(0.2, b.endTimeSec - b.startTimeSec);
+      const segDeltas = deltas.filter(
+        (d) => d.timestampSec >= b.startTimeSec && d.timestampSec <= b.endTimeSec
+      );
+      const { motionType, intensity } = estimateSegmentMotion(segDeltas);
+      return {
+        id: `ref-s-${sIdx + 1}`,
+        startTimeSec: b.startTimeSec,
+        endTimeSec: b.endTimeSec,
+        durationSec: Number(segDur.toFixed(2)),
+        transitionIn: b.transitionIn,
+        transitionConfidence: b.confidence,
+        transitionDetail: b.transitionDetail,
+        overlappingWithPrevSec: b.overlappingWithPrevSec,
+        motionType,
+        motionIntensity: intensity,
+        layoutPattern,
+        dominantColors: stylePalette.dominantColors,
+        isOpening: sIdx === 0,
+        isClosing: sIdx === boundaries.length - 1,
+      };
+    });
+
+    const extractedLayers: ExtractedLayer[] = elementTracking.trackedElements.map((el) => ({
+      id: el.elementId,
+      slotIndex: el.slotIndex,
+      layerType:
+        el.kind === "media"
+          ? "media"
+          : el.kind === "text"
+            ? "text"
+            : el.kind === "background"
+              ? "background"
+              : "object",
+      x: el.x,
+      y: el.y,
+      widthNorm: el.widthNorm,
+      heightNorm: el.heightNorm,
+      rotationDeg: el.rotationDeg,
+      opacity: el.opacity,
+      zIndex: el.layerOrder,
+      startTimeSec: el.startTimeSec,
+      endTimeSec: el.endTimeSec,
+      frameStyle: "none",
+      mask: {
+        maskType: el.maskType ?? "none",
+        progression: el.motionPath.map((pt) => ({
+          timeSec: pt.timeSec,
+          widthNorm: pt.widthNorm,
+          heightNorm: pt.heightNorm,
+          clipProgress: 1,
+        })),
+      },
+      keyframes: el.motionPath.map((pt) => ({
+        timeSec: Number((pt.timeSec - el.startTimeSec).toFixed(3)),
+        x: pt.x,
+        y: pt.y,
+        scaleX: pt.scaleX,
+        scaleY: pt.scaleY,
+        rotationDeg: pt.rotationDeg,
+        opacity: pt.opacity,
+        maskWidthNorm: pt.widthNorm,
+        maskHeightNorm: pt.heightNorm,
+        clipProgress: 1,
+        easing: pt.easing,
+      })),
+      confidence: el.confidence,
+    }));
+
+    const layoutResult = extractLayoutLockedTemplate({
+      frames: croppedFrames,
+      timestamps,
+      durationSec: refDuration,
+      scenes,
+      extractedLayers,
+      progressivePanels: collageAnalysis.panels,
+      isProgressiveCollageCandidate: collageAnalysis.isProgressiveCollage,
+    });
+
+    const outputDuration = Math.max(5, Math.min(30, Number(refDuration.toFixed(2))));
+    const avgTransConf =
+      scenes.reduce((a, s) => a + s.transitionConfidence, 0) /
+      Math.max(1, scenes.length);
+
+    const bp: CreativeStyleBlueprint = {
+      blueprintId: `bp-${id}`,
+      sourceType: contentRegion.isScreenRecording ? "screen_recording" : "local_video",
+      recreationMode: "match_reference",
+      referenceDurationSec: Number(refDuration.toFixed(2)),
+      recommendedOutputDurationSec: outputDuration,
+      aspectRatio: contentRegion.contentAspectRatio,
+      visualMood: inferMood(98, refDuration / Math.max(1, scenes.length), stylePalette.isDarkCinematic, stylePalette.isVintage),
+      stylePalette,
+      scenes,
+      layoutPatterns: layoutResult.isTrueProgressiveCollage
+        ? ["collage", "layered"]
+        : layoutResult.detectedLayoutPattern !== "fullscreen"
+          ? [layoutResult.detectedLayoutPattern]
+          : Array.from(new Set(scenes.map((s) => s.layoutPattern))),
+      motionPrimitives: Array.from(new Set(scenes.map((s) => s.motionType))),
+      transitionSequence: scenes.map((s) => mapTransitionToEngine(s.transitionIn)),
+      beatMarkersSec: [],
+      suggestedBpm: 98,
+      typography: {
+        hasOpeningTitle: layoutResult.isTrueProgressiveCollage || layoutResult.extractedTextOverlays.length > 0,
+        hasClosingMessage: false,
+        position: layoutResult.isTrueProgressiveCollage ? "center" : textPosition,
+        fontCategory: stylePalette.isDarkCinematic || stylePalette.isVintage ? "serif" : "sans",
+        textColor: stylePalette.textColor,
+        entranceTimingSec: 0.35,
+      },
+      openingStructure: "Reference opening",
+      closingStructure: "Reference ending",
+      recommendedMediaCount: Math.max(1, layoutResult.layoutLockedSlots.length || elementTracking.trackedElements.filter((e) => e.isReplaceableMedia).length || scenes.length),
+      compatibleMediaTypes: ["image", "video"],
+      confidenceScores: {
+        sceneDetection: 0.86,
+        transitionClassification: Number(avgTransConf.toFixed(2)),
+        motionAnalysis: 0.8,
+        layoutAnalysis: 0.88,
+        overall: Number(((0.86 + avgTransConf + 0.8 + 0.88) / 4).toFixed(2)),
+      },
+      unsupportedCharacteristics: layoutResult.uncertainExtraction.unsupportedEffects,
+      recommendedApproximations: [],
+      proceduralObjects: [],
+      extractedLayers,
+      mediaSlots: [],
+      detectedContentRegion: contentRegion,
+      isProgressiveCollage: layoutResult.isTrueProgressiveCollage,
+      persistentTitle: layoutResult.isTrueProgressiveCollage ? collageAnalysis.persistentTitle : undefined,
+      progressivePanels: layoutResult.isTrueProgressiveCollage ? collageAnalysis.panels : [],
+      closingClipStartSec: collageAnalysis.closingClipStartSec,
+      layoutLockedSlots: layoutResult.layoutLockedSlots,
+      layoutTimelineSamples: layoutResult.layoutTimelineSamples,
+      extractedTextOverlays: layoutResult.extractedTextOverlays,
+      proceduralOverlays: layoutResult.proceduralOverlays,
+      uncertainExtraction: layoutResult.uncertainExtraction,
+      temporalPrecision: {
+        sourceFps,
+        isVariableFrameRate,
+        precisionMode,
+        meanSeekJitterSec: 0,
+        sampledTimestampsSec: timestamps.map((t) => Number(t.toFixed(3))),
+        adaptiveRefinementCount,
+      },
+      trackedElements: elementTracking.trackedElements,
+      frameLayouts: elementTracking.frameLayouts,
+      summaryText: "",
+    };
+    bp.summaryText = buildHumanSummary(bp);
+    return bp;
+  }
+
   clearCache(): void {
     blueprintCache.clear();
   }
@@ -401,7 +672,9 @@ export class ReferenceAnalysisEngine {
     video.muted = true;
     video.playsInline = true;
     video.preload = "auto";
-    video.crossOrigin = "anonymous";
+    if (!url.startsWith("blob:")) {
+      video.crossOrigin = "anonymous";
+    }
 
     try {
       await new Promise<void>((resolve, reject) => {
@@ -496,13 +769,51 @@ export class ReferenceAnalysisEngine {
       const step = refDuration / sampleCount;
       const rawFrames: ImageData[] = [];
       const timestamps: number[] = [];
+      const seekJitters: number[] = [];
       const consentKeyframesBase64: string[] = [];
-      const keyframeIndices = new Set([
-        0,
-        Math.floor(sampleCount * 0.28),
-        Math.floor(sampleCount * 0.62),
-        Math.max(0, sampleCount - 1),
-      ]);
+      const consentKeyframeTimestampsSec: number[] = [];
+      const keyframeIndices = new Set(
+        selectChronologicalKeyframeIndices(sampleCount, 10)
+      );
+      const frameDebugRows: Array<{
+        index: number;
+        timestampSec: number;
+        width: number;
+        height: number;
+        blank: boolean;
+        signature: string;
+        thumb?: string;
+      }> = [];
+
+      const computeFrameStats = (img: ImageData) => {
+        const d = img.data;
+        let nonZeroAlpha = 0;
+        let minLum = 255;
+        let maxLum = 0;
+        let sig = 0;
+        const stride = Math.max(4, Math.floor(d.length / 400) * 4);
+        for (let p = 0; p < d.length; p += stride) {
+          const r = d[p];
+          const g = d[p + 1];
+          const b = d[p + 2];
+          const a = d[p + 3];
+          if (a > 0) nonZeroAlpha++;
+          const lum = (r * 3 + g * 6 + b) / 10;
+          if (lum < minLum) minLum = lum;
+          if (lum > maxLum) maxLum = lum;
+          sig = (sig * 31 + ((r >> 3) ^ (g >> 2) ^ (b >> 3))) >>> 0;
+        }
+        const blank = nonZeroAlpha === 0 || maxLum - minLum < 3;
+        return { blank, signature: sig.toString(16) };
+      };
+
+      console.info("[ReferenceExtraction] Starting Pass 1", {
+        durationSec: refDuration,
+        videoWidth: vw,
+        videoHeight: vh,
+        requestedFrames: sampleCount,
+        canvasSize: `${cw}x${ch}`,
+      });
 
       for (let i = 0; i < sampleCount; i++) {
         if (options?.signal?.aborted) {
@@ -521,26 +832,146 @@ export class ReferenceAnalysisEngine {
         if (options?.consentForMultimodalAnalysis && keyframeIndices.has(i)) {
           try {
             consentKeyframesBase64.push(coarseCanvas.toDataURL("image/jpeg", 0.72));
+            consentKeyframeTimestampsSec.push(Number(t.toFixed(2)));
           } catch {
             // Ignore encoding issues
           }
         }
-        rawFrames.push(coarseCtx.getImageData(0, 0, cw, ch));
-        timestamps.push(t);
+        const frameData = coarseCtx.getImageData(0, 0, cw, ch);
+        const actualT = Number.isFinite(video.currentTime) ? video.currentTime : t;
+        seekJitters.push(Math.abs(actualT - t));
+        const stats = computeFrameStats(frameData);
+        let thumb: string | undefined;
+        if (keyframeIndices.has(i)) {
+          try {
+            thumb = coarseCanvas.toDataURL("image/jpeg", 0.6);
+          } catch {
+            // Ignore encoding issues
+          }
+        }
+        frameDebugRows.push({
+          index: i,
+          timestampSec: Number(t.toFixed(2)),
+          width: frameData.width,
+          height: frameData.height,
+          blank: stats.blank,
+          signature: stats.signature,
+          thumb,
+        });
+        rawFrames.push(frameData);
+        timestamps.push(Number.isFinite(video.currentTime) ? video.currentTime : t);
 
         options?.onProgress?.({
           message: "Detecting creative region & transitions...",
           progress: 0.1 + ((i + 1) / sampleCount) * 0.3,
         });
+
+        if (i % 8 === 7) {
+          await new Promise((r) => setTimeout(r, 0));
+        }
       }
 
+      const uniqueSignatures = new Set(frameDebugRows.map((r) => r.signature));
+      const blankCount = frameDebugRows.filter((r) => r.blank).length;
+      console.info("[ReferenceExtraction] Pass 1 complete", {
+        extractedFrames: rawFrames.length,
+        uniqueFrames: uniqueSignatures.size,
+        blankFrames: blankCount,
+        keyframeTimestamps: frameDebugRows.filter((r) => r.thumb).map((r) => r.timestampSec),
+      });
+      if (typeof window !== "undefined") {
+        (window as unknown as Record<string, unknown>).__REF_EXTRACTION_DEBUG__ = {
+          durationSec: refDuration,
+          videoWidth: vw,
+          videoHeight: vh,
+          requestedFrames: sampleCount,
+          extractedFrames: rawFrames.length,
+          uniqueFrames: uniqueSignatures.size,
+          blankFrames: blankCount,
+          frames: frameDebugRows,
+        };
+      }
+      if (rawFrames.length === 0 || blankCount === rawFrames.length) {
+        throw new Error(
+          "Could not decode picture frames from this video. Please try a standard MP4 (H.264) or WebM video."
+        );
+      }
+
+      // Adaptive Temporal Refinement Pass: sample densely (~20 fps) around detected
+      // candidate cuts, fades/dissolves, and motion bursts without decoding the whole video at high fps.
+      const coarseDeltas: FrameDeltaMetrics[] = rawFrames.map((rf, idx) =>
+        idx === 0
+          ? {
+              timestampSec: timestamps[0] ?? 0,
+              mae: 0,
+              histDiff: 0,
+              lumDelta: 0,
+              flashScore: 0,
+              centerDiff: 0,
+              borderDiff: 0,
+              dx: 0,
+              dy: 0,
+              currLumMean: 128,
+            }
+          : computeFrameDelta(rawFrames[idx - 1], rf, timestamps[idx])
+      );
+      const refineWindows = findAdaptiveRefinementWindows(coarseDeltas, refDuration);
+      const refinedSamples: Array<{ t: number; frame: ImageData }> = rawFrames.map(
+        (frame, i) => ({ t: timestamps[i], frame })
+      );
+      let adaptiveRefinementCount = 0;
+      const MAX_ADAPTIVE_FRAMES = 48;
+
+      for (const win of refineWindows) {
+        if (adaptiveRefinementCount >= MAX_ADAPTIVE_FRAMES) break;
+        const refineStep = 0.05;
+        for (
+          let rt = win.startTimeSec;
+          rt <= win.endTimeSec && adaptiveRefinementCount < MAX_ADAPTIVE_FRAMES;
+          rt += refineStep
+        ) {
+          if (options?.signal?.aborted) {
+            throw new DOMException("Analysis cancelled", "AbortError");
+          }
+          const alreadyNear = refinedSamples.some((s) => Math.abs(s.t - rt) < 0.032);
+          if (alreadyNear) continue;
+          await this.seekVideo(video, rt, options?.signal);
+          coarseCtx.drawImage(video, 0, 0, cw, ch);
+          const actualT = Number.isFinite(video.currentTime) ? video.currentTime : rt;
+          seekJitters.push(Math.abs(actualT - rt));
+          refinedSamples.push({
+            t: actualT,
+            frame: coarseCtx.getImageData(0, 0, cw, ch),
+          });
+          adaptiveRefinementCount++;
+        }
+      }
+
+      refinedSamples.sort((a, b) => a.t - b.t);
+      const mergedRawFrames = refinedSamples.map((s) => s.frame);
+      const mergedTimestamps = refinedSamples.map((s) => s.t);
+      const meanSeekJitterSec =
+        seekJitters.length > 0
+          ? Number(
+              (
+                seekJitters.reduce((a, b) => a + b, 0) / seekJitters.length
+              ).toFixed(4)
+            )
+          : 0;
+      const precisionMode: "source-frame" | "estimated" =
+        meanSeekJitterSec <= 0.015 ? "source-frame" : "estimated";
+
+      // Release coarse sampling canvas memory promptly after Pass 1 + adaptive refinement
+      coarseCanvas.width = 0;
+      coarseCanvas.height = 0;
+
       const regionFrames =
-        rawFrames.length > 6
-          ? rawFrames.slice(Math.floor(rawFrames.length * 0.15))
-          : rawFrames;
+        mergedRawFrames.length > 6
+          ? mergedRawFrames.slice(Math.floor(mergedRawFrames.length * 0.15))
+          : mergedRawFrames;
       const contentRegion = detectReferenceContentRegion(regionFrames, vw, vh);
       const effectiveAspect: AspectRatio = contentRegion.contentAspectRatio;
-      const croppedFrames = rawFrames.map((rf) =>
+      const croppedFrames = mergedRawFrames.map((rf) =>
         cropImageDataToRegion(rf, contentRegion.contentBox)
       );
 
@@ -562,7 +993,11 @@ export class ReferenceAnalysisEngine {
           });
         } else {
           deltas.push(
-            computeFrameDelta(croppedFrames[i - 1], croppedFrames[i], timestamps[i])
+            computeFrameDelta(
+              croppedFrames[i - 1],
+              croppedFrames[i],
+              mergedTimestamps[i]
+            )
           );
         }
         if (
@@ -575,11 +1010,18 @@ export class ReferenceAnalysisEngine {
 
       const collageAnalysis = analyzePersistentLayersAndCollage(
         croppedFrames,
-        timestamps,
+        mergedTimestamps,
         refDuration
       );
 
       const boundaries = detectSceneBoundaries(deltas, refDuration);
+      const elementTracking = trackElementsAcrossFrames({
+        frames: croppedFrames,
+        timestamps: mergedTimestamps,
+        durationSec: refDuration,
+        precisionMode,
+        sceneBoundaryTimesSec: boundaries.slice(1).map((b) => b.startTimeSec),
+      });
       const { stylePalette, layoutPattern, textPosition } =
         extractStylePaletteAndLayout(paletteSamples);
 
@@ -717,6 +1159,8 @@ export class ReferenceAnalysisEngine {
         durationSec: Number(segDur.toFixed(2)),
         transitionIn: b.transitionIn,
         transitionConfidence: b.confidence,
+        transitionDetail: b.transitionDetail,
+        overlappingWithPrevSec: b.overlappingWithPrevSec,
         motionType,
         motionIntensity: intensity,
         layoutPattern: sceneLayoutPattern,
@@ -730,6 +1174,19 @@ export class ReferenceAnalysisEngine {
         progress: 0.45 + ((sIdx + 1) / Math.max(1, boundaries.length)) * 0.4,
       });
     }
+
+    // Release medium & high-res canvases promptly after Pass 2/3
+    medCanvas.width = 0;
+    medCanvas.height = 0;
+    hiCanvas.width = 0;
+    hiCanvas.height = 0;
+
+    console.info("[ReferenceExtraction] Analyzer complete", {
+      boundariesDetected: boundaries.length,
+      scenesBuilt: scenes.length,
+      extractedLayers: extractedLayers.length,
+      consentKeyframesPrepared: consentKeyframesBase64.length,
+    });
 
     const audioRes = await analyzeLocalAudioUrl(
       url,
@@ -745,7 +1202,7 @@ export class ReferenceAnalysisEngine {
 
     const layoutResult = extractLayoutLockedTemplate({
       frames: croppedFrames,
-      timestamps,
+      timestamps: mergedTimestamps,
       durationSec: refDuration,
       scenes,
       extractedLayers,
@@ -873,16 +1330,29 @@ export class ReferenceAnalysisEngine {
       layoutLockedSlots: layoutResult.layoutLockedSlots,
       layoutTimelineSamples: layoutResult.layoutTimelineSamples,
       extractedTextOverlays: layoutResult.extractedTextOverlays,
+      proceduralOverlays: layoutResult.proceduralOverlays,
       durationExceedsLimit,
       supportedMaxDurationSec: 30,
       uncertainExtraction: layoutResult.uncertainExtraction,
+      temporalPrecision: {
+        sourceFps: null,
+        isVariableFrameRate: meanSeekJitterSec > 0.02,
+        precisionMode,
+        meanSeekJitterSec,
+        sampledTimestampsSec: mergedTimestamps.map((t) => Number(t.toFixed(3))),
+        adaptiveRefinementCount,
+      },
+      trackedElements: elementTracking.trackedElements,
+      frameLayouts: elementTracking.frameLayouts,
       summaryText: "",
     };
       const semanticHints = options?.consentForMultimodalAnalysis
         ? await requestOptionalReferenceUnderstanding(
             consentKeyframesBase64,
             options.userPrompt ?? "",
-            true
+            true,
+            undefined,
+            consentKeyframeTimestampsSec
           )
         : null;
       const fusedBp = validateAndFuseSemanticHints(bp, semanticHints);
@@ -921,8 +1391,12 @@ export class ReferenceAnalysisEngine {
       };
       const timer = setTimeout(() => {
         cleanup();
-        resolve();
-      }, 1800);
+        if (video.readyState >= 2) {
+          resolve();
+        } else {
+          reject(new Error("Video seek timed out before frame data was ready."));
+        }
+      }, 2200);
       const onSeeked = () => {
         cleanup();
         resolve();
@@ -940,6 +1414,25 @@ export class ReferenceAnalysisEngine {
       signal?.addEventListener("abort", onAbort);
       video.currentTime = clamped;
     });
+
+    if (video.readyState < 2) {
+      await new Promise<void>((resolve) => {
+        const done = () => {
+          clearTimeout(t);
+          video.removeEventListener("canplay", done);
+          video.removeEventListener("loadeddata", done);
+          resolve();
+        };
+        const t = setTimeout(done, 800);
+        video.addEventListener("canplay", done);
+        video.addEventListener("loadeddata", done);
+      });
+    }
+
+    // Allow hardware video decoder to flush the seeked frame before canvas drawImage
+    if (typeof requestAnimationFrame === "function") {
+      await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+    }
   }
 
   private async decodeImageToFrame(

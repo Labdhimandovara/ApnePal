@@ -1762,17 +1762,39 @@ export function buildFlagshipTemplate(params: FlagshipBuildParams): FlagshipBuil
     };
   }
 
-  // 01B9. Memory Orbit (memory-orbit) — Exact match: 4x5 3D orbiting cylinder around "My 2026 / 30 Memories" + 5 sequential glowing hero card pop-outs with date captions
+  // 01B9. Memory Orbit (memory-orbit) — Exact match: 4x5 3D orbiting cylinder around "My 2026 / 30 Memories" + 5 sequential glowing hero card pop-outs with customizable album dates
   if (styleId === "memory-orbit") {
     const activeFilter = filterPreset ?? "natural";
     const layers: CompositionLayer[] = [bg("#050507", dur)];
     const cursor = createMediaCursor(mediaItems, mediaAnalyses);
     const sc = (t: number) => Number(((t / 24) * dur).toFixed(2));
 
+    const shortMonths = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+    const weekdays = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+    const isoOrbit = /^(\d{4})-(\d{2})-(\d{2})$/.exec((dateLabel || "").trim());
+    const baseDate = isoOrbit
+      ? new Date(Number(isoOrbit[1]), Number(isoOrbit[2]) - 1, Number(isoOrbit[3]))
+      : new Date(2026, 11, 6);
+    const fmtShort = (offsetDays: number) => {
+      const d = new Date(baseDate.getTime() + offsetDays * 86400000);
+      return `${shortMonths[d.getMonth()]} ${d.getDate()}, ${d.getFullYear()}`;
+    };
+    const fmtHero = (offsetDays: number) => {
+      const d = new Date(baseDate.getTime() + offsetDays * 86400000);
+      return `${shortMonths[d.getMonth()]} ${d.getDate()}, ${d.getFullYear()}|${weekdays[d.getDay()]}`;
+    };
+
     // Full-height continuously revolving 4x6 3D drum (taller cards, faster spin, dynamic skew & scale)
     const ringRows = 4;
     const ringCols = 6;
-    const miniDates = ["Nov 12, 2026", "Nov 18, 2026", "Nov 25, 2026", "Dec 1, 2026", "Dec 4, 2026", "Dec 8, 2026"];
+    const miniDates = [
+      fmtShort(-24),
+      fmtShort(-18),
+      fmtShort(-11),
+      fmtShort(-5),
+      fmtShort(-2),
+      fmtShort(0),
+    ];
     for (let r = 0; r < ringRows; r++) {
       for (let c = 0; c < ringCols; c++) {
         const item = nextMediaItem(cursor);
@@ -1826,11 +1848,11 @@ export function buildFlagshipTemplate(params: FlagshipBuildParams): FlagshipBuil
 
     // 5 sequential glowing hero card pop-outs with bottom-left date & weekday captions
     const heroMoments = [
-      { s: sc(8.2), e: sc(10.8), label: "Dec 6, 2026|Sunday" },
-      { s: sc(11.4), e: sc(14.0), label: "Dec 2, 2026|Wednesday" },
-      { s: sc(14.6), e: sc(17.2), label: "Nov 23, 2026|Monday" },
-      { s: sc(17.8), e: sc(20.4), label: "Nov 17, 2026|Tuesday" },
-      { s: sc(21.2), e: dur, label: "Nov 29, 2026|Sunday" },
+      { s: sc(8.2), e: sc(10.8), label: fmtHero(0) },
+      { s: sc(11.4), e: sc(14.0), label: fmtHero(-4) },
+      { s: sc(14.6), e: sc(17.2), label: fmtHero(-13) },
+      { s: sc(17.8), e: sc(20.4), label: fmtHero(-19) },
+      { s: sc(21.2), e: dur, label: fmtHero(-7) },
     ];
     heroMoments.forEach((hm, hIdx) => {
       const heroItem = nextMediaItem(cursor);
@@ -2673,47 +2695,48 @@ export function buildFlagshipTemplate(params: FlagshipBuildParams): FlagshipBuil
     const layers: CompositionLayer[] = [bg("#F4F2E4", dur)];
     const cursor = createMediaCursor(mediaItems, mediaAnalyses);
 
-    // 2-column staggered masonry cards scrolling gently upward
+    // 2-column staggered masonry cards (4 per column) scrolling smoothly upward
     const leftCards = [
-      { y0: 0.24, h: 0.36 },
-      { y0: 0.63, h: 0.38 },
-      { y0: 1.04, h: 0.38 },
+      { y0: 0.16, h: 0.34 },
+      { y0: 0.53, h: 0.36 },
+      { y0: 0.92, h: 0.36 },
+      { y0: 1.31, h: 0.34 },
     ];
     const rightCards = [
-      { y0: 0.22, h: 0.32 },
-      { y0: 0.58, h: 0.36 },
-      { y0: 0.98, h: 0.38 },
+      { y0: 0.12, h: 0.28 },
+      { y0: 0.44, h: 0.32 },
+      { y0: 0.80, h: 0.36 },
+      { y0: 1.19, h: 0.34 },
     ];
 
-    const addCol = (cards: Array<{ y0: number; h: number }>, cx: number, colId: string) => {
+    const addCol = (cards: Array<{ y0: number; h: number }>, cx: number, colId: string, shift: number) => {
       cards.forEach((c, idx) => {
         const item = nextMediaItem(cursor);
         if (!item) return;
-        const enterAt = Number(Math.min(1.2, idx * 0.15).toFixed(2));
+        const enterAt = Number(Math.min(0.6, idx * 0.08).toFixed(2));
         layers.push({
           id: `bg-${colId}-${idx + 1}`,
           kind: "media",
           zIndex: 12 + idx,
           startTimeSec: enterAt,
           endTimeSec: dur,
-          widthNorm: 0.45,
+          widthNorm: 0.455,
           heightNorm: c.h,
           mediaId: item.id,
           frameStyle: "none",
           mask: "rounded",
-          filterPreset: activeFilter,
-          filterIntensity: 0.88,
+          filterPreset: "natural",
+          filterIntensity: 1,
           keyframes: [
-            { timeOffsetSec: 0, x: cx, y: c.y0, scale: 0.96, rotationDeg: 0, opacity: 0.2, clipProgress: 1, easing: "ease-out-cubic" },
-            { timeOffsetSec: 0.5, x: cx, y: c.y0 - 0.02, scale: 1, rotationDeg: 0, opacity: 1, clipProgress: 1, easing: "linear" },
-            { timeOffsetSec: Math.max(1, dur - enterAt), x: cx, y: c.y0 - 0.28, scale: 1, rotationDeg: 0, opacity: 1, clipProgress: 1, easing: "linear" },
+            { timeOffsetSec: 0, x: cx, y: c.y0, scale: 1, rotationDeg: 0, opacity: 1, clipProgress: 1, easing: "linear" },
+            { timeOffsetSec: Math.max(1, dur - enterAt), x: cx, y: c.y0 - shift, scale: 1, rotationDeg: 0, opacity: 1, clipProgress: 1, easing: "linear" },
           ],
         });
       });
     };
 
-    addCol(leftCards, 0.26, "L");
-    addCol(rightCards, 0.74, "R");
+    addCol(leftCards, 0.26, "L", 0.52);
+    addCol(rightCards, 0.74, "R", 0.42);
 
     // Bottom minimalist pill caption
     layers.push({

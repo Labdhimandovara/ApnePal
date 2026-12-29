@@ -93,4 +93,5 @@ def director_analyze_reference(
     return analyze_reference_frames_with_gemini(
         keyframes_base64=payload.keyframes_base64,
         user_prompt=payload.user_prompt,
+        keyframe_timestamps_sec=payload.keyframe_timestamps_sec,
     )
