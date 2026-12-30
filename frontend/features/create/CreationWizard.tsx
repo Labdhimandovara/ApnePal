@@ -1130,7 +1130,7 @@ export function CreationWizard({
       {/* STEP 4: Add Photos OR Guided Photography */}
       {step === "photos" && (
         <section aria-labelledby="step-photos-heading">
-          <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
+          <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
             <div>
               <h1
                 id="step-photos-heading"
@@ -1138,21 +1138,33 @@ export function CreationWizard({
               >
                 Add your memories
               </h1>
-              <p className="mt-2 text-base text-[#5B4B63]">
-                Select multiple photos or short clips from your phone or computer.
+              <p className="mt-1 text-sm text-[#5B4B63]">
+                Photos &amp; video clips
               </p>
             </div>
 
-            <div className="rounded-2xl border border-[#E6DDD0] bg-white px-4 py-3 text-right">
-              <p className="text-sm font-medium text-[#5B4B63]">Selected</p>
-              <p className="font-editorial text-2xl font-semibold text-[#70518F]">
-                {photos.length}{" "}
-                <span className="font-sans text-base font-normal text-[#5B4B63]">
-                  {selectedTemplate
-                    ? `/ ${selectedTemplate.recommended_photos} ideal`
-                    : "photos"}
-                </span>
-              </p>
+            <div className="flex flex-wrap items-center gap-3">
+              <div className="rounded-2xl border border-[#E6DDD0] bg-white px-4 py-2.5 text-right">
+                <p className="text-xs font-medium text-[#5B4B63]">Selected</p>
+                <p className="font-editorial text-xl font-semibold text-[#70518F]">
+                  {photos.length}{" "}
+                  <span className="font-sans text-sm font-normal text-[#5B4B63]">
+                    {selectedTemplate
+                      ? `/ ${selectedTemplate.recommended_photos}`
+                      : "items"}
+                  </span>
+                </p>
+              </div>
+
+              <button
+                type="button"
+                onClick={handleGenerateVideo}
+                disabled={photos.length === 0 || (!selectedTemplate && !localBlueprint && !session?.referenceBlueprint)}
+                className="inline-flex min-h-[52px] items-center gap-2 rounded-2xl bg-[#70518F] px-6 py-3 text-base font-semibold text-white shadow-sm transition-colors hover:bg-[#392C49] disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                <Film className="h-5 w-5" aria-hidden="true" />
+                <span>Create My Video</span>
+              </button>
             </div>
           </div>
 
@@ -1218,10 +1230,10 @@ export function CreationWizard({
                 </div>
 
                 <h2 className="font-editorial mt-4 text-2xl font-semibold text-[#302536]">
-                  Drag and drop photos or clips here
+                  Drop photos or clips
                 </h2>
-                <p className="mt-1 text-base text-[#5B4B63]">
-                  JPG, PNG, WebP photos (up to 20 MB) or MP4, WebM, MOV clips (up to 80 MB).
+                <p className="mt-1 text-sm text-[#5B4B63]">
+                  JPG, PNG, WebP · MP4, MOV, WebM
                 </p>
 
                 <input

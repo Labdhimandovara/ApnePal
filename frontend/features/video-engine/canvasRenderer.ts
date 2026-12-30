@@ -92,38 +92,127 @@ export async function preloadTimelineImages(
   return map;
 }
 
+function computeActiveVideoTargets(
+  timeline: VideoProjectTimeline,
+  timeSec: number,
+  mediaMap: Map<string, MediaElement>
+): Map<string, { targetTime: number; playbackRate: number }> {
+  const targets = new Map<string, { targetTime: number; playbackRate: number }>();
+  const clampedTime = Math.max(0, Math.min(timeline.totalDurationSec, timeSec));
+
+  if (timeline.compositionLayers && timeline.compositionLayers.length > 0) {
+    for (const layer of timeline.compositionLayers) {
+      if (
+        layer.kind !== "media" ||
+        !layer.mediaId ||
+        clampedTime < layer.startTimeSec ||
+        clampedTime > layer.endTimeSec
+      ) {
+        continue;
+      }
+      const el = mediaMap.get(layer.mediaId);
+      if (!el || !isVideoElement(el)) continue;
+
+      const localTime = Math.max(0, clampedTime - layer.startTimeSec);
+      const trimStart = layer.sourceTrimStartSec ?? 0;
+      const rate = layer.playbackRate ?? 1.0;
+      const layerDur = Math.max(0.2, layer.endTimeSec - layer.startTimeSec);
+      const rawClipDur =
+        el.duration && isFinite(el.duration) ? el.duration : layerDur;
+      const trimEnd =
+        layer.sourceTrimEndSec && layer.sourceTrimEndSec > trimStart
+          ? Math.min(rawClipDur, layer.sourceTrimEndSec)
+          : rawClipDur;
+      const span = Math.max(0.2, trimEnd - trimStart);
+      const targetTime = trimStart + ((localTime * rate) % span);
+      if (!targets.has(layer.mediaId)) {
+        targets.set(layer.mediaId, { targetTime, playbackRate: rate });
+      }
+    }
+  }
+
+  const scenes = timeline.scenes;
+  if (scenes.length > 0) {
+    let activeIndex = scenes.findIndex(
+      (s) => clampedTime >= s.startTimeSec && clampedTime < s.endTimeSec
+    );
+    if (activeIndex === -1) activeIndex = scenes.length - 1;
+
+    const activeScene = scenes[activeIndex];
+    const localTime = Math.max(0, clampedTime - activeScene.startTimeSec);
+
+    for (const mediaId of activeScene.mediaIds) {
+      if (targets.has(mediaId)) continue;
+      const el = mediaMap.get(mediaId);
+      if (!el || !isVideoElement(el)) continue;
+
+      const trimStart = activeScene.trimStartSec ?? 0;
+      const rate = activeScene.playbackRate ?? 1.0;
+      const rawClipDur =
+        el.duration && isFinite(el.duration) ? el.duration : activeScene.durationSec;
+      const trimEnd =
+        activeScene.trimEndSec && activeScene.trimEndSec > trimStart
+          ? Math.min(rawClipDur, activeScene.trimEndSec)
+          : rawClipDur;
+      const span = Math.max(0.2, trimEnd - trimStart);
+      const targetTime = trimStart + ((localTime * rate) % span);
+      targets.set(mediaId, { targetTime, playbackRate: rate });
+    }
+  }
+
+  return targets;
+}
+
+export function syncVideosForPlayback(
+  timeline: VideoProjectTimeline,
+  timeSec: number,
+  mediaMap: Map<string, MediaElement>,
+  isPlaying: boolean
+): void {
+  const activeTargets = isPlaying
+    ? computeActiveVideoTargets(timeline, timeSec, mediaMap)
+    : new Map<string, { targetTime: number; playbackRate: number }>();
+
+  for (const [mediaId, el] of mediaMap.entries()) {
+    if (!isVideoElement(el)) continue;
+    const target = activeTargets.get(mediaId);
+    if (!target || !isPlaying) {
+      if (!el.paused) {
+        el.pause();
+      }
+      continue;
+    }
+
+    el.muted = true;
+    el.playsInline = true;
+    if (Math.abs(el.playbackRate - target.playbackRate) > 0.05) {
+      el.playbackRate = target.playbackRate;
+    }
+    if (Math.abs(el.currentTime - target.targetTime) > 0.35) {
+      try {
+        el.currentTime = target.targetTime;
+      } catch {
+        // Ignore seek errors before metadata is ready
+      }
+    }
+    if (el.paused) {
+      void el.play().catch(() => {});
+    }
+  }
+}
+
 export async function seekVideosForTime(
   timeline: VideoProjectTimeline,
   timeSec: number,
   mediaMap: Map<string, MediaElement>
 ): Promise<void> {
-  const scenes = timeline.scenes;
-  if (scenes.length === 0) return;
-
-  const clampedTime = Math.max(0, Math.min(timeline.totalDurationSec, timeSec));
-  let activeIndex = scenes.findIndex(
-    (s) => clampedTime >= s.startTimeSec && clampedTime < s.endTimeSec
-  );
-  if (activeIndex === -1) activeIndex = scenes.length - 1;
-
-  const activeScene = scenes[activeIndex];
-  const localTime = clampedTime - activeScene.startTimeSec;
+  const targets = computeActiveVideoTargets(timeline, timeSec, mediaMap);
+  if (targets.size === 0) return;
 
   const seeks: Promise<void>[] = [];
-  for (const mediaId of activeScene.mediaIds) {
+  for (const [mediaId, { targetTime }] of targets.entries()) {
     const el = mediaMap.get(mediaId);
     if (!el || !isVideoElement(el)) continue;
-
-    const trimStart = activeScene.trimStartSec ?? 0;
-    const rate = activeScene.playbackRate ?? 1.0;
-    const rawClipDur =
-      el.duration && isFinite(el.duration) ? el.duration : activeScene.durationSec;
-    const trimEnd =
-      activeScene.trimEndSec && activeScene.trimEndSec > trimStart
-        ? Math.min(rawClipDur, activeScene.trimEndSec)
-        : rawClipDur;
-    const span = Math.max(0.2, trimEnd - trimStart);
-    const targetTime = trimStart + ((localTime * rate) % span);
 
     if (Math.abs(el.currentTime - targetTime) < 0.015) continue;
 
@@ -1828,6 +1917,8 @@ export function renderTimelineFrame(
   timeSec: number,
   images: Map<string, MediaElement>
 ): void {
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = "high";
   if (timeline.compositionLayers && timeline.compositionLayers.length > 0) {
     renderCompositionLayers(ctx, timeline, timeSec, images);
     return;

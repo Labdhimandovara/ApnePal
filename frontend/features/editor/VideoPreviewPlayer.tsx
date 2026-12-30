@@ -14,6 +14,7 @@ import {
   preloadTimelineImages,
   renderTimelineFrame,
   seekVideosForTime,
+  syncVideosForPlayback,
   type MediaElement,
 } from "@/features/video-engine/canvasRenderer";
 
@@ -150,6 +151,7 @@ export function VideoPreviewPlayer({
       }
 
       setCurrentTime(next);
+      syncVideosForPlayback(timeline, next, imagesRef.current, true);
       const canvas = canvasRef.current;
       const ctx = canvas?.getContext("2d");
       if (canvas && ctx) {
@@ -162,6 +164,7 @@ export function VideoPreviewPlayer({
 
     return () => {
       cancelAnimationFrame(rafId);
+      syncVideosForPlayback(timeline, currentTimeRef.current, imagesRef.current, false);
       audio?.pause();
     };
   }, [isPlaying, ready, timeline]);
@@ -196,6 +199,7 @@ export function VideoPreviewPlayer({
     setIsPlaying(false);
     setCurrentTime(0);
     currentTimeRef.current = 0;
+    syncVideosForPlayback(timeline, 0, imagesRef.current, false);
     if (audioRef.current) {
       audioRef.current.pause();
       audioRef.current.currentTime = Math.max(0, timeline.music.startOffsetSec ?? 0);
@@ -204,6 +208,11 @@ export function VideoPreviewPlayer({
     const ctx = canvas?.getContext("2d");
     if (canvas && ctx && ready) {
       renderTimelineFrame(ctx, timeline, 0, imagesRef.current);
+      void seekVideosForTime(timeline, 0, imagesRef.current).then(() => {
+        if (canvasRef.current && ctx) {
+          renderTimelineFrame(ctx, timeline, 0, imagesRef.current);
+        }
+      });
     }
   };
 
@@ -221,6 +230,11 @@ export function VideoPreviewPlayer({
     const ctx = canvas?.getContext("2d");
     if (canvas && ctx && ready) {
       renderTimelineFrame(ctx, timeline, value, imagesRef.current);
+      void seekVideosForTime(timeline, value, imagesRef.current).then(() => {
+        if (canvasRef.current && ctx) {
+          renderTimelineFrame(ctx, timeline, value, imagesRef.current);
+        }
+      });
     }
   };
 

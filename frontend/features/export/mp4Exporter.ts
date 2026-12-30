@@ -25,21 +25,49 @@ export interface ExportCapabilities {
   mediaRecorderWebmSupported: boolean;
 }
 
+export async function selectSupportedH264Config(
+  width: number,
+  height: number,
+  fps: number
+): Promise<VideoEncoderConfig | null> {
+  if (typeof VideoEncoder === "undefined") return null;
+
+  // Higher bitrates keep photos crisp at both 720p and 1080p.
+  const bitrate = width * height > 1280 * 720 ? 14_000_000 : 8_000_000;
+  // Level 4.2/4.0 codecs are required for 1080x1920; Level 3.1 (avc1.42001f) caps out at 720p.
+  const candidates = [
+    "avc1.64002a", // High Profile @ Level 4.2
+    "avc1.4d002a", // Main Profile @ Level 4.2
+    "avc1.420028", // Baseline @ Level 4.0
+    "avc1.64001f", // High Profile @ Level 3.1
+    "avc1.42001f", // Baseline @ Level 3.1
+  ];
+
+  for (const codec of candidates) {
+    const config: VideoEncoderConfig = {
+      codec,
+      width,
+      height,
+      bitrate,
+      framerate: fps,
+    };
+    try {
+      const check = await VideoEncoder.isConfigSupported(config);
+      if (check.supported) {
+        return config;
+      }
+    } catch {
+      // Try next H.264 profile/level
+    }
+  }
+  return null;
+}
+
 export async function checkExportCapabilities(): Promise<ExportCapabilities> {
   let webCodecsMp4Supported = false;
   if (typeof VideoEncoder !== "undefined") {
-    try {
-      const check = await VideoEncoder.isConfigSupported({
-        codec: "avc1.42001f",
-        width: 720,
-        height: 1280,
-        bitrate: 3_500_000,
-        framerate: 30,
-      });
-      webCodecsMp4Supported = Boolean(check.supported);
-    } catch {
-      webCodecsMp4Supported = false;
-    }
+    const selected = await selectSupportedH264Config(720, 1280, 30);
+    webCodecsMp4Supported = Boolean(selected);
   }
 
   const mediaRecorderWebmSupported =
@@ -190,6 +218,8 @@ async function exportWithWebCodecsMp4(params: {
   canvas.height = height;
   const ctx = canvas.getContext("2d");
   if (!ctx) throw new Error("Could not initialize 2D canvas for export.");
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = "high";
 
   let audioPcm: {
     left: Float32Array;
@@ -253,13 +283,14 @@ async function exportWithWebCodecsMp4(params: {
     },
   });
 
-  videoEncoder.configure({
-    codec: "avc1.42001f",
-    width,
-    height,
-    bitrate: 3_500_000,
-    framerate: fps,
-  });
+  const encoderConfig = await selectSupportedH264Config(width, height, fps);
+  if (!encoderConfig) {
+    throw new Error(
+      `Your browser does not support ${width}x${height} H.264 MP4 encoding. Try 720p instead.`
+    );
+  }
+
+  videoEncoder.configure(encoderConfig);
 
   let audioEncoder: AudioEncoder | null = null;
   if (audioEncoderSupported && audioPcm) {

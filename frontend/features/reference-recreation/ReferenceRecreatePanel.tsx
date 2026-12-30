@@ -241,11 +241,10 @@ export function ReferenceRecreatePanel({
     <div className="mt-6 space-y-5 rounded-3xl border border-[#B9A5D2]/60 bg-white p-5 shadow-xs sm:p-7">
       <div>
         <h2 className="font-editorial text-2xl font-semibold text-[#392C49]">
-          Upload any reference video or paste a link
+          Upload any reference video
         </h2>
-        <p className="mt-1 text-sm text-[#5B4B63] sm:text-base">
-          Upload a video or paste a public video link. We&apos;ll match its scenes,
-          timing, and layout with your own photos and clips.
+        <p className="mt-1 text-sm text-[#5B4B63]">
+          Upload a reel or paste a public video link.
         </p>
       </div>
 
