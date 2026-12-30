@@ -580,5 +580,21 @@ describe("Phase B: Frontend Reference Intelligence & URL Integration", () => {
         .map((l) => l.mediaId!)
     );
     expect(usedIds.size).toBeGreaterThanOrEqual(45);
+
+    const camRewind = buildFlagshipTemplate({
+      styleId: "camera-rewind",
+      mediaItems: fiftyPhotos,
+      occasionLabel: "Memories",
+      titleText: "2026 Recap",
+      closingText: "",
+      totalDurationSec: 11,
+    });
+    expect(camRewind).not.toBeNull();
+    const camUsedIds = new Set(
+      (camRewind?.compositionLayers ?? [])
+        .filter((l) => l.kind === "media" && l.mediaId)
+        .map((l) => l.mediaId!)
+    );
+    expect(camUsedIds.size).toBe(50);
   });
 });

@@ -950,24 +950,22 @@ export function buildFlagshipTemplate(params: FlagshipBuildParams): FlagshipBuil
     const cursor = createMediaCursor(mediaItems, mediaAnalyses);
     const sc = (t: number) => Number(((t / 11) * dur).toFixed(2));
 
-    const wCols = 5;
     const wRows = 5;
+    const wCols = Math.max(5, Math.min(12, Math.ceil(mediaItems.length / wRows)));
     const totalTiles = wCols * wRows;
     const popWindow = sc(5.6);
 
     // Deterministic scattered pop-in order while the globe wall is already scrolling left
-    const popOrder = [
-      7, 2, 16, 21, 5, 19, 0, 12, 24, 9,
-      14, 4, 22, 1, 18, 10, 23, 6, 15, 3,
-      20, 8, 13, 17, 11,
-    ];
+    const popOrder = Array.from({ length: totalTiles }, (_, i) => i).sort(
+      (a, b) => ((a * 7 + 3) % totalTiles) - ((b * 7 + 3) % totalTiles)
+    );
 
     for (let r = 0; r < wRows; r++) {
       for (let c = 0; c < wCols; c++) {
         const item = nextMediaItem(cursor);
         if (!item) break;
         const idx = r * wCols + c;
-        const orderRank = popOrder.indexOf(idx);
+        const orderRank = Math.max(0, popOrder.indexOf(idx));
         const startT = Number(((orderRank / totalTiles) * popWindow).toFixed(2));
         const span = Math.max(0.4, dur - startT);
 
@@ -975,7 +973,7 @@ export function buildFlagshipTemplate(params: FlagshipBuildParams): FlagshipBuil
         const tileH = idx % 3 === 0 ? 0.215 : idx % 3 === 1 ? 0.185 : 0.195;
 
         layers.push({
-          id: `cr-wall-${idx + 1}`,
+          id: wCols > 5 ? `cr-wall-${wCols}x-${idx + 1}` : `cr-wall-${idx + 1}`,
           kind: "media",
           zIndex: 20,
           startTimeSec: startT,

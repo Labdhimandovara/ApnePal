@@ -27,7 +27,7 @@ function safeUuid(): string {
 
 export const MAX_FILE_SIZE_BYTES = 20 * 1024 * 1024; // 20 MB per photo
 export const MAX_VIDEO_SIZE_BYTES = 80 * 1024 * 1024; // 80 MB per video clip
-export const MAX_PHOTOS_PER_SESSION = 48;
+export const MAX_PHOTOS_PER_SESSION = 100;
 
 export interface ValidationResult {
   validItems: LocalMediaItem[];

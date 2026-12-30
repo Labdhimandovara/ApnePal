@@ -644,11 +644,25 @@ function renderCompositionLayers(
       let dynSkewYDeg = kf.skewYDeg ?? 0;
 
       if (layer.id.startsWith("cr-wall-")) {
-        const idx = Math.max(0, Number(layer.id.replace("cr-wall-", "")) - 1);
-        const r = Math.floor(idx / 5);
-        const c = idx % 5;
-        const rawU = c - 2 - timeSec * 0.45;
-        const u = (((rawU + 2.5) % 5) + 5) % 5 - 2.5;
+        const rest = layer.id.replace("cr-wall-", "");
+        let wCols = 5;
+        let idx = 0;
+        const multiMatch = rest.match(/^(\d+)x-(\d+)$/);
+        if (multiMatch) {
+          wCols = Math.max(5, Number(multiMatch[1]));
+          idx = Math.max(0, Number(multiMatch[2]) - 1);
+        } else {
+          idx = Math.max(0, Number(rest) - 1);
+        }
+        const r = Math.floor(idx / wCols);
+        const c = idx % wCols;
+        const halfCols = wCols * 0.5;
+        const rawU = c - halfCols + 0.5 - timeSec * 0.45;
+        const u = (((rawU + halfCols) % wCols) + wCols) % wCols - halfCols;
+        if (Math.abs(u) > 2.55) {
+          ctx.restore();
+          continue;
+        }
         const colStagger = c % 2 === 0 ? -0.18 : 0.18;
         const v = r - 2.0 + colStagger;
         const nx = u / 2.5;
