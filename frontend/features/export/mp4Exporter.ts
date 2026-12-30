@@ -141,8 +141,12 @@ export async function exportTimelineVideo(params: {
   const { timeline, imageSources, mediaTypes, resolutionOverride, onProgress, signal } = params;
   const startedAt = performance.now();
   const { width, height } = resolutionOverride ?? timeline.resolution;
-  const fps = timeline.fps;
-  const totalFrames = Math.max(1, Math.round(timeline.totalDurationSec * fps));
+  const effectiveTimeline: VideoProjectTimeline =
+    width !== timeline.resolution.width || height !== timeline.resolution.height
+      ? { ...timeline, resolution: { width, height } }
+      : timeline;
+  const fps = effectiveTimeline.fps;
+  const totalFrames = Math.max(1, Math.round(effectiveTimeline.totalDurationSec * fps));
 
   if (signal.aborted) {
     throw new DOMException("Export canceled", "AbortError");
@@ -159,7 +163,7 @@ export async function exportTimelineVideo(params: {
 
   if (caps.webCodecsMp4Supported) {
     return exportWithWebCodecsMp4({
-      timeline,
+      timeline: effectiveTimeline,
       images,
       width,
       height,
@@ -173,7 +177,7 @@ export async function exportTimelineVideo(params: {
 
   if (caps.mediaRecorderWebmSupported) {
     return exportWithMediaRecorderWebm({
-      timeline,
+      timeline: effectiveTimeline,
       images,
       width,
       height,

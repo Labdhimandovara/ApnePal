@@ -59,6 +59,55 @@ describe("1080p MP4 export codec & bitrate selection", () => {
     expect(config).not.toBeNull();
     expect(config?.bitrate).toBe(8_000_000);
   });
+
+  it("renders full 1080x1920 frame without top-left shrink when timeline resolution is updated to 1080x1920", () => {
+    const c = createCanvas(1080, 1920);
+    const ctx = c.getContext("2d") as unknown as CanvasRenderingContext2D;
+    const timeline = {
+      projectId: "p-1080",
+      templateId: "sunlit-days",
+      occasion: "custom",
+      videoTitle: "1080p Test",
+      aspectRatio: "9:16",
+      resolution: { width: 1080, height: 1920 },
+      totalDurationSec: 4,
+      music: {
+        trackId: "none",
+        trackTitle: "None",
+        sourceUrl: "",
+        volume: 0,
+        fadeOutSec: 0,
+        isCustomUpload: false,
+        beatMarkersSec: [],
+      },
+      scenes: [
+        {
+          id: "s1",
+          role: "photo",
+          startTimeSec: 0,
+          endTimeSec: 4,
+          durationSec: 4,
+          mediaIds: ["p1"],
+          layout: "fullscreen",
+          animation: "ken-burns",
+          transition: "hard-cut",
+          transitionDurationSec: 0,
+          textOverlay: "",
+          colorGrade: "none",
+          animationSpeed: 1,
+          textStyle: {} as unknown as VideoProjectTimeline["scenes"][number]["textStyle"],
+          backgroundColor: "#70518F",
+          crop: { focalX: 0.5, focalY: 0.5, mode: "cover" } as VideoProjectTimeline["scenes"][number]["crop"],
+          locked: false,
+        },
+      ],
+    } as unknown as VideoProjectTimeline;
+
+    renderTimelineFrame(ctx, timeline, 1.0, new Map());
+    // Bottom-right corner (x=1000, y=1850) must be painted (non-zero alpha), not left empty at 720x1280
+    const px = (c.getContext("2d") as unknown as CanvasRenderingContext2D).getImageData(1000, 1850, 1, 1).data;
+    expect(px[3]).toBeGreaterThan(0);
+  });
 });
 
 describe("Video clip playback & seeking in compositionLayers", () => {
@@ -528,5 +577,36 @@ describe("Screen recording content region cropping", () => {
     expect(detected.contentBox.heightNorm).toBeLessThan(0.7);
     const cropped = cropImageDataToRegion(frames[0], detected.contentBox);
     expect(cropped.height).toBeLessThan(h * 0.7);
+  });
+
+  it("detects and crops extra-tall 9:20 phone screen recordings with status and home bars", () => {
+    const w = 200;
+    const h = 442;
+    const frames: ImageData[] = [];
+    for (let i = 0; i < 6; i++) {
+      const c = createCanvas(w, h);
+      const ctx = c.getContext("2d");
+      // Top status bar (0..24) and bottom home bar (395..442) with subtle chrome
+      ctx.fillStyle = "#18181B";
+      ctx.fillRect(0, 0, w, h);
+      ctx.fillStyle = "#A1A1AA";
+      ctx.fillRect(16, 8, 40, 8);
+      ctx.fillRect(60, 424, 80, 5);
+      // Active reel content from y=26 to y=392
+      ctx.fillStyle = `hsl(${i * 50}, 65%, 52%)`;
+      ctx.fillRect(0, 26, w, 366);
+      const raw = ctx.getImageData(0, 0, w, h);
+      frames.push({
+        data: raw.data,
+        width: raw.width,
+        height: raw.height,
+        colorSpace: "srgb",
+      } as unknown as ImageData);
+    }
+
+    const detected = detectReferenceContentRegion(frames, w, h);
+    expect(detected.isScreenRecording).toBe(true);
+    expect(detected.contentBox.yNorm).toBeGreaterThanOrEqual(0.045);
+    expect(detected.contentBox.yNorm + detected.contentBox.heightNorm).toBeLessThanOrEqual(0.95);
   });
 });

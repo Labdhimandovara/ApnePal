@@ -233,9 +233,10 @@ export function detectReferenceContentRegion(
     (botMarginMaxLum > 26 || botMarginMaxLum - botMarginMinLum > 14);
 
   // Detect stationary UI / letterbox / pillarbox outside active band
+  const isExtraTallPhoneScreen = sourceWidth / Math.max(1, sourceHeight) < 0.54;
   const hasTopStatusBar = yNorm >= 0.045;
   const hasTopLetterboxOrStatus = yNorm > 0.12;
-  const hasBottomLetterboxOrUI = yNorm + heightNorm < 0.88;
+  const hasBottomLetterboxOrUI = yNorm + heightNorm < (isExtraTallPhoneScreen ? 0.93 : 0.88);
   const hasPillarbox = activeWidthNorm < 0.78 && (xNorm > 0.08 || xNorm + widthNorm < 0.92);
   const hasStaticBlackLetterbox =
     bestStart > 0 &&
@@ -250,10 +251,11 @@ export function detectReferenceContentRegion(
     activeWidthNorm >= 0.90;
   const isPortraitScreenRec =
     isPortrait &&
-    (hasStaticChromeInMargins || hasStaticBlackLetterbox) &&
+    (hasStaticChromeInMargins || hasStaticBlackLetterbox || isExtraTallPhoneScreen) &&
     (activeHeightNorm < 0.72 ||
       (hasTopLetterboxOrStatus && hasBottomLetterboxOrUI) ||
-      (hasTopStatusBar && hasBottomLetterboxOrUI && bothMarginsHaveChrome));
+      (hasTopStatusBar && hasBottomLetterboxOrUI && bothMarginsHaveChrome) ||
+      (isExtraTallPhoneScreen && (hasTopStatusBar || hasBottomLetterboxOrUI)));
   const isLetterboxedOrScreenRec = isPortraitScreenRec || hasPillarbox || hasStaticBlackLetterbox;
 
   if (!isLetterboxedOrScreenRec) {

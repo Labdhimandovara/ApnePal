@@ -446,7 +446,8 @@ export function detectPersistentSplitBoundaries(
     spanNorm: number
   ): SplitBand[] => {
     const bands: SplitBand[] = [];
-    const margin = Math.max(3, Math.floor(len * 0.08));
+    // Ignore outer 13% border/UI margins so captions or screen-recording edges never become sliver slots
+    const margin = Math.max(4, Math.floor(len * 0.13));
     const threshold = nFrames * 0.45;
 
     let i = margin;
