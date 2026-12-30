@@ -99,10 +99,10 @@ export function detectReferenceContentRegion(
   }
 
   const activeThreshold = Math.max(1.15, maxMeanDiff * 0.08);
-  // Ignore top 6% status bar and bottom 20% comment/caption bar if portrait
+  // Ignore top 5% status bar and bottom 7% home indicator if portrait
   const isPortrait = sourceWidth / Math.max(1, sourceHeight) < 0.75;
-  const searchYMin = isPortrait ? Math.floor(h * 0.06) : 0;
-  const searchYMax = isPortrait ? Math.ceil(h * 0.82) : h - 1;
+  const searchYMin = isPortrait ? Math.floor(h * 0.05) : 0;
+  const searchYMax = isPortrait ? Math.ceil(h * 0.93) : h - 1;
 
   // Find the largest contiguous active row band (allowing tiny 2-row gaps)
   let bestStart = -1;
@@ -233,17 +233,28 @@ export function detectReferenceContentRegion(
     (botMarginMaxLum > 26 || botMarginMaxLum - botMarginMinLum > 14);
 
   // Detect stationary UI / letterbox / pillarbox outside active band
-  const hasTopStatusBar = yNorm >= 0.05;
+  const hasTopStatusBar = yNorm >= 0.045;
   const hasTopLetterboxOrStatus = yNorm > 0.12;
-  const hasBottomLetterboxOrUI = yNorm + heightNorm < 0.84;
+  const hasBottomLetterboxOrUI = yNorm + heightNorm < 0.88;
   const hasPillarbox = activeWidthNorm < 0.78 && (xNorm > 0.08 || xNorm + widthNorm < 0.92);
+  const hasStaticBlackLetterbox =
+    bestStart > 0 &&
+    bestEnd < h - 1 &&
+    topMeanDiff < maxMeanDiff * 0.12 &&
+    botMeanDiff < maxMeanDiff * 0.12 &&
+    topMarginMaxLum < 12 &&
+    botMarginMaxLum < 12 &&
+    yNorm > 0.08 &&
+    yNorm + heightNorm < 0.90 &&
+    activeHeightNorm <= 0.72 &&
+    activeWidthNorm >= 0.90;
   const isPortraitScreenRec =
     isPortrait &&
-    hasStaticChromeInMargins &&
+    (hasStaticChromeInMargins || hasStaticBlackLetterbox) &&
     (activeHeightNorm < 0.72 ||
       (hasTopLetterboxOrStatus && hasBottomLetterboxOrUI) ||
       (hasTopStatusBar && hasBottomLetterboxOrUI && bothMarginsHaveChrome));
-  const isLetterboxedOrScreenRec = isPortraitScreenRec || hasPillarbox;
+  const isLetterboxedOrScreenRec = isPortraitScreenRec || hasPillarbox || hasStaticBlackLetterbox;
 
   if (!isLetterboxedOrScreenRec) {
     return {
@@ -277,7 +288,7 @@ export function detectReferenceContentRegion(
     Math.min(1 - adjustedYNorm, heightNorm + (yNorm - adjustedYNorm)).toFixed(3)
   );
   const contentBox: ContentBox = {
-    xNorm: isPortraitScreenRec ? 0 : xNorm,
+    xNorm: isPortraitScreenRec && xNorm <= 0.04 ? 0 : xNorm,
     yNorm: isPortraitScreenRec ? adjustedYNorm : hasTopLetterboxOrStatus || hasBottomLetterboxOrUI ? yNorm : 0,
     widthNorm: isPortraitScreenRec
       ? (widthNorm < 0.92 ? widthNorm : 0.94)

@@ -14,6 +14,10 @@ import {
 import { detectSceneBoundaries } from "@/features/reference-recreation/frameAnalyzer";
 import { extractLayoutLockedTemplate } from "@/features/reference-recreation/layoutExtractionEngine";
 import { analyzePersistentLayersAndCollage } from "@/features/reference-recreation/persistentLayerTracker";
+import {
+  cropImageDataToRegion,
+  detectReferenceContentRegion,
+} from "@/features/reference-recreation/referenceContentDetector";
 import { compileBlueprintToTimeline } from "@/features/reference-recreation/referenceCompiler";
 import type { CreativeStyleBlueprint } from "@/types/referenceBlueprint";
 import type { VideoProjectTimeline } from "@/types/timeline";
@@ -492,5 +496,37 @@ describe("Overlapping picture extraction", () => {
     expect(new Set(zIndices).size).toBe(3);
     expect(zIndices[0]).toBeLessThan(zIndices[1]);
     expect(zIndices[1]).toBeLessThan(zIndices[2]);
+  });
+});
+
+describe("Screen recording content region cropping", () => {
+  it("crops pure black top/bottom letterbox bars from a portrait screen recording", () => {
+    const w = 180;
+    const h = 320;
+    const frames: ImageData[] = [];
+    for (let i = 0; i < 6; i++) {
+      const c = createCanvas(w, h);
+      const ctx = c.getContext("2d");
+      // Pure black letterbox top (0..64) and bottom (244..320)
+      ctx.fillStyle = "#000000";
+      ctx.fillRect(0, 0, w, h);
+      // Active 1:1 square reel in the middle (y: 64..244) changing every frame
+      ctx.fillStyle = `hsl(${i * 55}, 70%, 50%)`;
+      ctx.fillRect(0, 64, w, 180);
+      const raw = ctx.getImageData(0, 0, w, h);
+      frames.push({
+        data: raw.data,
+        width: raw.width,
+        height: raw.height,
+        colorSpace: "srgb",
+      } as unknown as ImageData);
+    }
+
+    const detected = detectReferenceContentRegion(frames, 720, 1280);
+    expect(detected.isScreenRecording).toBe(true);
+    expect(detected.contentBox.yNorm).toBeGreaterThan(0.15);
+    expect(detected.contentBox.heightNorm).toBeLessThan(0.7);
+    const cropped = cropImageDataToRegion(frames[0], detected.contentBox);
+    expect(cropped.height).toBeLessThan(h * 0.7);
   });
 });
