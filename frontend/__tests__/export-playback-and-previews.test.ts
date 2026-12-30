@@ -13,6 +13,7 @@ import {
 } from "@/features/video-engine/canvasRenderer";
 import { detectSceneBoundaries } from "@/features/reference-recreation/frameAnalyzer";
 import { extractLayoutLockedTemplate } from "@/features/reference-recreation/layoutExtractionEngine";
+import { analyzePersistentLayersAndCollage } from "@/features/reference-recreation/persistentLayerTracker";
 import { compileBlueprintToTimeline } from "@/features/reference-recreation/referenceCompiler";
 import type { CreativeStyleBlueprint } from "@/types/referenceBlueprint";
 import type { VideoProjectTimeline } from "@/types/timeline";
@@ -415,4 +416,81 @@ describe("Reference recreation verification across all template previews", () =>
     },
     120_000
   );
+});
+
+describe("Overlapping picture extraction", () => {
+  it("extracts staggered overlapping photos on a warm beige background as distinct overlapping slots", () => {
+    const w = 180;
+    const h = 320;
+    const frames: ImageData[] = [];
+    const timestamps: number[] = [];
+
+    for (let i = 0; i < 16; i++) {
+      const t = Number((i * 0.4).toFixed(2));
+      timestamps.push(t);
+      const c = createCanvas(w, h);
+      const ctx = c.getContext("2d");
+
+      // Warm beige background (not pure white/black)
+      ctx.fillStyle = "#E6D8C5";
+      ctx.fillRect(0, 0, w, h);
+
+      // Card 1 appears at t >= 0.8
+      if (t >= 0.8) {
+        ctx.fillStyle = "#2E4A62";
+        ctx.fillRect(20, 40, 96, 128);
+      }
+      // Card 2 overlaps Card 1 at t >= 2.0
+      if (t >= 2.0) {
+        ctx.fillStyle = "#8C3F32";
+        ctx.fillRect(58, 100, 96, 128);
+      }
+      // Card 3 overlaps Card 2 at t >= 3.2
+      if (t >= 3.2) {
+        ctx.fillStyle = "#3E6B48";
+        ctx.fillRect(30, 165, 96, 128);
+      }
+
+      const raw = ctx.getImageData(0, 0, w, h);
+      frames.push({
+        data: raw.data,
+        width: raw.width,
+        height: raw.height,
+        colorSpace: "srgb",
+      } as unknown as ImageData);
+    }
+
+    const collage = analyzePersistentLayersAndCollage(frames, timestamps, 6.4);
+    expect(collage.isProgressiveCollage).toBe(true);
+    expect(collage.panels.length).toBe(3);
+
+    const extracted = extractLayoutLockedTemplate({
+      frames,
+      timestamps,
+      durationSec: 6.4,
+      scenes: [
+        {
+          id: "scene-1",
+          startTimeSec: 0,
+          endTimeSec: 6.4,
+          durationSec: 6.4,
+          transitionIn: "fade-in",
+          transitionConfidence: 0.9,
+          motionType: "ken-burns",
+          motionIntensity: 1,
+          layoutPattern: "collage",
+          dominantColors: ["#E6D8C5", "#2E4A62"],
+        },
+      ],
+      extractedLayers: [],
+      progressivePanels: collage.panels,
+      isProgressiveCollageCandidate: collage.isProgressiveCollage,
+    });
+
+    expect(extracted.layoutLockedSlots.length).toBe(3);
+    const zIndices = extracted.layoutLockedSlots.map((s) => s.zIndex);
+    expect(new Set(zIndices).size).toBe(3);
+    expect(zIndices[0]).toBeLessThan(zIndices[1]);
+    expect(zIndices[1]).toBeLessThan(zIndices[2]);
+  });
 });

@@ -245,7 +245,7 @@ export function analyzePersistentLayersAndCollage(
           break;
         }
       }
-    } else {
+    } else if (forceLaterCleanBaseline) {
       return {
         isProgressiveCollage: false,
         isDarkOpening,
@@ -254,6 +254,8 @@ export function analyzePersistentLayersAndCollage(
         closingClipStartSec,
       };
     }
+    // If no pure dark/white empty frame was found (e.g. warm/beige or photo background),
+    // continue scanning from baselineIdx for newly appearing overlapping photo layers.
   }
 
   // 4. Independent overlapping tile-level tracking for progressive collages (no fixed grid, no gutter required):
@@ -451,9 +453,8 @@ export function analyzePersistentLayersAndCollage(
         const minArea = Math.min(pArea, candArea);
         const overlapRatio = inter / minArea;
         return (
-          tileBoxIoU(p, cand) > 0.45 ||
-          (overlapRatio > 0.55 && Math.abs(t - p.appearanceTimeSec) <= 0.65) ||
-          (overlapRatio >= 0.75 && candArea < pArea * 0.75)
+          tileBoxIoU(p, cand) > 0.55 ||
+          (overlapRatio > 0.65 && Math.abs(t - p.appearanceTimeSec) <= 0.45)
         );
       });
       if (containmentMatch) {

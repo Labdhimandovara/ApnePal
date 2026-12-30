@@ -120,6 +120,12 @@ export function registerOrMergeMediaSlot(
       prev.activeRange.endTimeSec >= candStart - 0.1 &&
       prev.activeRange.startTimeSec <= candEnd + 0.1;
 
+    const isOverlappingStackedLayer =
+      prev.zIndex !== candidate.zIndex &&
+      Math.abs(prev.activeRange.startTimeSec - candStart) >= 0.35 &&
+      prev.activeRange.endTimeSec > candStart + 0.35;
+    if (isOverlappingStackedLayer) continue;
+
     const spatialSame =
       timeOverlapping &&
       (slotIoU(prev, candidate) > 0.45 ||
@@ -1413,7 +1419,17 @@ export function extractLayoutLockedTemplate(params: {
         scrollDirection: verticalScroll.direction,
       });
     }
-  } else if (useGlobalSplits && (horizontalSplits.length > 0 || verticalSplits.length > 0)) {
+  } else if (
+    useGlobalSplits &&
+    (horizontalSplits.length > 0 || verticalSplits.length > 0) &&
+    !(
+      isProgressiveCollageCandidate &&
+      progressivePanels.length >= 2 &&
+      new Set(progressivePanels.map((p) => Math.round(p.appearanceTimeSec * 4))).size >= 2 &&
+      horizontalSplits.length < 2 &&
+      verticalSplits.length < 2
+    )
+  ) {
     const yEdges = [0, ...horizontalSplits.map((s) => s.centerNorm), 1];
     const xEdges = [0, ...verticalSplits.map((s) => s.centerNorm), 1];
 
@@ -1660,7 +1676,6 @@ export function extractLayoutLockedTemplate(params: {
       if (
         isProgressiveCollageCandidate &&
         progressivePanels.length >= 2 &&
-        progMinT >= 1.8 &&
         !sceneHasMultiColSplits &&
         s.endTimeSec > progMinT + 0.15 &&
         s.startTimeSec < progMaxT - 0.15
