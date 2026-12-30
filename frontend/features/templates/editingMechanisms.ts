@@ -66,8 +66,12 @@ export function nextMediaItem(
   }
 
   if (preferType) {
-    const anyTyped = cursor.items.find((it) => it.mediaType === preferType);
-    if (anyTyped) return anyTyped;
+    const typedItems = cursor.items.filter((it) => it.mediaType === preferType);
+    if (typedItems.length > 0) {
+      const pickedTyped = typedItems[cursor.index % typedItems.length];
+      cursor.index++;
+      return pickedTyped;
+    }
   }
 
   const picked = cursor.items[cursor.index % cursor.items.length];
