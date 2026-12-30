@@ -564,9 +564,135 @@ export interface CreativeStyleBlueprint {
   };
   refinementIterations?: number;
   /** Temporal reverse-engineering extensions */
+  sourceWidth?: number;
+  sourceHeight?: number;
   temporalPrecision?: TemporalPrecisionInfo;
   trackedElements?: TrackedElement[];
   frameLayouts?: FrameLayoutReconstruction[];
+  /** Canonical structured editing blueprint (v2.0) */
+  editingBlueprint?: ReferenceEditingBlueprint;
+}
+
+export type CanonicalBlueprintElementRole =
+  | "media_slot"
+  | "text"
+  | "shape"
+  | "background"
+  | "ui_chrome"
+  | "effect";
+
+export interface CanonicalBlueprintElement {
+  elementId: string;
+  parentId?: string;
+  sceneIds: string[];
+  role: CanonicalBlueprintElementRole;
+  visibleRange: { startTimeSec: number; endTimeSec: number };
+  zIndex: number;
+  baseBox: {
+    x: number;
+    y: number;
+    widthNorm: number;
+    heightNorm: number;
+    rotationDeg: number;
+  };
+  opacity: number;
+  keyframes: Array<{
+    timeSec: number;
+    x: number;
+    y: number;
+    scaleX: number;
+    scaleY: number;
+    rotationDeg: number;
+    opacity: number;
+    clipBox?: {
+      widthNorm: number;
+      heightNorm: number;
+      cornerRadiusNorm?: number;
+    };
+    easing: EasingFunctionName;
+  }>;
+  entryAnimation: TrackedElementAnimation;
+  exitAnimation: TrackedElementAnimation;
+  mask?: {
+    type: LayerMaskType;
+    cornerRadiusNorm?: number;
+  };
+  mediaSlot?: {
+    slotId: string;
+    slotIndex: number;
+    preferredOrientation: "portrait" | "landscape" | "square" | "any";
+    isVideoPreferred: boolean;
+    cropMode: "cover" | "contain";
+  };
+  textSpec?: {
+    content: string;
+    fontFamily: "serif" | "sans" | "handwritten";
+    fontWeight: number;
+    fontSizeNorm: number;
+    color: string;
+    alignment: "left" | "center" | "right";
+    source: "ocr" | "vlm" | "placeholder";
+  };
+  shapeSpec?: {
+    primitive: "rect" | "rounded_rect" | "pill" | "circle" | "line" | "procedural";
+    fillColor?: string;
+    proceduralKind?: "streaming-intro" | "streaming-profile-hud" | "streaming-hero-hud";
+  };
+  confidence: number;
+  evidence: {
+    detector: "cv_track" | "cv_collage" | "cv_split" | "ocr" | "vlm" | "procedural";
+    observedFrames: number;
+    firstSeenSec: number;
+    lastSeenSec: number;
+    uncertainReasons?: string[];
+  };
+  supportedByRenderer: boolean;
+}
+
+export interface CanonicalBlueprintMediaSlot {
+  slotId: string;
+  elementId: string;
+  slotIndex: number;
+  startTimeSec: number;
+  endTimeSec: number;
+  preferredOrientation: "portrait" | "landscape" | "square" | "any";
+}
+
+export interface ReferenceEditingBlueprint {
+  version: "2.0";
+  blueprintId: string;
+  source: {
+    width: number;
+    height: number;
+    contentWidth?: number;
+    contentHeight?: number;
+    aspectRatio: AspectRatio;
+    durationSec: number;
+    fps: number | null;
+    isVariableFrameRate: boolean;
+    precisionMode: "source-frame" | "estimated";
+    contentCropBox: ContentBox;
+    excludedRegions: string[];
+  };
+  palette: {
+    backgroundColor: string;
+    isDark: boolean;
+    dominantColors: string[];
+    filterPreset: "vintage-film" | "monochrome" | "soft-pastel" | "cinematic" | "golden-glow";
+  };
+  audio: {
+    bpm: number;
+    beatMarkersSec: number[];
+  };
+  scenes: Array<{
+    sceneId: string;
+    startTimeSec: number;
+    endTimeSec: number;
+    transitionIn: ReferenceTransitionType;
+    confidence: number;
+  }>;
+  elements: CanonicalBlueprintElement[];
+  mediaSlots: CanonicalBlueprintMediaSlot[];
 }
 
 export interface RecreationPreferences {

@@ -103,7 +103,7 @@ export async function loadReferenceAttachmentFromUrl(
     throw new ReferenceUrlLoadError(
       "platform_restricted",
       422,
-      URL_FALLBACK_MESSAGE
+      `Instagram and social links are protected by the platform and can't be fetched directly. ${URL_FALLBACK_MESSAGE}`
     );
   }
 

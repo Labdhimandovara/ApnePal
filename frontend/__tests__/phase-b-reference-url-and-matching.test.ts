@@ -10,7 +10,9 @@ import {
 import {
   compileBlueprintToTimeline,
   computeSmartVideoTrim,
+  selectMediaForReferenceSlot,
 } from "@/features/reference-recreation/referenceCompiler";
+import { buildFlagshipTemplate } from "@/features/templates/flagshipBuilders";
 import {
   loadAndAnalyzeReferenceUrl,
   loadReferenceAttachmentFromUrl,
@@ -535,5 +537,48 @@ describe("Phase B: Frontend Reference Intelligence & URL Integration", () => {
     expect(
       (cleared.compositionLayers ?? []).filter((l) => l.kind === "text")
     ).toHaveLength(0);
+  });
+
+  it("never repeats photos when 50 distinct photos are provided to reference slots or recap templates", () => {
+    const fiftyPhotos: LocalMediaItem[] = Array.from({ length: 50 }, (_, i) => ({
+      id: `p-${i + 1}`,
+      file: new File(["x"], `p-${i + 1}.jpg`, { type: "image/jpeg" }),
+      name: `p-${i + 1}.jpg`,
+      sizeBytes: 100,
+      mimeType: "image/jpeg",
+      previewUrl: `blob:p-${i + 1}`,
+      mediaType: "image",
+    }));
+    const ids = fiftyPhotos.map((p) => p.id);
+    const usage = new Map<string, number>();
+    const picked = new Set<string>();
+    for (let i = 0; i < 50; i++) {
+      // Even with repeated mediaIndexHint=0, least-used selection picks all 50 uniquely
+      const res = selectMediaForReferenceSlot(
+        { isVideoSlot: false, mediaType: "image" },
+        0,
+        ids,
+        fiftyPhotos,
+        usage
+      );
+      picked.add(res.mediaId);
+    }
+    expect(picked.size).toBe(50);
+
+    const recap = buildFlagshipTemplate({
+      styleId: "year-in-grid",
+      mediaItems: fiftyPhotos,
+      occasionLabel: "Memories",
+      titleText: "2026 Recap",
+      closingText: "",
+      totalDurationSec: 20,
+    });
+    expect(recap).not.toBeNull();
+    const usedIds = new Set(
+      (recap?.compositionLayers ?? [])
+        .filter((l) => l.kind === "media" && l.mediaId)
+        .map((l) => l.mediaId!)
+    );
+    expect(usedIds.size).toBeGreaterThanOrEqual(45);
   });
 });

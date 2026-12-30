@@ -24,7 +24,7 @@ interface ExportPanelProps {
   mediaTypes?: Record<string, "image" | "video">;
 }
 
-type QualityPreset = "720p" | "1080p";
+type QualityPreset = "source" | "720p" | "1080p";
 
 function getResolutionForPreset(
   timeline: VideoProjectTimeline,
@@ -32,6 +32,9 @@ function getResolutionForPreset(
 ): { width: number; height: number } {
   const baseW = timeline.resolution.width || 720;
   const baseH = timeline.resolution.height || 1280;
+  if (preset === "source") {
+    return { width: baseW, height: baseH };
+  }
   const isPortrait = baseH >= baseW;
   if (preset === "1080p") {
     return isPortrait ? { width: 1080, height: 1920 } : { width: 1920, height: 1080 };
@@ -47,7 +50,16 @@ export function ExportPanel({
   const [status, setStatus] = useState<
     "idle" | "exporting" | "done" | "error" | "canceled"
   >("idle");
-  const [qualityPreset, setQualityPreset] = useState<QualityPreset>("720p");
+  const isReferenceTimeline = timeline.templateId.startsWith("reference:");
+  const [qualityPreset, setQualityPreset] = useState<QualityPreset>(
+    isReferenceTimeline ? "source" : "720p"
+  );
+
+  useEffect(() => {
+    if (timeline.templateId.startsWith("reference:")) {
+      setQualityPreset("source");
+    }
+  }, [timeline.templateId, timeline.resolution.width, timeline.resolution.height]);
   const [progress, setProgress] = useState(0);
   const [stageText, setStageText] = useState("");
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -171,7 +183,7 @@ export function ExportPanel({
             aria-label="Export quality"
             className="inline-flex rounded-xl border border-[#B9A5D2]/50 bg-[#FAF6EF] p-0.5"
           >
-            {(["720p", "1080p"] as QualityPreset[]).map((q) => (
+            {(["source", "720p", "1080p"] as QualityPreset[]).map((q) => (
               <button
                 key={q}
                 type="button"
@@ -183,7 +195,7 @@ export function ExportPanel({
                     : "text-[#392C49] hover:bg-[#E8DFF3]/60"
                 }`}
               >
-                {q === "720p" ? "720p Fast" : "1080p HD"}
+                {q === "source" ? "Source" : q === "720p" ? "720p Fast" : "1080p HD"}
               </button>
             ))}
           </div>

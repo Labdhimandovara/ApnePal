@@ -14,7 +14,7 @@ class Settings(BaseSettings):
     app_name: str = "Apne Pal API"
     app_version: str = "0.3.0"
     app_env: str = "development"
-    allowed_origins: str = "http://localhost:3000"
+    allowed_origins: str = "http://localhost:3000,http://localhost:3001"
     templates_data_dir: str = str(REPO_ROOT / "shared" / "templates")
 
     # Optional Gemini AI Director settings (backend-only)

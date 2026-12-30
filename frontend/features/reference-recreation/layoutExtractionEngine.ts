@@ -72,16 +72,46 @@ function slotIoU(
  */
 export function registerOrMergeMediaSlot(
   slots: LayoutLockedSlot[],
-  candidate: LayoutLockedSlot
+  candidate: LayoutLockedSlot,
+  lockedLifecycleSlotIds?: Set<string>
 ): { action: "merged" | "created"; slotId: string } {
   const candStart = candidate.activeRange.startTimeSec;
   const candEnd = candidate.activeRange.endTimeSec;
 
   for (const prev of slots) {
+    if (
+      lockedLifecycleSlotIds?.has(prev.slotId) ||
+      lockedLifecycleSlotIds?.has(candidate.slotId)
+    ) {
+      continue;
+    }
+    const isWindowPrev =
+      prev.clippingMask.maskType === "horizontal-window" ||
+      prev.clippingMask.maskType === "vertical-window";
+    const isWindowPair =
+      isWindowPrev ||
+      candidate.clippingMask.maskType === "horizontal-window" ||
+      candidate.clippingMask.maskType === "vertical-window";
+    const isCenteredExpandingStrip =
+      prev.widthNorm >= 0.92 &&
+      candidate.widthNorm >= 0.92 &&
+      Math.abs(prev.x - 0.5) < 0.1 &&
+      Math.abs(prev.y - 0.5) < 0.12 &&
+      (candidate.heightNorm > prev.heightNorm + 0.06 ||
+        prev.heightNorm > candidate.heightNorm + 0.06);
+    const isCutNewCard =
+      !isWindowPair &&
+      !isCenteredExpandingStrip &&
+      Math.abs(prev.activeRange.endTimeSec - candStart) <= 0.25 &&
+      (candidate.transitionIn === "hard-cut" ||
+        candidate.transitionIn === "horizontal-slide" ||
+        candidate.transitionIn === "expanding-frame");
+    if (isCutNewCard) continue;
+
     const timeAdjacent =
       Math.abs(prev.activeRange.endTimeSec - candStart) <= 0.25 &&
       Math.abs(prev.x - candidate.x) <= 0.08 &&
-      Math.abs(prev.y - candidate.y) <= 0.08 &&
+      Math.abs(prev.y - candidate.y) <= (isWindowPair ? 0.16 : 0.08) &&
       prev.widthNorm >= 0.85 &&
       candidate.widthNorm >= 0.85 &&
       (prev.heightNorm < 0.96 || candidate.heightNorm < 0.96);
@@ -95,7 +125,8 @@ export function registerOrMergeMediaSlot(
       (slotIoU(prev, candidate) > 0.45 ||
         (Math.abs(prev.x - candidate.x) <= 0.06 &&
           Math.abs(prev.y - candidate.y) <= 0.06 &&
-          Math.abs(prev.widthNorm - candidate.widthNorm) <= 0.12));
+          Math.abs(prev.widthNorm - candidate.widthNorm) <= 0.12 &&
+          Math.abs(prev.heightNorm - candidate.heightNorm) <= 0.18));
 
     const shapeMismatch =
       (prev.heightNorm >= 0.85 && prev.widthNorm < 0.4 && candidate.heightNorm <= 0.35) ||
@@ -113,13 +144,13 @@ export function registerOrMergeMediaSlot(
       prev.widthNorm = Math.max(prev.widthNorm, candidate.widthNorm);
       prev.heightNorm = Math.max(prev.heightNorm, candidate.heightNorm);
       if (
-        prev.widthNorm >= 0.85 &&
+        prev.widthNorm >= 0.96 &&
         Math.abs(prev.x - 0.5) < 0.08 &&
         Math.abs(prev.y - 0.5) < 0.08 &&
         prev.geometryKeyframes.length >= 2
       ) {
         const hs = prev.geometryKeyframes.map((k) => k.heightNorm);
-        if (Math.max(...hs) - Math.min(...hs) >= 0.15) {
+        if (Math.min(...hs) <= 0.35 && Math.max(...hs) >= 0.65) {
           prev.clippingMask.maskType = "horizontal-window";
         }
       }
@@ -1602,9 +1633,113 @@ export function extractLayoutLockedTemplate(params: {
     // Case 3: Per-scene layout extraction (supports time-varying layouts: e.g. fullscreen -> 2x3 grid -> fullscreen)
     const mediaLayers = extractedLayers.filter((l) => l.layerType === "media");
     let globalSlotCounter = 0;
+    let emittedProgressiveSpan = false;
+    const lockedLifecycleSlotIds = new Set<string>();
+    const progMinT =
+      progressivePanels.length >= 2
+        ? Math.min(...progressivePanels.map((p) => p.appearanceTimeSec))
+        : Infinity;
+    const progMaxT =
+      progressivePanels.length >= 2
+        ? Math.max(...progressivePanels.map((p) => p.disappearanceTimeSec))
+        : -Infinity;
 
     for (let sIdx = 0; sIdx < scenes.length; sIdx++) {
       const s = scenes[sIdx];
+      const sceneHasMultiColSplits =
+        progressivePanels.length >= 2 &&
+        s.endTimeSec > progMinT + 0.15 &&
+        s.startTimeSec < progMaxT - 0.15 &&
+        (() => {
+          const sf = frames.filter((_, idx) => {
+            const t = timestamps[idx] ?? 0;
+            return t >= s.startTimeSec - 0.1 && t <= s.endTimeSec + 0.1;
+          });
+          return sf.length >= 2 && detectPersistentSplitBoundaries(sf).verticalSplits.length >= 2;
+        })();
+      if (
+        isProgressiveCollageCandidate &&
+        progressivePanels.length >= 2 &&
+        progMinT >= 1.8 &&
+        !sceneHasMultiColSplits &&
+        s.endTimeSec > progMinT + 0.15 &&
+        s.startTimeSec < progMaxT - 0.15
+      ) {
+        if (!emittedProgressiveSpan) {
+          emittedProgressiveSpan = true;
+          for (const p of progressivePanels) {
+            const slotIdx = globalSlotCounter++;
+            const pSlotId = `slot-${slotIdx + 1}`;
+            lockedLifecycleSlotIds.add(pSlotId);
+            slots.push({
+              slotId: pSlotId,
+              slotIndex: slotIdx,
+              x: p.x,
+              y: p.y,
+              widthNorm: p.widthNorm,
+              heightNorm: p.heightNorm,
+              aspectRatio: Number((p.widthNorm / Math.max(0.01, p.heightNorm)).toFixed(3)),
+              rotationDeg: 0,
+              activeRange: {
+                startTimeSec: p.appearanceTimeSec,
+                endTimeSec: p.disappearanceTimeSec,
+              },
+              geometryKeyframes: [
+                {
+                  timeSec: p.appearanceTimeSec,
+                  x: p.x,
+                  y: p.y,
+                  widthNorm: p.widthNorm,
+                  heightNorm: p.heightNorm,
+                  rotationDeg: 0,
+                  opacity: p.opacity,
+                  clipProgress: 1,
+                  easing: "ease-out-cubic",
+                },
+                {
+                  timeSec: p.disappearanceTimeSec,
+                  x: p.x,
+                  y: p.y,
+                  widthNorm: p.widthNorm,
+                  heightNorm: p.heightNorm,
+                  rotationDeg: 0,
+                  opacity: p.opacity,
+                  clipProgress: 1,
+                  easing: "ease-out-cubic",
+                },
+              ],
+              mediaAssignments: [
+                {
+                  timeSec: p.appearanceTimeSec,
+                  endTimeSec: p.disappearanceTimeSec,
+                  mediaIndex: slotIdx,
+                  transitionIn: "fade-in",
+                  confidence: 0.85,
+                },
+              ],
+              clippingMask: {
+                maskType: "rounded",
+                progression: [
+                  {
+                    timeSec: p.appearanceTimeSec,
+                    widthNorm: p.widthNorm,
+                    heightNorm: p.heightNorm,
+                    clipProgress: 1,
+                  },
+                ],
+              },
+              zIndex: p.zIndex,
+              parentCompositionId: "root",
+              motionTrajectory: { tx: 0, ty: 0, scale: 1, rotationDeg: 0, easing: "ease-out-cubic" },
+              transitionIn: "fade-in",
+              transitionOut: "fade-out",
+              preferredOrientation: orientationFromDims(p.widthNorm, p.heightNorm),
+              confidence: 0.85,
+            });
+          }
+        }
+        continue;
+      }
       const sceneFrameIndices: number[] = [];
       for (let fIdx = 0; fIdx < frames.length; fIdx++) {
         const t = timestamps[fIdx] ?? 0;
@@ -1759,8 +1894,41 @@ export function extractLayoutLockedTemplate(params: {
         continue;
       }
 
+      const midSceneFrames = sceneFrames.filter((_, idx) => {
+        const t = sceneTimestamps[idx] ?? s.startTimeSec;
+        return t > s.startTimeSec + 0.05 && t < s.endTimeSec - 0.12;
+      });
+      const checkFrames = midSceneFrames.length >= 2 ? midSceneFrames : sceneFrames;
+      const interiorFillRatio = (() => {
+        if (checkFrames.length === 0) return 1;
+        const fr = checkFrames[Math.floor(checkFrames.length / 2)];
+        let fg = 0;
+        let tot = 0;
+        const x0 = Math.floor(0.10 * fr.width);
+        const x1 = Math.ceil(0.90 * fr.width);
+        const y0 = Math.floor(0.10 * fr.height);
+        const y1 = Math.ceil(0.90 * fr.height);
+        for (let y = y0; y < y1; y += 2) {
+          for (let x = x0; x < x1; x += 2) {
+            const idx = (y * fr.width + x) * 4;
+            if (fr.data[idx] + fr.data[idx + 1] + fr.data[idx + 2] >= 60) fg++;
+            tot++;
+          }
+        }
+        return tot > 0 ? fg / tot : 1;
+      })();
+      if (
+        checkFrames.length >= 1 &&
+        classifyRegionAsMediaOrDesign(checkFrames, 0.5, 0.5, 0.4, 0.8) !== "design_red_bars" &&
+        interiorFillRatio < 0.08
+      ) {
+        continue;
+      }
+
       const activeContinuousStrip = slots.some(
         (sl) =>
+          (sl.clippingMask.maskType === "horizontal-window" ||
+            sl.clippingMask.maskType === "vertical-window") &&
           sl.widthNorm >= 0.85 &&
           sl.heightNorm < 0.96 &&
           Math.abs(sl.x - 0.5) < 0.08 &&
@@ -2164,7 +2332,7 @@ export function extractLayoutLockedTemplate(params: {
     if (slots.length >= 2) {
       const canonicalSlots: LayoutLockedSlot[] = [];
       for (const cur of slots) {
-        registerOrMergeMediaSlot(canonicalSlots, cur);
+        registerOrMergeMediaSlot(canonicalSlots, cur, lockedLifecycleSlotIds);
       }
       slots.length = 0;
       slots.push(...canonicalSlots);

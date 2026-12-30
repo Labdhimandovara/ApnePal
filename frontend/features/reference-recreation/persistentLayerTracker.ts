@@ -61,22 +61,14 @@ export function analyzePersistentLayersAndCollage(
   const h = frames[0].height;
 
   // Guard: if persistent structural split boundaries exist from the opening frames
-  // OR continuous vertical scroll stack exists, this is a multi-panel layout, NOT a progressive collage.
+  // OR continuous vertical scroll stack exists, skip the opening and only search after a later clean transition baseline.
   const earlyFrames = frames.slice(0, Math.min(frames.length, Math.max(2, Math.floor(frames.length * 0.25))));
   const { horizontalSplits, verticalSplits } = detectPersistentSplitBoundaries(earlyFrames);
   const verticalScroll = detectContinuousVerticalScroll(frames, timestamps);
-  if (
+  const forceLaterCleanBaseline =
     horizontalSplits.length > 0 ||
     verticalSplits.length > 0 ||
-    verticalScroll.isVerticalScroll
-  ) {
-    return {
-      isProgressiveCollage: false,
-      isDarkOpening: false,
-      backgroundColor: "#FAF6EF",
-      panels: [],
-    };
-  }
+    verticalScroll.isVerticalScroll;
 
   // 1. Measure frame-0 background darkness and early central text appearance
   let borderLum = 0;
@@ -92,8 +84,8 @@ export function analyzePersistentLayersAndCollage(
     }
   }
   const meanBorderLum = borderLum / Math.max(1, borderCount);
-  const isDarkOpening = meanBorderLum < 38;
-  const backgroundColor = isDarkOpening ? "#0B090A" : "#FAF6EF";
+  let isDarkOpening = meanBorderLum < 38;
+  let backgroundColor = isDarkOpening ? "#0B090A" : "#FAF6EF";
 
   // 2. Detect major closing full-width cut near the end (e.g. >75% of duration)
   let closingCutIdx = frames.length;
@@ -119,7 +111,7 @@ export function analyzePersistentLayersAndCollage(
     }
   }
 
-  const collageEndSec = closingClipStartSec ?? durationSec;
+  let effectiveCollageEndSec = closingClipStartSec ?? durationSec;
 
   // 3. Detect persistent opening title color & reveal timing (in first ~3.5s)
   let revealDoneIdx = Math.min(frames.length - 1, Math.floor(frames.length * 0.12));
@@ -164,19 +156,104 @@ export function analyzePersistentLayersAndCollage(
   // and interior-change detection so overlapping/staggered tiles preserve exact aspect ratios.
   const targetBaselineSec = Math.min(1.4, Math.max(0.4, durationSec * 0.1));
   const foundBaselineIdx = timestamps.findIndex((t) => t >= targetBaselineSec);
-  const baselineIdx = Math.min(
+  let baselineIdx = Math.min(
     closingCutIdx - 1,
     Math.max(0, foundBaselineIdx >= 0 ? foundBaselineIdx : 0)
   );
   const baseSnap = extractFrameElements(frames[baselineIdx], timestamps[baselineIdx]);
-  if (baseSnap.elements.some((e) => e.widthNorm >= 0.82 && e.heightNorm >= 0.82)) {
-    return {
-      isProgressiveCollage: false,
-      isDarkOpening,
-      backgroundColor,
-      panels: [],
-      closingClipStartSec,
-    };
+  let baseFgCount = 0;
+  let baseTotCount = 0;
+  const bfd = frames[baselineIdx].data;
+  for (let p = 0; p < bfd.length; p += 16) {
+    const lum = 0.299 * bfd[p] + 0.587 * bfd[p + 1] + 0.114 * bfd[p + 2];
+    if (isDarkOpening ? lum > 35 : lum < 215) baseFgCount++;
+    baseTotCount++;
+  }
+  const baseFgRatio = baseTotCount > 0 ? baseFgCount / baseTotCount : 0;
+  if (
+    forceLaterCleanBaseline ||
+    baseFgRatio > 0.18 ||
+    baseSnap.elements.some((e) => e.widthNorm >= 0.82 && e.heightNorm >= 0.82)
+  ) {
+    // Search for a clean dark/empty transition baseline before a staggered panel sequence
+    let bestCleanIdx = -1;
+    let lowestFgRatio = 1;
+    let bestIsDark = isDarkOpening;
+    const searchStart = forceLaterCleanBaseline ? Math.floor(frames.length * 0.15) : 0;
+    const searchEnd = Math.min(frames.length - 4, Math.floor(frames.length * 0.75));
+    for (let f = searchStart; f < searchEnd; f++) {
+      const fd = frames[f].data;
+      let darkFg = 0;
+      let lightFg = 0;
+      let tot = 0;
+      for (let p = 0; p < fd.length; p += 16) {
+        const lum = 0.299 * fd[p] + 0.587 * fd[p + 1] + 0.114 * fd[p + 2];
+        if (lum > 35) darkFg++;
+        if (lum < 215) lightFg++;
+        tot++;
+      }
+      const dRatio = tot > 0 ? darkFg / tot : 1;
+      const lRatio = tot > 0 ? lightFg / tot : 1;
+      const ratio = Math.min(dRatio, lRatio);
+      if (ratio < lowestFgRatio) {
+        lowestFgRatio = ratio;
+        bestCleanIdx = f;
+        bestIsDark = dRatio <= lRatio;
+        if (ratio < 0.03) break;
+      }
+    }
+    if (bestCleanIdx >= 0 && lowestFgRatio < 0.15) {
+      baselineIdx = bestCleanIdx;
+      isDarkOpening = bestIsDark;
+      backgroundColor = isDarkOpening ? "#0B090A" : "#FAF6EF";
+      // Re-anchor closingCutIdx to the first full-frame cut after the staggered sequence
+      for (let f = baselineIdx + 4; f < frames.length; f++) {
+        const prev = frames[f - 1].data;
+        const curr = frames[f].data;
+        let diffSum = 0;
+        for (let i = 0; i < curr.length; i += 4) {
+          diffSum +=
+            Math.abs(curr[i] - prev[i]) +
+            Math.abs(curr[i + 1] - prev[i + 1]) +
+            Math.abs(curr[i + 2] - prev[i + 2]);
+        }
+        if (diffSum / (w * h * 3) > 32) {
+          closingCutIdx = f;
+          closingClipStartSec = Number(timestamps[f].toFixed(2));
+          effectiveCollageEndSec = closingClipStartSec;
+          break;
+        }
+      }
+      // Also detect a clean dark/empty fade-out after the staggered sequence actually built up content
+      let sawContent = false;
+      for (let f = baselineIdx + 4; f < closingCutIdx; f++) {
+        const fd = frames[f].data;
+        let fg = 0;
+        let tot = 0;
+        for (let p = 0; p < fd.length; p += 16) {
+          const lum = 0.299 * fd[p] + 0.587 * fd[p + 1] + 0.114 * fd[p + 2];
+          if (bestIsDark ? lum > 35 : lum < 215) fg++;
+          tot++;
+        }
+        const fgRatio = tot > 0 ? fg / tot : 0;
+        if (fgRatio >= 0.15) {
+          sawContent = true;
+        } else if (sawContent && fgRatio < 0.03) {
+          closingCutIdx = f;
+          closingClipStartSec = Number(timestamps[f].toFixed(2));
+          effectiveCollageEndSec = closingClipStartSec;
+          break;
+        }
+      }
+    } else {
+      return {
+        isProgressiveCollage: false,
+        isDarkOpening,
+        backgroundColor,
+        panels: [],
+        closingClipStartSec,
+      };
+    }
   }
 
   // 4. Independent overlapping tile-level tracking for progressive collages (no fixed grid, no gutter required):
@@ -246,12 +323,13 @@ export function analyzePersistentLayersAndCollage(
     const activeMap: boolean[][] = Array.from({ length: ROWS }, () => Array(COLS).fill(false));
     const newlyChanged: Array<[number, number]> = [];
 
+    const activeDiffThresh = forceLaterCleanBaseline ? 10 : 15;
     for (let gy = 0; gy < ROWS; gy++) {
       for (let gx = 0; gx < COLS; gx++) {
         const [r1, g1, b1] = cellMeanRGB(frames[preIdx], gx, gy);
         const [r2, g2, b2] = cellMeanRGB(frames[settledIdx], gx, gy);
         const diff = (Math.abs(r2 - r1) + Math.abs(g2 - g1) + Math.abs(b2 - b1)) / 3;
-        if (diff > 15) {
+        if (diff > activeDiffThresh) {
           activeMap[gy][gx] = true;
           newlyChanged.push([gx, gy]);
         }
@@ -368,11 +446,14 @@ export function analyzePersistentLayersAndCollage(
         const ix = Math.max(0, Math.min(p.x + p.widthNorm / 2, cand.x + cand.widthNorm / 2) - Math.max(p.x - p.widthNorm / 2, cand.x - cand.widthNorm / 2));
         const iy = Math.max(0, Math.min(p.y + p.heightNorm / 2, cand.y + cand.heightNorm / 2) - Math.max(p.y - p.heightNorm / 2, cand.y - cand.heightNorm / 2));
         const inter = ix * iy;
-        const minArea = Math.max(0.0001, Math.min(p.widthNorm * p.heightNorm, cand.widthNorm * cand.heightNorm));
+        const pArea = Math.max(0.0001, p.widthNorm * p.heightNorm);
+        const candArea = Math.max(0.0001, cand.widthNorm * cand.heightNorm);
+        const minArea = Math.min(pArea, candArea);
         const overlapRatio = inter / minArea;
         return (
           tileBoxIoU(p, cand) > 0.45 ||
-          (overlapRatio > 0.55 && Math.abs(t - p.appearanceTimeSec) <= 0.65)
+          (overlapRatio > 0.55 && Math.abs(t - p.appearanceTimeSec) <= 0.65) ||
+          (overlapRatio >= 0.75 && candArea < pArea * 0.75)
         );
       });
       if (containmentMatch) {
@@ -418,7 +499,7 @@ export function analyzePersistentLayersAndCollage(
         widthNorm: cand.widthNorm,
         heightNorm: cand.heightNorm,
         appearanceTimeSec: Number(actualAppearTime.toFixed(2)),
-        disappearanceTimeSec: Number(collageEndSec.toFixed(2)),
+        disappearanceTimeSec: Number(effectiveCollageEndSec.toFixed(2)),
         zIndex: 2 + panels.length,
         revealAnimation: panels.length % 2 === 0 ? "pop-in" : "fade-in",
         opacity: 1,
@@ -427,9 +508,15 @@ export function analyzePersistentLayersAndCollage(
     }
   }
 
+  const distinctAppearTimes = new Set(panels.map((p) => Math.round(p.appearanceTimeSec * 4))).size;
+  const panelYSpan =
+    panels.length >= 2
+      ? Math.max(...panels.map((p) => p.y)) - Math.min(...panels.map((p) => p.y))
+      : 0;
   const isProgressiveCollage =
     fullFrameCutCount < 2 &&
     panels.length >= 2 &&
+    (!forceLaterCleanBaseline || (distinctAppearTimes >= 2 && panelYSpan >= 0.2)) &&
     panels.some((p) => p.disappearanceTimeSec - p.appearanceTimeSec >= 0.5) &&
     (panels.length >= 3 || (isDarkOpening && panels[panels.length - 1].appearanceTimeSec - panels[0].appearanceTimeSec >= 0.4));
   const firstPanelTime = panels.length > 0 ? Math.min(...panels.map((p) => p.appearanceTimeSec)) : 99;
@@ -459,7 +546,7 @@ export function analyzePersistentLayersAndCollage(
           color: rgbToHex(titleR, titleG, titleB),
           fontCategory: "serif",
           startTimeSec: 0,
-          endTimeSec: Number(collageEndSec.toFixed(2)),
+          endTimeSec: Number(effectiveCollageEndSec.toFixed(2)),
           revealDurationSec: Number(
             Math.max(0.8, Math.min(2.2, timestamps[revealDoneIdx] || 1.6)).toFixed(2)
           ),

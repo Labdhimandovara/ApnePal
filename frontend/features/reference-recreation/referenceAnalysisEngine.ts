@@ -16,6 +16,7 @@ import {
   trackElementsAcrossFrames,
 } from "@/features/reference-recreation/persistentLayerTracker";
 import { extractLayoutLockedTemplate } from "@/features/reference-recreation/layoutExtractionEngine";
+import { buildCanonicalEditingBlueprint } from "@/features/reference-recreation/canonicalBlueprintBuilder";
 import {
   requestOptionalReferenceUnderstanding,
   validateAndFuseSemanticHints,
@@ -393,7 +394,7 @@ export class ReferenceAnalysisEngine {
       isProgressiveCollageCandidate: collageAnalysis.isProgressiveCollage,
     });
 
-    const outputDuration = Math.max(5, Math.min(30, Number(refDuration.toFixed(2))));
+    const outputDuration = Math.max(0.5, Math.min(30, Number(refDuration.toFixed(2))));
     const avgTransConf =
       scenes.reduce((a, s) => a + s.transitionConfidence, 0) /
       Math.max(1, scenes.length);
@@ -451,6 +452,8 @@ export class ReferenceAnalysisEngine {
       extractedTextOverlays: layoutResult.extractedTextOverlays,
       proceduralOverlays: layoutResult.proceduralOverlays,
       uncertainExtraction: layoutResult.uncertainExtraction,
+      sourceWidth: params.videoWidth,
+      sourceHeight: params.videoHeight,
       temporalPrecision: {
         sourceFps,
         isVariableFrameRate,
@@ -464,6 +467,11 @@ export class ReferenceAnalysisEngine {
       summaryText: "",
     };
     bp.summaryText = buildHumanSummary(bp);
+    bp.editingBlueprint = buildCanonicalEditingBlueprint(
+      bp,
+      params.videoWidth,
+      params.videoHeight
+    );
     return bp;
   }
 
@@ -651,6 +659,7 @@ export class ReferenceAnalysisEngine {
       summaryText: "",
     };
     bp.summaryText = buildHumanSummary(bp);
+    bp.editingBlueprint = buildCanonicalEditingBlueprint(bp);
     return bp;
   }
 
@@ -765,7 +774,7 @@ export class ReferenceAnalysisEngine {
         throw new Error("Could not initialize frame analysis canvas.");
       }
 
-      const sampleCount = Math.max(16, Math.min(96, Math.ceil(refDuration * 4.0)));
+      const sampleCount = Math.max(16, Math.min(96, Math.ceil(refDuration * 8.0)));
       const step = refDuration / sampleCount;
       const rawFrames: ImageData[] = [];
       const timestamps: number[] = [];
@@ -1198,7 +1207,7 @@ export class ReferenceAnalysisEngine {
 
     const avgSceneDur = refDuration / Math.max(1, scenes.length);
     const durationExceedsLimit = refDuration > 30;
-    const outputDuration = Math.max(5, Math.min(30, Number(refDuration.toFixed(2))));
+    const outputDuration = Math.max(0.5, Math.min(30, Number(refDuration.toFixed(2))));
 
     const layoutResult = extractLayoutLockedTemplate({
       frames: croppedFrames,
@@ -1334,6 +1343,8 @@ export class ReferenceAnalysisEngine {
       durationExceedsLimit,
       supportedMaxDurationSec: 30,
       uncertainExtraction: layoutResult.uncertainExtraction,
+      sourceWidth: vw,
+      sourceHeight: vh,
       temporalPrecision: {
         sourceFps: null,
         isVariableFrameRate: meanSeekJitterSec > 0.02,
@@ -1357,6 +1368,7 @@ export class ReferenceAnalysisEngine {
         : null;
       const fusedBp = validateAndFuseSemanticHints(bp, semanticHints);
       fusedBp.summaryText = buildHumanSummary(fusedBp);
+      fusedBp.editingBlueprint = buildCanonicalEditingBlueprint(fusedBp, vw, vh);
       return fusedBp;
     } finally {
       video.pause();

@@ -201,27 +201,48 @@ export function detectReferenceContentRegion(
   const heightNorm = Number(activeHeightNorm.toFixed(3));
 
   // Verify that excluded top/bottom margins actually contain stationary UI chrome / status bar
-  // rather than pure dark negative space of a native 9:16 composition.
-  let maxMarginLum = 0;
-  let minMarginLum = 255;
+  // rather than pure dark negative space OR active full-frame video content.
+  let topMarginMaxLum = 0;
+  let topMarginMinLum = 255;
+  let topDiffSum = 0;
   for (let y = 0; y < bestStart; y++) {
-    if (rowLum[y] > maxMarginLum) maxMarginLum = rowLum[y];
-    if (rowLum[y] < minMarginLum) minMarginLum = rowLum[y];
+    if (rowLum[y] > topMarginMaxLum) topMarginMaxLum = rowLum[y];
+    if (rowLum[y] < topMarginMinLum) topMarginMinLum = rowLum[y];
+    topDiffSum += rowDiff[y];
   }
+  const topMeanDiff = bestStart > 0 ? topDiffSum / bestStart : 0;
+  let botMarginMaxLum = 0;
+  let botMarginMinLum = 255;
+  let botDiffSum = 0;
   for (let y = bestEnd + 1; y < h; y++) {
-    if (rowLum[y] > maxMarginLum) maxMarginLum = rowLum[y];
-    if (rowLum[y] < minMarginLum) minMarginLum = rowLum[y];
+    if (rowLum[y] > botMarginMaxLum) botMarginMaxLum = rowLum[y];
+    if (rowLum[y] < botMarginMinLum) botMarginMinLum = rowLum[y];
+    botDiffSum += rowDiff[y];
   }
+  const botRows = h - 1 - bestEnd;
+  const botMeanDiff = botRows > 0 ? botDiffSum / botRows : 0;
+  const maxMarginLum = Math.max(topMarginMaxLum, botMarginMaxLum);
+  const minMarginLum = Math.min(topMarginMinLum, botMarginMinLum);
   const hasStaticChromeInMargins = maxMarginLum > 26 || maxMarginLum - minMarginLum > 14;
+  const bothMarginsHaveChrome =
+    bestStart > 0 &&
+    bestEnd < h - 1 &&
+    topMeanDiff < maxMeanDiff * 0.25 &&
+    botMeanDiff < maxMeanDiff * 0.25 &&
+    (topMarginMaxLum > 26 || topMarginMaxLum - topMarginMinLum > 14) &&
+    (botMarginMaxLum > 26 || botMarginMaxLum - botMarginMinLum > 14);
 
   // Detect stationary UI / letterbox / pillarbox outside active band
+  const hasTopStatusBar = yNorm >= 0.05;
   const hasTopLetterboxOrStatus = yNorm > 0.12;
   const hasBottomLetterboxOrUI = yNorm + heightNorm < 0.84;
   const hasPillarbox = activeWidthNorm < 0.78 && (xNorm > 0.08 || xNorm + widthNorm < 0.92);
   const isPortraitScreenRec =
     isPortrait &&
     hasStaticChromeInMargins &&
-    (activeHeightNorm < 0.72 || (hasTopLetterboxOrStatus && hasBottomLetterboxOrUI));
+    (activeHeightNorm < 0.72 ||
+      (hasTopLetterboxOrStatus && hasBottomLetterboxOrUI) ||
+      (hasTopStatusBar && hasBottomLetterboxOrUI && bothMarginsHaveChrome));
   const isLetterboxedOrScreenRec = isPortraitScreenRec || hasPillarbox;
 
   if (!isLetterboxedOrScreenRec) {
@@ -250,13 +271,18 @@ export function detectReferenceContentRegion(
     excludedRegions.push("Social media overlay icons");
   }
 
+  const adjustedYNorm =
+    isPortraitScreenRec && yNorm > 0.05 && yNorm < 0.14 ? 0.065 : yNorm;
+  const adjustedHeightNorm = Number(
+    Math.min(1 - adjustedYNorm, heightNorm + (yNorm - adjustedYNorm)).toFixed(3)
+  );
   const contentBox: ContentBox = {
     xNorm: isPortraitScreenRec ? 0 : xNorm,
-    yNorm: isPortraitScreenRec ? yNorm : hasTopLetterboxOrStatus || hasBottomLetterboxOrUI ? yNorm : 0,
+    yNorm: isPortraitScreenRec ? adjustedYNorm : hasTopLetterboxOrStatus || hasBottomLetterboxOrUI ? yNorm : 0,
     widthNorm: isPortraitScreenRec
-      ? Math.min(0.86, widthNorm < 0.92 ? widthNorm : 0.86)
+      ? (widthNorm < 0.92 ? widthNorm : 0.94)
       : widthNorm,
-    heightNorm: isPortraitScreenRec || hasTopLetterboxOrStatus || hasBottomLetterboxOrUI ? heightNorm : 1,
+    heightNorm: isPortraitScreenRec || hasTopLetterboxOrStatus || hasBottomLetterboxOrUI ? adjustedHeightNorm : 1,
   };
 
   const pixelW = contentBox.widthNorm * sourceWidth;

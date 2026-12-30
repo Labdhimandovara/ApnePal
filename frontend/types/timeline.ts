@@ -306,7 +306,7 @@ export interface VideoProjectTimeline {
     width: number;
     height: number;
   };
-  fps: 30;
+  fps: number;
   totalDurationSec: number;
   adaptationMode: AdaptationMode;
   adaptationNotice: string | null;

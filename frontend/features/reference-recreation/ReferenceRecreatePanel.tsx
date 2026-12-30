@@ -472,10 +472,7 @@ export function ReferenceRecreatePanel({
               </p>
               <p className="mt-0.5 text-xs text-[#5B4B63]">
                 {blueprint.layoutLockedSlots?.length ?? blueprint.scenes.length}{" "}
-                media slots ·{" "}
-                {blueprint.enhancedMultimodalUsed
-                  ? "Enhanced AI + CV layout"
-                  : "On-device CV layout"}
+                media slots · Ready to edit
               </p>
             </div>
             <button

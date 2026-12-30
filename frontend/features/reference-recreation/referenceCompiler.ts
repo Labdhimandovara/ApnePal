@@ -170,7 +170,13 @@ export function selectMediaForReferenceSlot(
     pool = imageIds;
   }
 
-  const chosenId = pool[Math.abs(mediaIndexHint) % pool.length];
+  let minUsage = Infinity;
+  for (const id of pool) {
+    const u = usageCounts.get(id) ?? 0;
+    if (u < minUsage) minUsage = u;
+  }
+  const leastUsedPool = pool.filter((id) => (usageCounts.get(id) ?? 0) === minUsage);
+  const chosenId = leastUsedPool[Math.abs(mediaIndexHint) % leastUsedPool.length];
   const usageIndex = usageCounts.get(chosenId) ?? 0;
   usageCounts.set(chosenId, usageIndex + 1);
   return {
@@ -550,6 +556,8 @@ function buildLayoutLockedCompositionLayers(params: {
 
       layers.push({
         id: `locked-${slot.slotId}-m${aIdx + 1}`,
+        sourceElementId: `el-${slot.slotId}`,
+        slotId: slot.slotId,
         kind: "media",
         zIndex: slot.zIndex,
         startTimeSec: sTime,
@@ -595,6 +603,7 @@ function buildProgressiveCollageLayers(params: {
   blueprint: CreativeStyleBlueprint;
   safeMediaIds: string[];
   mediaAnalyses: Record<string, MediaAnalysisResult>;
+  slotMediaMap?: Record<string, string>;
   durationScale: number;
   totalDur: number;
   filterPreset: FilterPreset;
@@ -603,6 +612,7 @@ function buildProgressiveCollageLayers(params: {
     blueprint,
     safeMediaIds,
     mediaAnalyses,
+    slotMediaMap,
     durationScale,
     totalDur,
     filterPreset,
@@ -611,7 +621,7 @@ function buildProgressiveCollageLayers(params: {
   const layers: CompositionLayer[] = [];
 
   panels.forEach((panel, idx) => {
-    const mediaId = safeMediaIds[panel.slotIndex % safeMediaIds.length];
+    const mediaId = slotMediaMap?.[panel.id] ?? safeMediaIds[panel.slotIndex % safeMediaIds.length];
     const analysis = mediaAnalyses[mediaId];
     const sTime = Number((panel.appearanceTimeSec * durationScale).toFixed(2));
     const eTime = Number(
@@ -625,6 +635,8 @@ function buildProgressiveCollageLayers(params: {
 
     layers.push({
       id: `ref-collage-${panel.id}`,
+      sourceElementId: `el-${panel.id}`,
+      slotId: panel.id,
       kind: "media",
       zIndex: panel.zIndex,
       startTimeSec: sTime,
@@ -796,9 +808,9 @@ export function compileBlueprintToTimeline(params: {
   const endText =
     closingText?.trim() || occasionPreset.closingMessage || "Made with love";
 
-  // Preserve reference duration directly when in 5..30s range
+  // Preserve reference duration directly when in 0.5..30s range
   const targetDuration = Math.max(
-    5,
+    0.5,
     Math.min(
       30,
       prefs.customDurationSec ?? blueprint.recommendedOutputDurationSec
@@ -821,6 +833,7 @@ export function compileBlueprintToTimeline(params: {
   const hasUserMedia = mediaIds.length > 0;
   const placeholderCount = Math.max(
     1,
+    blueprint.editingBlueprint?.mediaSlots.length ?? 0,
     blueprint.layoutLockedSlots?.length ?? 0,
     blueprint.scenes.length
   );
@@ -928,7 +941,7 @@ export function compileBlueprintToTimeline(params: {
   });
 
   const totalDur = Number(
-    (scenes.length > 0 ? Math.max(5, runningTime) : targetDuration).toFixed(2)
+    (scenes.length > 0 ? Math.max(0.5, runningTime) : targetDuration).toFixed(2)
   );
   if (scenes.length > 0) {
     scenes[scenes.length - 1].endTimeSec = totalDur;
@@ -1308,6 +1321,7 @@ export function compileBlueprintToTimeline(params: {
         blueprint,
         safeMediaIds,
         mediaAnalyses,
+        slotMediaMap,
         durationScale,
         totalDur,
         filterPreset,
@@ -1649,7 +1663,22 @@ export function compileBlueprintToTimeline(params: {
   }
 
   const targetAspectRatio = prefs.aspectRatioOverride ?? blueprint.aspectRatio;
-  const targetRes = getResolutionForAspectRatio(targetAspectRatio);
+  const fallbackRes = getResolutionForAspectRatio(targetAspectRatio);
+  const srcMeta = blueprint.editingBlueprint?.source;
+  const isCroppedScreenRec = Boolean(blueprint.detectedContentRegion?.isScreenRecording);
+  const rawW = !prefs.aspectRatioOverride
+    ? ((isCroppedScreenRec ? srcMeta?.contentWidth : undefined) ?? srcMeta?.width ?? blueprint.sourceWidth)
+    : undefined;
+  const rawH = !prefs.aspectRatioOverride
+    ? ((isCroppedScreenRec ? srcMeta?.contentHeight : undefined) ?? srcMeta?.height ?? blueprint.sourceHeight)
+    : undefined;
+  const evenDim = (v: number) => Math.max(16, Math.round(v / 2) * 2);
+  const targetRes =
+    rawW && rawH && rawW >= 16 && rawH >= 16
+      ? { width: evenDim(rawW), height: evenDim(rawH) }
+      : fallbackRes;
+  const targetFps =
+    srcMeta?.fps ?? blueprint.temporalPrecision?.sourceFps ?? 30;
   const fittedCompositionLayers = applyIntelligentFittingToLayers(
     compositionLayers,
     mediaAnalyses,
@@ -1664,7 +1693,7 @@ export function compileBlueprintToTimeline(params: {
     mood,
     aspectRatio: targetAspectRatio,
     resolution: targetRes,
-    fps: 30,
+    fps: targetFps,
     totalDurationSec: totalDur,
     adaptationMode: "smart_adjust",
     adaptationNotice: null,

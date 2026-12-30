@@ -769,7 +769,7 @@ export function buildFlagshipTemplate(params: FlagshipBuildParams): FlagshipBuil
     });
 
     // 4. Rapid Streaming Player Montage across all remaining photos & video clips
-    const montageCount = Math.max(8, Math.min(24, Math.max(mediaItems.length, 15)));
+    const montageCount = Math.max(8, Math.min(60, Math.max(mediaItems.length, 15)));
     const slotDur = montageSpan / montageCount;
     for (let i = 0; i < montageCount; i++) {
       const item = nextMediaItem(cursor);
@@ -896,11 +896,11 @@ export function buildFlagshipTemplate(params: FlagshipBuildParams): FlagshipBuil
     }
 
     // 6.2s..dur: Rapid full-screen recap cuts with 2-line "2026 / RECAP"
-    const recapCount = Math.max(12, Math.min(24, Math.max(mediaItems.length, 12)));
+    const recapCount = Math.max(12, Math.min(60, Math.max(mediaItems.length, 12)));
     const recapSpan = Math.max(1.5, dur - gridEnd);
     const slotDur = recapSpan / recapCount;
     for (let i = 0; i < recapCount; i++) {
-      const item = monthItems[i] ?? nextMediaItem(cursor);
+      const item = nextMediaItem(cursor);
       if (!item) break;
       const s = Number((gridEnd + i * slotDur).toFixed(2));
       const e = Number(Math.min(dur, s + slotDur + 0.04).toFixed(2));
@@ -1164,7 +1164,7 @@ export function buildFlagshipTemplate(params: FlagshipBuildParams): FlagshipBuil
     const activeFilter = filterPreset ?? "natural";
     const layers: CompositionLayer[] = [bg("#0B0B0E", dur)];
     const cursor = createMediaCursor(mediaItems, mediaAnalyses);
-    const sliceCount = Math.max(9, Math.min(16, Math.max(mediaItems.length, 9)));
+    const sliceCount = Math.max(9, Math.min(60, Math.max(mediaItems.length, 9)));
     const sliceSpacing = 0.5;
     const speed = ((sliceCount - 2) * sliceSpacing) / Math.max(1, dur);
 
@@ -2071,7 +2071,7 @@ export function buildFlagshipTemplate(params: FlagshipBuildParams): FlagshipBuil
       ],
     });
 
-    const cutCount = Math.max(10, Math.min(14, Math.max(mediaItems.length, 12)));
+    const cutCount = Math.max(10, Math.min(60, Math.max(mediaItems.length, 12)));
     const cutSpan = Math.max(1.5, dur - tunnelEnd);
     const slotDur = cutSpan / cutCount;
     for (let i = 0; i < cutCount; i++) {

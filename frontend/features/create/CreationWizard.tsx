@@ -671,9 +671,15 @@ export function CreationWizard({
       preferences: effectivePrefs,
     });
 
-    const orderedMedia = smartPlan.orderedMediaIds
-      .map((id) => photos.find((p) => p.id === id))
-      .filter((p): p is LocalMediaItem => Boolean(p));
+    const orderedSet = new Set(smartPlan.orderedMediaIds);
+    const orderedMedia = [
+      ...smartPlan.orderedMediaIds
+        .map((id) => photos.find((p) => p.id === id))
+        .filter((p): p is LocalMediaItem => Boolean(p)),
+      ...(duplicateDecision === "recommended"
+        ? []
+        : photos.filter((p) => !orderedSet.has(p.id))),
+    ];
 
     const initialTimeline = buildAdaptiveTimeline({
       template: selectedTemplate,
@@ -1754,10 +1760,12 @@ export function CreationWizard({
               <div className="flex items-center justify-between gap-3 border-b border-[#E8DFF3] pb-3">
                 <div>
                   <p className="text-xs font-semibold uppercase tracking-wide text-[#70518F]">
-                    Selected Style
+                    {(localBlueprint ?? session?.referenceBlueprint) ? "Reference Style" : "Selected Style"}
                   </p>
                   <p className="font-editorial text-lg font-semibold text-[#392C49]">
-                    {selectedTemplate.name}
+                    {(localBlueprint ?? session?.referenceBlueprint)
+                      ? (localBlueprint ?? session?.referenceBlueprint)?.sourceLabel || "Reference Recreation"
+                      : selectedTemplate.name}
                   </p>
                 </div>
                 <button
