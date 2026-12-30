@@ -145,6 +145,23 @@ export function makePlaceholderMediaId(
   return `placeholder-${isVideo ? "video" : "photo"}-${slotIndex + 1}`;
 }
 
+function pickLeastUsedMediaId(
+  pool: string[],
+  usageCounts: Map<string, number>,
+  indexHint: number
+): { mediaId: string; usageIndex: number } {
+  let minUsage = Infinity;
+  for (const id of pool) {
+    const u = usageCounts.get(id) ?? 0;
+    if (u < minUsage) minUsage = u;
+  }
+  const leastUsedPool = pool.filter((id) => (usageCounts.get(id) ?? 0) === minUsage);
+  const chosenId = leastUsedPool[Math.abs(indexHint) % leastUsedPool.length];
+  const usageIndex = usageCounts.get(chosenId) ?? 0;
+  usageCounts.set(chosenId, usageIndex + 1);
+  return { mediaId: chosenId, usageIndex };
+}
+
 /**
  * Matches personal photos to reference image slots and personal video clips to
  * reference video slots, falling back gracefully when only one media type is supplied.
@@ -170,15 +187,11 @@ export function selectMediaForReferenceSlot(
     pool = imageIds;
   }
 
-  let minUsage = Infinity;
-  for (const id of pool) {
-    const u = usageCounts.get(id) ?? 0;
-    if (u < minUsage) minUsage = u;
-  }
-  const leastUsedPool = pool.filter((id) => (usageCounts.get(id) ?? 0) === minUsage);
-  const chosenId = leastUsedPool[Math.abs(mediaIndexHint) % leastUsedPool.length];
-  const usageIndex = usageCounts.get(chosenId) ?? 0;
-  usageCounts.set(chosenId, usageIndex + 1);
+  const { mediaId: chosenId, usageIndex } = pickLeastUsedMediaId(
+    pool,
+    usageCounts,
+    mediaIndexHint
+  );
   return {
     mediaId: chosenId,
     mediaItem: byId.get(chosenId),
@@ -864,6 +877,8 @@ export function compileBlueprintToTimeline(params: {
             ? "cinematic"
             : "golden-glow";
 
+  const globalUsageCounts = new Map<string, number>();
+
   // 1. Build TimelineScene[] (for QuickEdit & AI Director compatibility)
   const rawTotal = blueprint.scenes.reduce((s, sc) => s + sc.durationSec, 0) || 1;
   let runningTime = 0;
@@ -871,7 +886,7 @@ export function compileBlueprintToTimeline(params: {
   const scenes: TimelineScene[] = blueprint.scenes.map((refScene, idx) => {
     const isFirst = idx === 0;
     const isLast = idx === blueprint.scenes.length - 1;
-    const mediaId = safeMediaIds[idx % safeMediaIds.length];
+    const mediaId = pickLeastUsedMediaId(safeMediaIds, globalUsageCounts, idx).mediaId;
     const mediaItem = mediaItems.find((m) => m.id === mediaId);
     const analysis = mediaAnalyses[mediaId];
 
@@ -1248,12 +1263,13 @@ export function compileBlueprintToTimeline(params: {
         });
       });
 
+      const trackedUsage = new Map<string, number>();
       uncoveredMedia.forEach((el, idx) => {
         const sTime = Number(Math.max(0, el.startTimeSec * durationScale).toFixed(2));
         const eTime = Number(
           Math.min(totalDur, Math.max(sTime + 0.15, el.endTimeSec * durationScale)).toFixed(2)
         );
-        const mediaId = safeMediaIds[(el.slotIndex ?? idx) % safeMediaIds.length];
+        const mediaId = pickLeastUsedMediaId(safeMediaIds, trackedUsage, el.slotIndex ?? idx).mediaId;
         const analysis = mediaAnalyses[mediaId];
         compositionLayers.push({
           id: `tracked-media-${el.elementId}`,
@@ -1348,10 +1364,11 @@ export function compileBlueprintToTimeline(params: {
     );
   } else if (blueprint.extractedLayers && blueprint.extractedLayers.length > 0) {
     // Reconstruct every extracted layer with its measured mask & motion keyframes
+    const extractedUsage = new Map<string, number>();
     blueprint.extractedLayers.forEach((exLayer, lIdx) => {
       if (exLayer.layerType !== "media") return;
       const slot = exLayer.slotIndex ?? lIdx;
-      const mediaId = safeMediaIds[slot % safeMediaIds.length];
+      const mediaId = pickLeastUsedMediaId(safeMediaIds, extractedUsage, slot).mediaId;
       const analysis = mediaAnalyses[mediaId];
 
       const sTime = Number((exLayer.startTimeSec * durationScale).toFixed(2));

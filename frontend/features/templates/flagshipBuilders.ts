@@ -2276,7 +2276,7 @@ export function buildFlagshipTemplate(params: FlagshipBuildParams): FlagshipBuil
     });
 
     // Part 2: Full-screen golden-hour cuts with smooth 0.45s cross-dissolve overlaps + "I love you."
-    const cutCount = Math.max(5, Math.min(8, Math.max(mediaItems.length, 5)));
+    const cutCount = Math.max(5, Math.min(60, Math.max(mediaItems.length, 5)));
     const cutSpan = Math.max(1.5, dur - calEnd);
     const slotDur = cutSpan / cutCount;
     for (let i = 0; i < cutCount; i++) {
@@ -2365,7 +2365,7 @@ export function buildFlagshipTemplate(params: FlagshipBuildParams): FlagshipBuil
       const segStart = Number((seg * fanSegDur).toFixed(2));
       const segEnd = Number(Math.min(dur, (seg + 1) * fanSegDur + 0.04).toFixed(2));
       for (let d = 0; d < fanAngles.length; d++) {
-        const fanItem = mediaItems[(d + seg + 1) % Math.max(1, mediaItems.length)];
+        const fanItem = nextMediaItem(cursor) ?? mediaItems[(d + seg + 1) % Math.max(1, mediaItems.length)];
         if (!fanItem) continue;
         const fRot = fanAngles[d];
         const fanNorm = fRot / 10;
@@ -3353,7 +3353,7 @@ export function buildFlagshipTemplate(params: FlagshipBuildParams): FlagshipBuil
     // Dark magnetic tape ribbon bar + continuous connected photo frames pulled by the tape
     const tapeEnd = sc(13.6, 15);
     const tapeStart = sc(2.7, 15);
-    const slots = Math.max(5, Math.min(24, count));
+    const slots = Math.max(5, Math.min(60, count));
     const travelDur = Math.max(1.8, (tapeEnd - tapeStart) * 0.36);
     const stagger = (tapeEnd - tapeStart) / slots;
 
@@ -4035,7 +4035,7 @@ export function buildFlagshipTemplate(params: FlagshipBuildParams): FlagshipBuil
     const layers: CompositionLayer[] = [bg("#FAF6EF", dur)];
     layers.push(titleLayer("text-main-title", titleText, 0, dur - 1.4, "#302536", 0.1, 1.0, 72));
 
-    const slots = Math.max(4, Math.min(18, count));
+    const slots = Math.max(4, Math.min(60, count));
     const step = (dur - 2.0) / slots;
     const span = step * 2.4;
 
